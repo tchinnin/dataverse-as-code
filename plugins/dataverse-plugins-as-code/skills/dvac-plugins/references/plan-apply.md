@@ -50,7 +50,7 @@ NEXT (only after the user confirms): python3 /…/scripts/dv_plugin.py apply /re
 ```
 
 - `NEXT` is the exact command to run after the user confirms, with absolute paths and the environment flags of the `plan` run.
-- On `STATUS: error` (or `stale-plan`, `blocked`), `REASON:` and `FIX:` replace `NEXT`. `FIX` names the next action — often a question for the user (dev URL, `az login --tenant …`).
+- On `STATUS: error` (or `stale-plan`, `blocked`), `REASON:` and `FIX:` replace `NEXT`. `FIX` names the next action — often a question for the user (dev URL, tenant). Before relaying an `az login`, check `az account list` for an existing session in the tenant (see `prerequisites.md`).
 - `--json` prints the plan as JSON instead, for CI.
 
 ## Action kinds
@@ -157,7 +157,7 @@ A blocked change is never run. The plan exits with code 1, and `apply` refuses a
 | `message '…' is not available on table '…'` | The message doesn't support that table | Check the message/table pair |
 | Package create fails on the name | The name doesn't carry the solution publisher's prefix | Use `{prefix}_{NuGet id}` |
 | `REFUSED: … MANAGED` | The target is not the dev environment | Check the dev environment inputs (flags, environment variables or `.env.dev`); never change a managed solution |
-| `az … failed` | No `az` session, or the wrong tenant | `az login --tenant <TENANT_ID>` |
+| `az … failed` / `no usable az session` | No `az` session in the target tenant | First `az account list --all --query "[?tenantId=='<TENANT_ID>']" -o table`: a row → re-run with `--tenant <TENANT_ID>`; none → the user runs `az login --tenant <TENANT_ID>` |
 
 ## To verify on the first real run
 

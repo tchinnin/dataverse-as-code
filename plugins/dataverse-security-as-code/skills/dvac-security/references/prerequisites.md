@@ -22,7 +22,17 @@ The tool asks the Azure CLI for a token (`az account get-access-token --resource
 az login --tenant <TENANT_ID>
 ```
 
-When a tenant is given (`--tenant` or `TENANT_ID`), the token is requested for that tenant even if the active `az` subscription belongs to another one.
+When a tenant is given (`--tenant` or `TENANT_ID`), the tool reuses a session that already exists in that tenant before anything else: the active account when it belongs to the tenant, else an account of `az account list` in that tenant (`--subscription <id>`, which also picks the right signed-in user), else `--tenant`. The active `az` account (`az account show`) can stay on another tenant.
+
+**Before asking the user to sign in again**, look for an existing session in the target tenant:
+
+```sh
+az account show --query "{user:user.name, tenant:tenantId}"
+az account list --all --query "[?tenantId=='<TENANT_ID>'].{name:name, id:id, user:user.name, default:isDefault}" -o table
+```
+
+- A row is listed → a session exists. Re-run the tool with `--tenant <TENANT_ID>` (or `TENANT_ID`): it picks that session up. If the user wants that account active for other tools, `az account set --subscription <id>` switches to it without a new login.
+- No row → only then ask the user to run `az login --tenant <TENANT_ID>` (interactive, the user runs it). Never run `az login` or `az logout` on the user's behalf, and never suggest it only because `az account show` shows another tenant.
 
 ## 3. Dev environment inputs
 

@@ -181,7 +181,7 @@
         "plugin": {"$ref": "#/definitions/typeName"},
         "name": {"type": "string", "maxLength": 100},
         "display_name": {"type": "string", "minLength": 1, "maxLength": 100},
-        "description": {"type": "string"},
+        "description": {"type": "string", "maxLength": 300},
         "binding": {
           "type": "string",
           "description": "Immutable once created.",
@@ -225,7 +225,7 @@
         "table": {"$ref": "#/definitions/logicalName"},
         "name": {"type": "string", "maxLength": 100},
         "display_name": {"type": "string", "maxLength": 100},
-        "description": {"type": "string"}
+        "description": {"type": "string", "maxLength": 300}
       }
     },
     "responseProperty": {
@@ -237,7 +237,7 @@
         "table": {"$ref": "#/definitions/logicalName"},
         "name": {"type": "string", "maxLength": 100},
         "display_name": {"type": "string", "maxLength": 100},
-        "description": {"type": "string"}
+        "description": {"type": "string", "maxLength": 100, "description": "The Dataverse column holds 100 characters for a response property (300 for the API and its request parameters)."}
       }
     }
   }

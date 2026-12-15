@@ -15,7 +15,7 @@ allowed-tools: Read, Write, Edit, Bash, Grep, WebSearch
 argument-hint: "<data change request>"
 metadata:
   author: dataverse-as-code
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 ## Run
@@ -54,6 +54,7 @@ Apply the conventions already in your context (the project's instructions, loade
 ## Connection
 
 - **Azure CLI token only.** Sign in with `az login`, adding `--tenant <TENANT_ID>` when the account spans several tenants.
+- **Wrong active `az` tenant ≠ new login.** When `az account show` is on another tenant or the tool reports an `az` failure, first run `az account list --all --query "[?tenantId=='<TENANT_ID>']" -o table`. If a row exists, pass `--tenant <TENANT_ID>`: the tool reuses that session. Ask the user for `az login --tenant <TENANT_ID>` only when no row exists. Details in [`references/prerequisites.md`](references/prerequisites.md#2-azure-cli-session).
 - **Every command names its stage** with `--stage <dev|uat|prod|…>`; it never defaults. The URL comes from one source: `--env-url/--tenant` flags, else the `DATAVERSE_URL` / `ENVIRONMENT_STAGE` / `TENANT_ID` environment variables, else `<repo-root>/.env.<stage>`. The source must declare the same stage. Details in [`references/prerequisites.md`](references/prerequisites.md).
 - If no source is available, ask the user for the URL and tenant. Suggest committed `.env.<stage>` files as a convenient option (for example created by `ppbp-init`), never require them.
 

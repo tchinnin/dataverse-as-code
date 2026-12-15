@@ -139,6 +139,23 @@ class TestValidate(unittest.TestCase):
         self.edit("steps:\n", "assembly:\n  name: X\n  dll: x.dll\n\nsteps:\n")
         self.assertIn("exactly one of 'package' or 'assembly'", self.errors())
 
+    def test_custom_api_description_lengths(self):
+        # Dataverse columns: 300 characters for the API and its request parameters,
+        # only 100 for a response property.
+        self.edit("    description: Recalculates the order total from its lines.",
+                  "    description: " + "a" * 300)
+        self.edit("        display_name: Reason", "        display_name: Reason\n        description: " + "r" * 300)
+        self.edit("        display_name: Total", "        display_name: Total\n        description: " + "t" * 100)
+        self.assertEqual(self.errors(), "")
+        self.edit("description: " + "t" * 100, "description: " + "t" * 101)
+        self.assertIn("is too long", self.errors())
+        self.edit("description: " + "t" * 101, "description: " + "t" * 100)
+        self.edit("description: " + "r" * 300, "description: " + "r" * 301)
+        self.assertIn("is too long", self.errors())
+        self.edit("description: " + "r" * 301, "description: " + "r" * 300)
+        self.edit("description: " + "a" * 300, "description: " + "a" * 301)
+        self.assertIn("is too long", self.errors())
+
     def test_async_only_in_post_operation(self):
         self.edit("    stage: post-operation\n    mode: async", "    stage: pre-operation\n    mode: async")
         self.assertIn("async steps run only in post-operation", self.errors())
@@ -798,7 +815,7 @@ class TestSharedBlock(unittest.TestCase):
     METADATA = SKILL.parents[2] / "dataverse-metadata-as-code" / "skills" / "dvac-metadata" / "scripts"
     SHARED = ("GuardError", "ApiError", "_c", "green", "yellow", "red", "grey", "bold", "Report",
               "ENV_KEYS", "ENV_HELP", "find_repo_root", "read_dotenv", "_norm_url", "add_env_args",
-              "env_inputs", "_env_source", "dev_environment", "az_path", "az_json",
+              "env_inputs", "_env_source", "dev_environment", "az_path", "az_json", "_az_session", "az_token",
               "_debug", "Api", "check_solution",
               "DEPENDENCIES", "venv_dir", "venv_python", "ensure_deps", "token_account", "command_line",
               "print_status", "print_error")

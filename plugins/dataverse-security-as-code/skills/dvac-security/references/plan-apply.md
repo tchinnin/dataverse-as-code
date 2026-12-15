@@ -55,7 +55,7 @@ NEXT (only after the user confirms): python3 /…/scripts/dv_security.py apply /
 ```
 
 - `NEXT` is the exact command to run after the user confirms, with absolute paths and the environment flags of the `plan` run.
-- On `STATUS: error` (or `stale-plan`, `blocked`), `REASON:` and `FIX:` replace `NEXT`. `FIX` names the next action — often a question for the user (dev URL, `az login --tenant …`).
+- On `STATUS: error` (or `stale-plan`, `blocked`), `REASON:` and `FIX:` replace `NEXT`. `FIX` names the next action — often a question for the user (dev URL, tenant). Before relaying an `az login`, check `az account list` for an existing session in the tenant (see `prerequisites.md`).
 - `--json` prints the plan as JSON instead, for CI.
 
 ## Action kinds
@@ -113,5 +113,5 @@ These complement the official skill `dataverse:dv-security`.
 | Privilege error on `AddPrivilegesRole` / `ReplacePrivilegesRole` | Dataverse doesn't let a user grant a privilege above the level they hold themselves | Apply with an account that holds System Administrator (or the same privileges) |
 | `REFUSED: … MANAGED` | The target is not the dev environment | Check the dev environment inputs; never change a managed solution |
 | `REFUSED: solution … not found` | The solution hasn't been created yet | Create it with `dataverse:dv-solution` |
-| `az … failed` | No `az` session, or the wrong tenant | `az login --tenant <TENANT_ID>` |
+| `az … failed` / `no usable az session` | No `az` session in the target tenant | First `az account list --all --query "[?tenantId=='<TENANT_ID>']" -o table`: a row → re-run with `--tenant <TENANT_ID>`; none → the user runs `az login --tenant <TENANT_ID>` |
 | Post-apply check lists a `~ depth` | The level of a held privilege was not changed in place | Report it upstream; meanwhile revoke then grant in two plans |

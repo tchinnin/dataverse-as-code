@@ -712,6 +712,53 @@ class TestDevGuard(unittest.TestCase):
             dv.check_solution(FakeApi(), "x")
 
 
+class TestAzToken(unittest.TestCase):
+    """A wrong active az tenant must not force a new az login when a session in the
+    target tenant already exists in 'az account list'."""
+    TENANT = "11111111-1111-1111-1111-111111111111"
+    OTHER = "22222222-2222-2222-2222-222222222222"
+
+    def run_with(self, accounts, fail=()):
+        calls = []
+
+        def fake(args):
+            calls.append(args)
+            if args[:2] == ["account", "list"]:
+                return accounts
+            if any(f in args for f in fail):
+                raise dv.GuardError("az failed")
+            return {"accessToken": "tok", "expires_on": 0}
+        with mock.patch.object(dv, "az_json", side_effect=fake):
+            data, session = dv.az_token("https://a-dev.crm4.dynamics.com", self.TENANT)
+        return calls, data, session
+
+    def acct(self, sub, tenant, user, default=False):
+        return {"id": sub, "name": sub, "tenantId": tenant, "isDefault": default, "state": "Enabled",
+                "user": {"name": user}}
+
+    def test_no_tenant_uses_active_account(self):
+        with mock.patch.object(dv, "az_json", return_value={"accessToken": "t"}) as az:
+            dv.az_token("https://x", None)
+        self.assertEqual(az.call_args[0][0], ["account", "get-access-token", "--resource", "https://x"])
+
+    def test_active_account_in_tenant_uses_tenant(self):
+        calls, _, _ = self.run_with([self.acct("s1", self.TENANT, "me@a", default=True)])
+        self.assertEqual(calls[-1][-2:], ["--tenant", self.TENANT])
+
+    def test_existing_session_in_other_account_is_reused(self):
+        calls, data, session = self.run_with([self.acct("s0", self.OTHER, "me@b", default=True),
+                                              self.acct("s1", self.TENANT, "me@a")])
+        self.assertEqual(calls[-1][-2:], ["--subscription", "s1"])
+        self.assertEqual(data["accessToken"], "tok")
+        self.assertIn("me@a", session)
+
+    def test_falls_back_to_tenant_then_explains(self):
+        calls, _, _ = self.run_with([self.acct("s0", self.OTHER, "me@b", default=True)])
+        self.assertEqual(calls[-1][-2:], ["--tenant", self.TENANT])
+        with self.assertRaisesRegex(dv.GuardError, "az account list.*\n.*\n.*az login --tenant"):
+            self.run_with([self.acct("s0", self.OTHER, "me@b", default=True)], fail=("--tenant",))
+
+
 class TestApiPerformance(unittest.TestCase):
     """Regression: a 404 must never be retried (it used to stall plan ~150 s per new table)."""
 
