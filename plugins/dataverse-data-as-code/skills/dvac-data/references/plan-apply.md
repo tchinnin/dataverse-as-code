@@ -59,7 +59,7 @@ NEXT (only after the user confirms): python3 /…/scripts/dv_data.py apply /repo
 ```
 
 - `NEXT` is the exact command to run after the user confirms, with absolute paths and the environment flags of the `plan` run. Outside dev it ends with `--confirm-url <URL TYPED BY THE USER>` (and `--confirm-deletes <COUNT TYPED BY THE USER>` when rows are deleted): only the user types those values.
-- On `STATUS: error` (or `stale-plan`, `blocked`), `REASON:` and `FIX:` replace `NEXT`. `FIX` names the next action — often a question for the user (dev URL, `az login --tenant …`).
+- On `STATUS: error` (or `stale-plan`, `blocked`), `REASON:` and `FIX:` replace `NEXT`. `FIX` names the next action — often a question for the user (dev URL, tenant). Before relaying an `az login`, check `az account list` for an existing session in the tenant (see `prerequisites.md`).
 - `--json` prints the plan as JSON instead, for CI.
 
 ## Actions

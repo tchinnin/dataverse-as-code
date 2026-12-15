@@ -723,7 +723,7 @@ class TestSharedBlock(unittest.TestCase):
     this tool targets any stage."""
     METADATA = SKILL.parents[2] / "dataverse-metadata-as-code" / "skills" / "dvac-metadata" / "scripts"
     SHARED = ("ApiError", "_c", "green", "yellow", "red", "grey", "bold", "Report",
-              "find_repo_root", "read_dotenv", "_norm_url", "az_path", "az_json", "_debug", "Api",
+              "find_repo_root", "read_dotenv", "_norm_url", "az_path", "az_json", "_az_session", "az_token", "_debug", "Api",
               "DEPENDENCIES", "venv_dir", "venv_python", "ensure_deps", "token_account", "command_line",
               "print_status", "print_error")
     ALLOWED = {"dvac-data": "dvac-metadata", "DV_DATA_DEBUG": "DV_METADATA_DEBUG"}

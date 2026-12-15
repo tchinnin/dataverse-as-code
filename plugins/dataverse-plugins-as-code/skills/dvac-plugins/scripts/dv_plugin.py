@@ -281,8 +281,56 @@ def az_json(args):
     proc = subprocess.run([exe, *args, "-o", "json"], capture_output=True, text=True)
     if proc.returncode != 0:
         raise GuardError("az " + " ".join(args) + " failed: " + (proc.stderr.strip() or proc.stdout.strip())
-                         + "\n  → run: az login" + (" --tenant <TENANT_ID>" if "--tenant" in args else ""))
+                         + "\n  → check 'az account list' for a session in the right tenant before running: az login"
+                         + (" --tenant <TENANT_ID>" if "--tenant" in args else ""))
     return json.loads(proc.stdout or "null")
+
+
+def _az_session(account):
+    user = (account.get("user") or {}).get("name") or "?"
+    return f"{user} (tenant {account.get('tenantId')}, subscription {account.get('name') or account.get('id')})"
+
+
+def az_token(resource, tenant=None):
+    """Access token for resource, and the az session it came from.
+
+    Without a tenant, the active az account is used. With one, an az session that
+    already exists in that tenant is reused: the active account when it belongs to
+    the tenant, else the accounts of 'az account list' in that tenant (each signed-in
+    user and tenant is listed there), else --tenant. A new 'az login' is only needed
+    when none of them gives a token."""
+    base = ["account", "get-access-token", "--resource", resource]
+    if not tenant:
+        data = az_json(base)
+        return data, "active az account"
+    t = tenant.lower()
+    try:
+        accounts = az_json(["account", "list", "--all"]) or []
+    except GuardError:
+        accounts = []
+    same = [a for a in accounts if (a.get("tenantId") or "").lower() == t]
+    same.sort(key=lambda a: (not a.get("isDefault"), a.get("state", "Enabled") != "Enabled"))
+    attempts, users = [], set()
+    for a in same:
+        user = ((a.get("user") or {}).get("name") or "").lower()
+        if a.get("isDefault"):
+            attempts.append((base + ["--tenant", tenant], _az_session(a)))
+        elif user not in users and a.get("id"):
+            attempts.append((base + ["--subscription", a["id"]], _az_session(a)))
+        users.add(user)
+    if not any(a.get("isDefault") for a in same):
+        attempts.append((base + ["--tenant", tenant], f"active az user, tenant {tenant}"))
+    errors = []
+    for args, session in attempts:
+        try:
+            return az_json(args), session
+        except GuardError as e:
+            errors.append(str(e).split("\n")[0])
+    found = (f"{len(same)} account(s) of 'az account list' in tenant {tenant} gave no token"
+             if same else f"no account of 'az account list' is in tenant {tenant}")
+    raise GuardError("no usable az session for tenant " + tenant + ": " + found
+                     + "".join("\n    " + e for e in errors)
+                     + f"\n  → run: az login --tenant {tenant}")
 
 
 def _debug(method, path, status, started):
@@ -302,14 +350,12 @@ class Api:
         self.base = f"{self.url}/api/data/{API_VERSION}"
         self._token = None
         self._expires = 0.0
+        self.az_session = None
 
     def token(self):
         if self._token and time.time() < self._expires - 120:
             return self._token
-        args = ["account", "get-access-token", "--resource", self.url]
-        if self.tenant:
-            args += ["--tenant", self.tenant]
-        data = az_json(args)
+        data, self.az_session = az_token(self.url, self.tenant)
         self._token = data["accessToken"]
         exp = data.get("expires_on")
         self._expires = float(exp) if exp else time.time() + 1800
@@ -1483,10 +1529,11 @@ def cmd_doctor(args):
     try:
         account = az_json(["account", "show"])
         line(True, f"az session: {account.get('user', {}).get('name')} (tenant {account.get('tenantId')})")
-        if env["tenant"] and account.get("tenantId", "").lower() != env["tenant"].lower():
-            print(yellow(f"      ⚠ active az tenant differs from the configured TENANT_ID — the token is requested for {env['tenant']}"))
         api = Api(env)
         api.token()
+        if env["tenant"] and account.get("tenantId", "").lower() != env["tenant"].lower():
+            print(yellow(f"      ⚠ active az tenant differs from the configured TENANT_ID — "
+                         f"reusing the existing az session {api.az_session}"))
         line(True, "access token for the dev environment")
         who = api.get("WhoAmI")
         line(True, f"WhoAmI: user {who.get('UserId')}")

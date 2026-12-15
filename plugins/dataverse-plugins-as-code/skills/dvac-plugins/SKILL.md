@@ -15,7 +15,7 @@ allowed-tools: Read, Write, Edit, Bash, Grep, WebSearch
 argument-hint: "<registration change request>"
 metadata:
   author: dataverse-as-code
-  version: "3.0.2"
+  version: "3.1.0"
 ---
 
 ## Run
@@ -61,6 +61,7 @@ Apply the conventions already in your context (the project's instructions, loade
 - **The tool needs the dev environment URL and its declared stage (`dev`)**, plus the tenant when the account spans several. It takes them from one source: `--env-url/--stage/--tenant` flags, else the `DATAVERSE_URL` / `ENVIRONMENT_STAGE` / `TENANT_ID` environment variables, else a `<repo-root>/.env.dev` file. Details in [`references/prerequisites.md`](references/prerequisites.md#3-dev-environment-inputs).
 - If none is available, ask the user for the URL and tenant. Suggest a committed `.env.dev` as a convenient option (for example created by `ppbp-init`), never require it.
 - **The Web API uses the Azure CLI token** (`az login`, with `--tenant <TENANT_ID>` when the account spans several tenants).
+- **Wrong active `az` tenant ≠ new login.** When `az account show` is on another tenant or the tool reports an `az` failure, first run `az account list --all --query "[?tenantId=='<TENANT_ID>']" -o table`. If a row exists, pass `--tenant <TENANT_ID>`: the tool reuses that session. Ask the user for `az login --tenant <TENANT_ID>` only when no row exists. Details in [`references/prerequisites.md`](references/prerequisites.md#2-azure-cli-session-web-api).
 - **`pac plugin push` uses the active PAC CLI profile.** The tool always passes it the dev URL explicitly.
 
 ## Repository layout
@@ -117,6 +118,7 @@ custom_apis:
 - **The plan deletes steps the model doesn't list.** A step of the package that isn't in the YAML is planned as `- delete`. To adopt an existing project, run `export` first (or `dvac-plugins-solution` `import` from an unpacked solution) so that every live step is in the model.
 - **`id` is the only field the tool writes.** `apply` records it after the first upload, and you commit it with the model.
 - **Optional attributes you leave out are not managed.** This covers `configuration`, `description` and `async_auto_delete`. The others have a managed default: `mode: sync`, `rank: 1`, `enabled: true`, an empty filter, and an image alias equal to its name.
+- **Custom API descriptions are length-limited by Dataverse:** 300 characters for the Custom API and its request parameters, but only **100 for a response property**. The validator rejects longer text: shorten it rather than splitting it.
 - Every key is listed in [`references/format.md`](references/format.md). Annotated samples are in [`references/samples/`](references/samples/).
 
 ## Deployment lifecycle

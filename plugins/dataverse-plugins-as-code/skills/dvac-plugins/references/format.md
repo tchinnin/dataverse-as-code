@@ -94,7 +94,7 @@ The unique name must start with `{prefix}_`.
 | `plugin` | none | updatable — full type name of the main operation |
 | `display_name` | required | updatable |
 | `name` | unique name | updatable when declared |
-| `description` | display name | updatable when declared |
+| `description` | display name | updatable when declared — at most 300 characters |
 | `binding` | required | **immutable** — `global`, `entity`, `entity-collection` |
 | `bound_table` | none | **immutable** — required for `entity` and `entity-collection` |
 | `is_function` | `false` | **immutable** |
@@ -116,7 +116,7 @@ Steps registered on the Custom API's message must respect `allowed_steps`.
 | `table` | none | **immutable** — only for the three entity types |
 | `name` | `<api unique name>.<parameter unique name>` | updatable when declared |
 | `display_name` | unique name | updatable when declared |
-| `description` | display name | updatable when declared |
+| `description` | display name | updatable when declared — at most 300 characters on a request parameter, **100 on a response property** |
 
 A bound Custom API gets its `Target` parameter from Dataverse: don't declare it.
 
