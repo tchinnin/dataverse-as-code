@@ -2,7 +2,7 @@ import * as assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import { describe, test } from 'node:test';
-import { CLI, META, ORDER, SampleModel } from './support.ts';
+import { CLI, META, ORDER, SampleModel, pluginFiles } from './support.ts';
 
 function run(input: string) {
   const { status, stdout, stderr } = spawnSync(
@@ -38,6 +38,28 @@ describe('dvac-security TestHook', () => {
     assert.equal(code, 2);
     assert.match(err, /^dv-security model invalid after editing order-clerk\.dv\.security\.yaml/);
     assert.ok(err.includes('everyone'), err);
+  });
+});
+
+describe('dvac-plugins TestHook', () => {
+  const FILE = 'Contoso.Crm.Plugins.dv.plugin.yaml';
+
+  test('test_ignores_other_files', () => {
+    assert.deepEqual(edited('/somewhere/Plugin.cs'), { code: 0, out: '', err: '' });
+  });
+
+  test('test_blocks_invalid_model', (t) => {
+    const model = new SampleModel(t, 'plugins');
+    model.edit(FILE, '    stage: post-operation\n    mode: async', '    stage: pre-operation\n    mode: async');
+    const { code, err } = edited(path.join(model.dir, FILE));
+    assert.equal(code, 2);
+    assert.ok(err.includes('async steps run only in post-operation'), err);
+  });
+
+  test('test_warnings_are_returned_as_context', () => {
+    const { code, out } = edited(path.join(pluginFiles('plugins').samples, 'Legacy.Plugins.dv.plugin.yaml'));
+    assert.equal(code, 0);
+    assert.ok(out.includes('no build output matches'), out);
   });
 });
 

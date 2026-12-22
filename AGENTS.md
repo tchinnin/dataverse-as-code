@@ -191,7 +191,7 @@ python3 -m unittest discover -s plugins/dataverse-security-as-code/skills/dvac-s
 
 Every suite must pass, and each `TestSharedBlock` must run (not skip).
 
-When a metadata or security script, schema or test changes, or anything in `cli/`:
+When a metadata, security or plug-in script, schema or test changes, or anything in `cli/`:
 
 ```sh
 cd cli && npm ci
@@ -200,7 +200,7 @@ npm run build && npm run test:package
 npm run equivalence   # needs the packages of test/equivalence/requirements.txt
 ```
 
-Until the plugins call `dvac`, a metadata or security change is made in both the Python tool and `cli/`: the equivalence run fails otherwise.
+Until the plugins call `dvac`, a metadata, security or plug-in change is made in both the Python tool and `cli/`: the equivalence run fails otherwise.
 
 ## Commit Conventions
 

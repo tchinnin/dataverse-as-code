@@ -13,6 +13,9 @@ import type { Dict, Value } from './python.ts';
 export interface SchemaError {
   message: string;
   path: (string | number)[];
+  /** The rule that isn't met, and the value that doesn't meet it. */
+  keyword: string;
+  value: Value;
 }
 
 const ANNOTATIONS = new Set(['$schema', '$id', 'title', 'description', 'default', 'definitions', 'then', 'else']);
@@ -87,7 +90,7 @@ export class Schema {
   private *check(v: Value, schema: Value, path: (string | number)[]): Generator<SchemaError> {
     if (schema === true) return;
     if (schema === false) {
-      yield { message: `False schema does not allow ${repr(v)}`, path };
+      yield { message: `False schema does not allow ${repr(v)}`, path, keyword: '', value: v };
       return;
     }
     const ref = get(schema, '$ref');
@@ -103,7 +106,7 @@ export class Schema {
   private *keyword(
     keyword: string, rule: Value, v: Value, schema: Dict, path: (string | number)[],
   ): Generator<SchemaError> {
-    const error = (message: string): SchemaError => ({ message, path });
+    const error = (message: string): SchemaError => ({ message, path, keyword, value: v });
     const list = Array.isArray(rule) ? rule : [];
     const size = typeof rule === 'number' ? rule : 0;
     switch (keyword) {

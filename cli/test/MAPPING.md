@@ -1,6 +1,6 @@
 # Tests of the Python tools and their equivalent
 
-Written by `npm run test-map`. 234 Python tests, 228 ported, 6 without an equivalent.
+Written by `npm run test-map`. 352 Python tests, 345 ported, 7 without an equivalent.
 
 ## dvac-metadata
 
@@ -265,3 +265,136 @@ Written by `npm run test-map`. 234 Python tests, 228 ported, 6 without an equiva
 | TestOptionalRoleFields | test_not_carried_keeps_the_file | `security/solution.test.ts`, same name |
 | TestSolutionReadOnly | test_no_subcommand_touches_the_solution | `security/solution.test.ts`, same name |
 | TestSolutionReadOnly | test_model_inside_the_solution_is_refused | `security/solution.test.ts`, same name |
+
+## dvac-plugins
+
+| Python class | Python test | dvac |
+|---|---|---|
+| TestValidate | test_samples_are_valid | `plugins/validate.test.ts`, same name |
+| TestValidate | test_custom_api_name_must_be_text | `plugins/validate.test.ts`, same name |
+| TestValidate | test_assembly_is_not_discouraged | `plugins/validate.test.ts`, same name |
+| TestValidate | test_package_needs_prefix | `plugins/validate.test.ts`, same name |
+| TestValidate | test_exactly_one_of_package_or_assembly | `plugins/validate.test.ts`, same name |
+| TestValidate | test_custom_api_description_lengths | `plugins/validate.test.ts`, same name |
+| TestValidate | test_async_only_in_post_operation | `plugins/validate.test.ts`, same name |
+| TestValidate | test_update_without_filtering_attributes_is_allowed | `plugins/validate.test.ts`, same name |
+| TestValidate | test_image_rules | `plugins/validate.test.ts`, same name |
+| TestValidate | test_image_may_capture_every_column | `plugins/validate.test.ts`, same name |
+| TestValidate | test_duplicate_step_name | `plugins/validate.test.ts`, same name |
+| TestValidate | test_explicit_name_solves_duplicates | `plugins/validate.test.ts`, same name |
+| TestValidate | test_async_auto_delete_needs_async | `plugins/validate.test.ts`, same name |
+| TestValidate | test_main_operation_stage_points_to_custom_apis | `plugins/validate.test.ts`, same name |
+| TestValidate | test_custom_api_rules | `plugins/validate.test.ts`, same name |
+| TestValidate | test_custom_api_prefix | `plugins/validate.test.ts`, same name |
+| TestValidate | test_function_needs_a_response | `plugins/validate.test.ts`, same name |
+| TestValidate | test_param_table_only_for_entity_types | `plugins/validate.test.ts`, same name |
+| TestValidate | test_steps_on_custom_api_respect_allowed_steps | `plugins/validate.test.ts`, same name |
+| TestValidate | test_duplicate_unit_across_files | `plugins/validate.test.ts`, same name |
+| TestValidate | test_source_scan | `plugins/validate.test.ts`, same name |
+| TestValidate | test_sources_under_bin_are_ignored | `plugins/validate.test.ts`, same name |
+| TestValidate | test_nupkg_id_mismatch_warns | `plugins/validate.test.ts`, same name |
+| TestArtifact | test_missing_build_output | `plugins/validate.test.ts`, same name |
+| TestArtifact | test_highest_version_wins | `plugins/validate.test.ts`, same name |
+| TestDiff | test_identical_server_has_no_changes | `plugins/diff.test.ts`, same name |
+| TestDiff | test_empty_server_creates_everything_in_order | `plugins/diff.test.ts`, same name |
+| TestDiff | test_yaml_without_id_records_it | `plugins/diff.test.ts`, same name |
+| TestDiff | test_id_pointing_elsewhere_is_blocked | `plugins/diff.test.ts`, same name |
+| TestDiff | test_id_without_server_package_is_blocked | `plugins/diff.test.ts`, same name |
+| TestDiff | test_new_content_is_pushed | `plugins/diff.test.ts`, same name |
+| TestDiff | test_unreadable_content_falls_back_to_version | `plugins/diff.test.ts`, same name |
+| TestDiff | test_step_update_lists_before_after | `plugins/diff.test.ts`, same name |
+| TestDiff | test_message_compare_is_case_insensitive | `plugins/diff.test.ts`, same name |
+| TestDiff | test_unmanaged_optional_fields_are_ignored | `plugins/diff.test.ts`, same name |
+| TestDiff | test_filtering_attributes_compare_as_sets | `plugins/diff.test.ts`, same name |
+| TestDiff | test_server_only_step_and_image_are_deleted_first | `plugins/diff.test.ts`, same name |
+| TestDiff | test_renamed_step_is_delete_plus_create | `plugins/diff.test.ts`, same name |
+| TestDiff | test_image_update | `plugins/diff.test.ts`, same name |
+| TestDiff | test_custom_api_immutable_field_is_blocked | `plugins/diff.test.ts`, same name |
+| TestDiff | test_custom_api_display_name_is_updated | `plugins/diff.test.ts`, same name |
+| TestDiff | test_parameter_rules | `plugins/diff.test.ts`, same name |
+| TestDiff | test_other_custom_apis_of_the_package_are_unmanaged | `plugins/diff.test.ts`, same name |
+| TestDiff | test_missing_type_in_package_is_blocked_unless_pushed | `plugins/diff.test.ts`, same name |
+| TestDiff | test_missing_type_in_assembly_is_created | `plugins/diff.test.ts`, same name |
+| TestCustomApiImplementationStep | test_implementation_step_gives_an_empty_plan | `plugins/diff.test.ts`, same name |
+| TestCustomApiImplementationStep | test_undeclared_user_step_on_the_same_type_is_still_deleted | `plugins/diff.test.ts`, same name |
+| TestDuplicateNames | test_read_keeps_the_clash_visible | `plugins/diff.test.ts`, same name |
+| TestDuplicateNames | test_duplicate_step_is_blocked_and_never_touched | `plugins/diff.test.ts`, same name |
+| TestDuplicateNames | test_duplicate_image_is_blocked | `plugins/diff.test.ts`, same name |
+| TestSolutionMembership | test_every_component_kind_is_added_to_the_solution | `plugins/diff.test.ts`, same name |
+| TestSolutionMembership | test_step_image_is_never_added | `plugins/diff.test.ts`, same name |
+| TestSolutionMembership | test_package_assembly_is_never_added | `plugins/diff.test.ts`, same name |
+| TestSolutionMembership | test_standalone_assembly_is_added | `plugins/diff.test.ts`, same name |
+| TestSolutionMembership | test_membership_runs_after_other_changes | `plugins/diff.test.ts`, same name |
+| TestSolutionMembership | test_unknown_component_type_is_a_note | `plugins/diff.test.ts`, same name |
+| TestApplier | test_full_creation_uses_the_solution_header | `plugins/apply.test.ts`, same name |
+| TestApplier | test_package_upload_is_base64_of_the_nupkg | `plugins/apply.test.ts`, same name |
+| TestApplier | test_step_and_image_payloads | `plugins/apply.test.ts`, same name |
+| TestApplier | test_custom_api_payload | `plugins/apply.test.ts`, same name |
+| TestApplier | test_membership_update_adds_component | `plugins/apply.test.ts`, same name |
+| TestApplier | test_add_component_validation_error_is_not_retried | `plugins/apply.test.ts`, same name |
+| TestApplier | test_package_assembly_refused_by_the_server_is_a_note | `plugins/apply.test.ts`, same name |
+| TestApplier | test_other_membership_errors_still_fail | `plugins/apply.test.ts`, same name |
+| TestApplier | test_delete_and_disable | `plugins/apply.test.ts`, same name |
+| TestApplier | test_push_runs_pac_against_the_dev_url | `plugins/apply.test.ts`, same name |
+| TestWriteId | test_replaces_null_and_keeps_comment | `plugins/apply.test.ts`, same name |
+| TestWriteId | test_inserts_after_name_when_missing | `plugins/apply.test.ts`, same name |
+| TestWriteId | test_flow_style_is_refused | `plugins/apply.test.ts`, same name |
+| TestPac | test_push_command_targets_dev_explicitly | `plugins/apply.test.ts`, same name |
+| TestExport | test_export_round_trips_to_an_empty_plan | `plugins/apply.test.ts`, same name |
+| TestDevGuard | test_stage_must_be_dev | `plugins/apply.test.ts`, same name |
+| TestDevGuard | test_managed_solution_is_refused | `plugins/apply.test.ts`, same name |
+| TestSharedBlock | test_shared_code_is_identical | not ported: the domains share src/core instead of copies |
+| TestApiRetry | test_fatal_code_fails_at_once | `plugins/apply.test.ts`, same name |
+| TestApiRetry | test_code_is_retried_by_default | `plugins/apply.test.ts`, same name |
+| TestFailures | test_missing_plan_file | `plugins/validate.test.ts`, same name |
+| TestHook | test_ignores_other_files | `hook.test.ts`, same name |
+| TestHook | test_blocks_invalid_model | `hook.test.ts`, same name |
+| TestHook | test_warnings_are_returned_as_context | `hook.test.ts`, same name |
+
+## dvac-plugins-docs
+
+| Python class | Python test | dvac |
+|---|---|---|
+| TestPipeline | test_example_is_up_to_date | `plugins/doc.test.ts`, same name |
+| TestPipeline | test_deterministic | `plugins/doc.test.ts`, same name |
+| TestPipeline | test_groups_sorted_by_table_then_message | `plugins/doc.test.ts`, same name |
+| TestPipeline | test_execution_order | `plugins/doc.test.ts`, same name |
+| TestPipeline | test_diagram_links | `plugins/doc.test.ts`, same name |
+| TestPipeline | test_custom_api_main_operation | `plugins/doc.test.ts`, same name |
+| TestPipeline | test_tables_filter | `plugins/doc.test.ts`, same name |
+| TestPipeline | test_invalid_model_is_refused | `plugins/doc.test.ts`, same name |
+| TestCustomApis | test_overview_diagram | `plugins/doc.test.ts`, same name |
+| TestCustomApis | test_signature | `plugins/doc.test.ts`, same name |
+| TestCustomApis | test_source_paths_are_relative | `plugins/doc.test.ts`, same name |
+| TestOutput | test_write_then_check | `plugins/doc.test.ts`, same name |
+| TestOutput | test_check_needs_out | `plugins/doc.test.ts`, same name |
+
+## dvac-plugins-solution
+
+| Python class | Python test | dvac |
+|---|---|---|
+| TestRoundTrip | test_samples_already_match | `plugins/solution.test.ts`, same name |
+| TestRoundTrip | test_import_into_empty_repo | `plugins/solution.test.ts`, same name |
+| TestAlign | test_diff_shows_lines_that_look_like_a_header | `plugins/solution.test.ts`, same name |
+| TestAlign | test_value_of_the_wrong_type_is_a_model_error | `plugins/solution.test.ts`, same name |
+| TestAlign | test_invalid_xml_names_the_file | `plugins/solution.test.ts`, same name |
+| TestAlign | test_solution_without_manifest_is_refused | `plugins/solution.test.ts`, same name |
+| TestAlign | test_invalid_yaml_is_an_error_status | `plugins/solution.test.ts`, same name |
+| TestAlign | test_values_the_solution_lacks_are_kept | `plugins/solution.test.ts`, same name |
+| TestAlign | test_model_only_step_is_kept | `plugins/solution.test.ts`, same name |
+| TestAlign | test_class_learned_from_another_step | `plugins/solution.test.ts`, same name |
+| TestAlign | test_unknown_class_is_skipped | `plugins/solution.test.ts`, same name |
+| TestAlign | test_two_packages_need_the_existing_files | `plugins/solution.test.ts`, same name |
+| TestErrors | test_invalid_result_writes_nothing | `plugins/solution.test.ts`, same name |
+| TestErrors | test_not_an_unpacked_solution | `plugins/solution.test.ts`, same name |
+| TestNewFileLocation | test_new_file_goes_next_to_the_csproj | `plugins/solution.test.ts`, same name |
+| TestNewFileLocation | test_no_csproj_stops_with_a_fix | `plugins/solution.test.ts`, same name |
+| TestNewFileLocation | test_projects_dir_for_a_project_not_created_yet | `plugins/solution.test.ts`, same name |
+| TestNewFileLocation | test_existing_files_are_found_wherever_they_are | `plugins/solution.test.ts`, same name |
+| TestCompare | test_samples_are_in_sync | `plugins/solution.test.ts`, same name |
+| TestCompare | test_differences_by_section | `plugins/solution.test.ts`, same name |
+| TestCompare | test_unit_only_in_the_solution | `plugins/solution.test.ts`, same name |
+| TestCompare | test_unknown_class_is_not_reported_as_missing | `plugins/solution.test.ts`, same name |
+| TestSolutionReadOnly | test_no_subcommand_touches_the_solution | `plugins/solution.test.ts`, same name |
+| TestSolutionReadOnly | test_projects_dir_inside_the_solution_is_refused | `plugins/solution.test.ts`, same name |
+| TestSolutionReadOnly | test_plugin_file_inside_the_solution_is_ignored | `plugins/solution.test.ts`, same name |

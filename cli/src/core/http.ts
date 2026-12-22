@@ -17,6 +17,8 @@ export interface HttpResponse {
   status: number;
   headers: Record<string, string | undefined>;
   body: string;
+  /** The body as it was received, for a binary one. */
+  bytes: Uint8Array;
 }
 
 export type HttpSend = (request: HttpRequest) => Promise<HttpResponse>;
@@ -100,7 +102,8 @@ async function sendOnce(request: HttpRequest): Promise<HttpResponse> {
       response.on('end', () => {
         const all: Record<string, string | undefined> = {};
         for (const [name, value] of Object.entries(response.headers)) all[name] = Array.isArray(value) ? value[0] : value;
-        resolve({ status: response.statusCode ?? 0, headers: all, body: Buffer.concat(chunks).toString('utf8') });
+        const bytes = Buffer.concat(chunks);
+        resolve({ status: response.statusCode ?? 0, headers: all, body: bytes.toString('utf8'), bytes });
       });
     });
     req.setTimeout(TIMEOUT_MS, () => req.destroy(new Error('timed out')));

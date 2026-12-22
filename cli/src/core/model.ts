@@ -9,6 +9,7 @@ import { printError, red } from './output.ts';
 import type { Dict, Value } from './python.ts';
 import type { Report } from './report.ts';
 import { Schema } from './schema.ts';
+import type { SchemaError } from './schema.ts';
 import { loadYaml } from './yaml/load.ts';
 
 export const loadYamlFile = (file: string): Value => loadYaml(readText(file), file);
@@ -23,9 +24,12 @@ export function findModelDir(start: string, metaFile: string): string | null {
 /** A schema imported from its JSON file. */
 export const schemaOf = (source: object): Schema => new Schema(loads(JSON.stringify(source)) as Dict);
 
-export function structural(report: Report, data: Value, schema: Schema, where: string): void {
-  for (const { message, path: at } of schema.errors(data)) {
-    report.error(where, `${message} (at ${at.join(' > ') || '(root)'})`);
+/** `explain`: a clearer message for some errors, null for the others. */
+export function structural(
+  report: Report, data: Value, schema: Schema, where: string, explain: (error: SchemaError) => string | null = () => null,
+): void {
+  for (const error of schema.errors(data)) {
+    report.error(where, `${explain(error) ?? error.message} (at ${error.path.join(' > ') || '(root)'})`);
   }
 }
 

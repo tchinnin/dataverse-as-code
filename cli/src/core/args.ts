@@ -23,6 +23,8 @@ export interface CommandSpec {
   help: string;
   positionals: readonly PositionalSpec[];
   options: readonly OptionSpec[];
+  /** Flags of which exactly one must be given. */
+  oneOf?: readonly string[];
 }
 
 /** Values by option flag (without `--`) or positional name. */
@@ -67,7 +69,12 @@ const metavar = (o: OptionSpec): string => (o.choices ? `{${o.choices.join(',')}
 const shape = (o: OptionSpec): string => (o.type ? `${o.flag} ${metavar(o)}` : o.flag);
 
 function usage(name: string, spec: CommandSpec): string {
-  const options = ['[-h]', ...spec.options.map((o) => (o.required ? shape(o) : `[${shape(o)}]`))];
+  const alternatives = spec.options.filter((o) => spec.oneOf?.includes(o.flag));
+  const options = [
+    '[-h]',
+    ...spec.options.filter((o) => !alternatives.includes(o)).map((o) => (o.required ? shape(o) : `[${shape(o)}]`)),
+    ...(alternatives.length ? [`(${alternatives.map(shape).join(' | ')})`] : []),
+  ];
   const positionals = spec.positionals.map((p) =>
     p.count === 'one' ? p.name : p.count === 'optional' ? `[${p.name}]` : `${p.name} [${p.name} ...]`,
   );
@@ -185,6 +192,11 @@ export function parseArgs(name: string, spec: CommandSpec, argv: readonly string
     ...spec.options.filter((o) => o.required && !values.has(o.flag.slice(2))).map((o) => o.flag),
   ];
   if (missing.length) fail(`the following arguments are required: ${missing.join(', ')}`);
+  if (spec.oneOf) {
+    const [given, other] = spec.oneOf.filter((flag) => values.has(flag.slice(2)));
+    if (given === undefined) fail(`one of the arguments ${spec.oneOf.join(' ')} is required`);
+    if (other !== undefined) fail(`argument ${other}: not allowed with argument ${given ?? ''}`);
+  }
   if (extras.length) fail(`unrecognized arguments: ${extras.join(' ')}`);
   return new Args(values);
 }

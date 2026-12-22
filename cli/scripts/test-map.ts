@@ -19,6 +19,9 @@ const SKILLS: Record<string, string> = {
   'dvac-security': 'dataverse-security-as-code',
   'dvac-security-docs': 'dataverse-security-as-code',
   'dvac-security-solution': 'dataverse-security-as-code',
+  'dvac-plugins': 'dataverse-plugins-as-code',
+  'dvac-plugins-docs': 'dataverse-plugins-as-code',
+  'dvac-plugins-solution': 'dataverse-plugins-as-code',
 };
 
 const VENV = 'dvac has no Python environment to prepare: its libraries are in the published file';

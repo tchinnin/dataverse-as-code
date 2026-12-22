@@ -5,9 +5,10 @@ import * as fs from 'node:fs';
 import * as https from 'node:https';
 import type { AddressInfo } from 'node:net';
 import * as path from 'node:path';
+import { Registrations, initialRows } from './registrations.ts';
 
  
-type Row = Record<string, any>;
+export type Row = Record<string, any>;
 
 export interface Logged {
   method: string;
@@ -40,6 +41,8 @@ export interface State {
   tables: Row[];
   /** Rows of the root business unit, with their `Privileges`. */
   roles: Row[];
+  /** Rows of the plug-in tables, by entity set. */
+  rows: Record<string, Row[]>;
 }
 
 const TYPE_NAMES: Row = {
@@ -50,9 +53,10 @@ const TYPE_NAMES: Row = {
   LookupAttributeMetadata: 'LookupType', FileAttributeMetadata: 'FileType', ImageAttributeMetadata: 'ImageType',
 };
 const PAGE = 7;
+const SOLUTION = 'mscrm.solutionuniquename';
 
 const emptyState = (): State => ({
-  nextId: 1, managed: false, hasSolution: true, languages: [1033], components: [], choices: [], tables: [], roles: [],
+  nextId: 1, managed: false, hasSolution: true, languages: [1033], components: [], choices: [], tables: [], roles: [], rows: initialRows(),
 });
 
 const BUSINESS_UNIT = 'bbbbbbbb-0000-0000-0000-000000000001';
@@ -118,7 +122,7 @@ export class FakeDataverse {
       request.on('end', () => {
         const body = Buffer.concat(chunks).toString('utf8');
         this.log.push({ method: request.method ?? '', url: request.url ?? '', headers: request.headers, body });
-        const answer = this.answer(request.method ?? '', decodeURIComponent((request.url ?? '').replace('/api/data/v9.2/', '')), body);
+        const answer = this.answer(request.method ?? '', decodeURIComponent((request.url ?? '').replace('/api/data/v9.2/', '')), body, SOLUTION in request.headers);
         response.writeHead(answer.status, { 'Content-Type': 'application/json; odata.metadata=minimal', ...answer.headers });
         response.end(answer.body);
       });
@@ -164,6 +168,10 @@ export class FakeDataverse {
     return choice;
   }
 
+  get registrations(): Registrations {
+    return new Registrations(this.state, () => this.id());
+  }
+
   role(id: string): Row {
     const role = this.state.roles.find((r) => r.roleid === id || r.name === id);
     if (!role) throw new Missing(`role ${id}`);
@@ -198,7 +206,7 @@ export class FakeDataverse {
   }
 
   // -- requests -------------------------------------------------------------
-  private answer(method: string, target: string, body: string): { status: number; headers?: Row; body: string } {
+  private answer(method: string, target: string, body: string, inSolution: boolean): { status: number; headers?: Row; body: string | Buffer } {
     const fault = this.faults.find((f) => (f.method ?? method) === method && target.includes(f.path) && (f.times ?? 1) > 0);
     if (fault) {
       fault.times = (fault.times ?? 1) - 1;
@@ -207,10 +215,14 @@ export class FakeDataverse {
       return { status: fault.status ?? 400, headers: fault.headers ?? {}, body: fault.body ?? error };
     }
     try {
-      if (method === 'GET') return { status: 200, body: JSON.stringify(this.read(target)) };
-      const id = method === 'POST' ? this.create(target, JSON.parse(body)) : this.change(target, JSON.parse(body));
+      if (method === 'GET') {
+        const found = this.read(target);
+        return { status: 200, body: Buffer.isBuffer(found) ? found : JSON.stringify(found) };
+      }
+      const id = method === 'POST' ? this.create(target, JSON.parse(body), inSolution) : this.change(target, body ? JSON.parse(body) : null);
       return { status: 204, headers: id ? { 'OData-EntityId': `${this.url}/api/data/v9.2/${target}(${id})` } : {}, body: '' };
     } catch (error) {
+      if (error instanceof Refused) return { status: 400, body: JSON.stringify({ error: { code: error.code, message: error.message } }) };
       if (!(error instanceof Missing)) throw error;
       return { status: 404, body: JSON.stringify({ error: { code: '0x80060888', message: `Could not find ${error.message}` } }) };
     }
@@ -227,9 +239,16 @@ export class FakeDataverse {
       const next = `${this.url}/api/data/v9.2/${encodeURI(`${resource}?${kept}`)}&$skiptoken=${skip + PAGE}`;
       return one({ value: rows.slice(skip, skip + PAGE), ...(more ? { '@odata.nextLink': next } : {}) });
     };
+    const registered = this.registrations.read(resource, query);
+    if (registered) {
+      if ('many' in registered) return many(registered.many);
+      const found = 'one' in registered ? registered.one : registered.file;
+      if (!found) throw new Missing(resource);
+      return Buffer.isBuffer(found) ? found : one(found);
+    }
     if (resource === 'WhoAmI') return one({ UserId: 'user-1' });
     if (resource === 'RetrieveProvisionedLanguages()') return one({ RetrieveProvisionedLanguages: state.languages });
-    if (resource === 'solutions') return many(state.hasSolution ? [{ solutionid: 'sol-1', ismanaged: state.managed }] : []);
+    if (resource === 'solutions') return many(state.hasSolution ? [{ solutionid: 'sol-1', ismanaged: state.managed, uniquename: 'prfx_crm_Core', publisherid: { customizationprefix: 'prfx' } }] : []);
     if (resource === 'solutioncomponents') {
       const types = [...query.matchAll(/componenttype eq (\d+)/g)].map((found) => Number(found[1]));
       return many(state.components.filter((c) => types.includes(c.componenttype)));
@@ -276,8 +295,14 @@ export class FakeDataverse {
     return many(type ? Attributes.filter((a: Row) => a.AttributeTypeName.Value === TYPE_NAMES[type]) : Attributes);
   }
 
-  private create(target: string, body: Row): string | null {
+  private create(target: string, body: Row, inSolution: boolean): string | null {
     const { state } = this;
+    const registered = this.registrations.create(target, body, inSolution);
+    if (registered) return registered;
+    if (target === 'FakePush') {
+      this.registrations.push(body);
+      return null;
+    }
     const add = (type: number, row: Row): string => {
       state.components.push({ objectid: row.MetadataId, componenttype: type });
       return row.MetadataId;
@@ -310,6 +335,7 @@ export class FakeDataverse {
       return row.MetadataId;
     }
     if (target === 'AddSolutionComponent') {
+      if (this.registrations.isInPackage(body.ComponentId)) throw new Refused('0x8004023b', 'the assembly is in a package');
       state.components.push({ objectid: body.ComponentId, componenttype: body.ComponentType });
       return null;
     }
@@ -354,15 +380,24 @@ export class FakeDataverse {
     return row.MetadataId;
   }
 
-  private change(target: string, body: Row): null {
+  private change(target: string, body: Row | null): null {
+    if (this.registrations.change(target, body)) return null;
     const id = /\(([^()]*)\)$/.exec(target)?.[1];
     const { tables, choices, roles } = this.state;
     const all = [...choices, ...tables, ...tables.flatMap((t) => [...t.Attributes, ...t.Relationships])];
     const row = all.find((r) => r.MetadataId === id) ?? roles.find((r) => r.roleid === id);
-    if (!row) throw new Missing(target);
+    if (!row || !body) throw new Missing(target);
     update(row, body);
     return null;
   }
 }
 
 class Missing extends Error {}
+
+class Refused extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}

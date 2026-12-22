@@ -68,9 +68,12 @@ export function writeText(p: string, text: string): void {
   fs.writeFileSync(p, text, 'utf8');
 }
 
+/** The text with the line breaks of the system. */
+export const nativeText = (text: string): string => (os.EOL === '\n' ? text : text.replaceAll('\n', os.EOL));
+
 /** Writes a text with the line breaks of the system, creating its folder. */
 export function writeNativeText(p: string, text: string): void {
-  writeText(p, os.EOL === '\n' ? text : text.replaceAll('\n', os.EOL));
+  writeText(p, nativeText(text));
 }
 
 const sortKey = (name: string): string => (windows ? name.toLowerCase() : name);
@@ -87,3 +90,80 @@ export function listNames(dir: string, suffix = ''): string[] {
 
 export const listFiles = (dir: string, suffix: string): string[] =>
   listNames(dir, suffix).map((name) => path.join(dir, name));
+
+/** Paths in the order Python sorts them: folder by folder. */
+export function sortPaths(paths: Iterable<string>): string[] {
+  const parts = (p: string): string[] => sortKey(p).split(path.sep);
+  return [...paths].map((p) => ({ p, key: parts(p) })).sort((a, b) => {
+    for (const [i, part] of a.key.entries()) {
+      const other = b.key[i];
+      if (other === undefined) return 1;
+      if (part !== other) return compareText(part, other);
+    }
+    return a.key.length - b.key.length;
+  }).map(({ p }) => p);
+}
+
+/** Every file below a folder, sorted. The folders `skip` names are not entered, nor are links to a
+ * folder. */
+export function filesBelow(root: string, wanted: (name: string) => boolean, skip: (folder: string) => boolean): string[] {
+  const found: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of entriesOf(dir)) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!skip(entry.name)) walk(full);
+      } else if (wanted(entry.name) && isFile(full)) found.push(full);
+    }
+  };
+  walk(root);
+  return sortPaths(found);
+}
+
+/** A folder that can't be read has no entries. */
+function entriesOf(dir: string): fs.Dirent[] {
+  try {
+    return fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+}
+
+export const hasSuffix = (suffix: string) => (name: string): boolean => sortKey(name).endsWith(sortKey(suffix));
+
+export const isPattern = (p: string): boolean => /[*?[]/.test(p);
+
+/** One segment of a pattern: `*`, `?`, `[abc]`, `[!abc]`. */
+function segmentRegExp(segment: string): RegExp {
+  const source = segment.replace(/\[(!?)(\]?[^\]]*)\]|[\s\S]/gu, (part: string, not?: string, set?: string) => {
+    if (set) return `[${not ? '^' : ''}${set.replace(/[\\[\]^]/g, '\\$&')}]`;
+    if (part === '*') return '.*';
+    return part === '?' ? '.' : part.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
+  });
+  return new RegExp(`^${source}$`, windows ? 'isu' : 'su');
+}
+
+/** The files a relative pattern matches below a folder, sorted. `**`: any number of folders. */
+export function globFiles(base: string, pattern: string): string[] {
+  const segments = pattern.split(windows ? /[\\/]+/ : /\/+/).filter((s) => s && s !== '.');
+  const found = new Set<string>();
+  const walk = (dir: string, at: number): void => {
+    const segment = segments[at];
+    if (segment === undefined) return;
+    const last = at === segments.length - 1;
+    const enter = (name: string): void => {
+      const full = dir.endsWith(path.sep) ? dir + name : dir + path.sep + name;
+      if (!last) walk(full, at + 1);
+      else if (isFile(full)) found.add(full);
+    };
+    if (segment === '**') {
+      walk(dir, at + 1);
+      for (const entry of entriesOf(dir)) if (entry.isDirectory()) walk(path.join(dir, entry.name), at);
+    } else if (isPattern(segment)) {
+      const expression = segmentRegExp(segment);
+      for (const { name } of entriesOf(dir)) if (expression.test(name)) enter(name);
+    } else enter(segment);
+  };
+  walk(base, 0);
+  return sortPaths(found);
+}
