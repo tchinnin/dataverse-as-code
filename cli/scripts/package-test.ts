@@ -37,6 +37,7 @@ const [pack] = JSON.parse(await sh(`npm pack --json --ignore-scripts --pack-dest
   { filename: string; version: string; files: { path: string }[] }[];
 if (!pack) throw new Error('npm pack returned nothing');
 console.log(`${pack.filename}: ${pack.files.map((f) => f.path).join(', ')}`);
+if (!pack.files.some((f) => f.path === 'LICENSE')) throw new Error('the package has no LICENSE');
 
 const release = http.createServer((request, response) => {
   if (request.url === `/${pack.filename}`) fs.createReadStream(path.join(temporary, pack.filename)).pipe(response);
