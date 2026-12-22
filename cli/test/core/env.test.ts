@@ -5,7 +5,7 @@ import { beforeEach, describe, test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { checkSolution } from '../../src/core/api.ts';
 import { versionGap } from '../../src/core/doctor.ts';
-import { findRepoRoot, readDotenv, targetEnvironment } from '../../src/core/env.ts';
+import { customizationEnvironment, findRepoRoot, readDotenv, targetEnvironment } from '../../src/core/env.ts';
 import { GuardError } from '../../src/core/errors.ts';
 import { cleanEnv, json, setEnv, tempDir } from '../support.ts';
 
@@ -108,5 +108,24 @@ describe('core .env files', () => {
     const file = path.join(tempDir(t), '.env');
     fs.writeFileSync(file, '\r\n# c=1\r\nexport A = "x y" # note\r\nB=\'z\'\nnothing\nC=a=b#c\n');
     assert.deepEqual([...readDotenv(file)], [['A', 'x y'], ['B', 'z'], ['C', 'a=b#c']]);
+  });
+});
+
+describe('customizations never reach UAT or production', () => {
+  test('refused by stage, and by the URL of .env.uat or .env.prod under any other name', (t) => {
+    const root = tempDir(t);
+    cleanEnv(t);
+    const write = (stage: string, url: string): void => { fs.writeFileSync(path.join(root, `.env.${stage}`), `ENVIRONMENT_STAGE=${stage}\nDATAVERSE_URL=${url}\n`); };
+    write('dev', 'https://a-dev.crm4.dynamics.com');
+    write('sandbox', 'https://a-box.crm4.dynamics.com');
+    write('uat', 'https://a-uat.crm4.dynamics.com');
+    write('prod', 'https://a.crm4.dynamics.com');
+    assert.equal(customizationEnvironment(root).stage, 'dev');
+    assert.equal(customizationEnvironment(root, { stage: 'sandbox' }).stage, 'sandbox');
+    assert.equal(customizationEnvironment(root, { url: 'https://other.crm4.dynamics.com' }).stage, null);
+    refuses(() => customizationEnvironment(root, { stage: 'uat' }), /the target is the uat environment.*never through dvac/);
+    refuses(() => customizationEnvironment(root, { stage: 'prod' }), /the target is the prod environment/);
+    refuses(() => customizationEnvironment(root, { url: 'https://A.crm4.dynamics.com/' }), /is the prod environment of \.env\.prod/);
+    refuses(() => customizationEnvironment(root, { stage: 'prod', url: 'https://x.crm4.dynamics.com' }), /the target is the prod environment/);
   });
 });

@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Args } from '../core/args.ts';
 import { envFlags, repeatedEnvFlags } from '../core/command.ts';
-import { targetEnvironment, findRepoRoot } from '../core/env.ts';
+import { customizationEnvironment, findRepoRoot } from '../core/env.ts';
 import { ExitError } from '../core/errors.ts';
 import { plainPath, writeNativeText } from '../core/files.ts';
 import { findModelDir } from '../core/model.ts';
@@ -57,7 +57,7 @@ export async function adoptCommand(args: Args, open: Connect): Promise<number> {
   if (fs.existsSync(out)) throw new ExitError(`ERROR: ${out} already exists → pass --out with another file name`);
 
   const flags = envFlags(args);
-  const env = targetEnvironment(findRepoRoot(modelDir), flags);
+  const env = customizationEnvironment(findRepoRoot(modelDir), flags);
   const api = open(env);
   const businessUnit = await rootBusinessUnit(api);
   const rows = await api.getAll(

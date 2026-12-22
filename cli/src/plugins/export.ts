@@ -2,7 +2,7 @@
 import { checkSolution, odataText } from '../core/api.ts';
 import type { Args } from '../core/args.ts';
 import { envFlags } from '../core/command.ts';
-import { targetEnvironment, findRepoRoot } from '../core/env.ts';
+import { customizationEnvironment, findRepoRoot } from '../core/env.ts';
 import { ExitError } from '../core/errors.ts';
 import { plainPath, writeNativeText } from '../core/files.ts';
 import { green, print } from '../core/output.ts';
@@ -115,7 +115,7 @@ export function exportDocument({ kind, name, id, solution, prefix, steps, apis }
 }
 
 export async function exportCommand(args: Args, open: Connect): Promise<number> {
-  const env = targetEnvironment(findRepoRoot(process.cwd()), envFlags(args));
+  const env = customizationEnvironment(findRepoRoot(process.cwd()), envFlags(args));
   const api = open(env);
   const solution = args.need('solution');
   const packageName = args.text('package');

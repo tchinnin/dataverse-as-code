@@ -129,3 +129,25 @@ export function targetEnvironment(repoRoot: string, flags: EnvFlags = {}): Envir
   }
   return { url, tenant: flags.tenant || value('TENANT_ID') || null, source, stage };
 }
+
+/** The stages that customizations never reach with this tool. */
+export const RELEASE_STAGES: readonly string[] = ['uat', 'prod'];
+
+/** The environment of a command that changes or reads customizations (metadata, security roles,
+ * plug-in registrations). They reach UAT and production through the managed solution and the ALM
+ * pipeline, never through this tool — whatever the stage is called on the command line. */
+export function customizationEnvironment(repoRoot: string, flags: EnvFlags = {}): Environment {
+  const env = targetEnvironment(repoRoot, flags);
+  const refusal = (stage: string, why: string): GuardError => new GuardError(
+    `${why} — refusing to run. Metadata, security roles and plug-ins reach ${stage} through the managed solution ` +
+      'and the ALM pipeline, never through dvac. There is no option to override this.',
+  );
+  if (env.stage !== null && RELEASE_STAGES.includes(env.stage)) throw refusal(env.stage, `the target is the ${env.stage} environment`);
+  for (const stage of RELEASE_STAGES) {
+    const file = path.join(repoRoot, `${DOTENV}${stage}`);
+    if (isFile(file) && normaliseUrl(readDotenv(file).get('DATAVERSE_URL')) === env.url) {
+      throw refusal(stage, `${env.url} is the ${stage} environment of ${DOTENV}${stage}`);
+    }
+  }
+  return env;
+}
