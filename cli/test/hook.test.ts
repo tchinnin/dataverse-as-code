@@ -1,0 +1,46 @@
+import * as assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import * as path from 'node:path';
+import { describe, test } from 'node:test';
+import { CLI, META, ORDER, SampleModel } from './support.ts';
+
+function run(input: string) {
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath, [path.join(CLI, 'src', 'main.ts'), 'hook', 'validate'], { input, encoding: 'utf8' },
+  );
+  return { code: status, out: stdout, err: stderr };
+}
+const edited = (file: string) => run(JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: file } }));
+
+describe('dvac-metadata TestHook', () => {
+  test('test_ignores_other_files', () => {
+    assert.deepEqual(edited('/somewhere/app.tsx'), { code: 0, out: '', err: '' });
+  });
+
+  test('test_blocks_invalid_model', (t) => {
+    const model = new SampleModel(t);
+    model.edit(ORDER, 'key: prfx_crm_Order', 'key: wrong_Order');
+    const { code, err } = edited(path.join(model.dir, ORDER));
+    assert.equal(code, 2);
+    assert.ok(err.includes('must equal the file name'), err);
+  });
+});
+
+describe('hook', () => {
+  test('gives warnings as context, and never blocks on an unknown event', (t) => {
+    const model = new SampleModel(t);
+    model.edit(META, 'locale: en', 'locale: en\nlanguages: [1033, 1036]');
+    const { code, out } = edited(path.join(model.dir, META));
+    assert.equal(code, 0);
+    assert.match(out, /"additionalContext": "dv-metadata model valid with warnings:\\n- /);
+    assert.deepEqual(run('not json'), { code: 0, out: '', err: '' });
+  });
+
+  test('a malformed file is an error', (t) => {
+    const model = new SampleModel(t);
+    model.edit(META, 'locale: en', 'locale: [en');
+    const { code, err } = edited(path.join(model.dir, META));
+    assert.equal(code, 2);
+    assert.match(err, /^dv-metadata validation failed on _meta\.dv\.metadata\.yaml: while parsing/);
+  });
+});

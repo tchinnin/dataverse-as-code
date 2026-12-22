@@ -1,0 +1,161 @@
+# Tests of the Python tools and their equivalent
+
+Written by `npm run test-map`. 143 Python tests, 140 ported, 3 without an equivalent.
+
+## dvac-metadata
+
+| Python class | Python test | dvac |
+|---|---|---|
+| TestValidate | test_samples_are_valid | `metadata/validate.test.ts`, same name |
+| TestValidate | test_wrong_table_prefix | `metadata/validate.test.ts`, same name |
+| TestValidate | test_naming_conventions_are_not_enforced | `metadata/validate.test.ts`, same name |
+| TestValidate | test_scope_must_start_with_the_prefix | `metadata/validate.test.ts`, same name |
+| TestValidate | test_missing_choice_reference | `metadata/validate.test.ts`, same name |
+| TestValidate | test_two_primary_columns | `metadata/validate.test.ts`, same name |
+| TestValidate | test_key_must_match_file_name | `metadata/validate.test.ts`, same name |
+| TestValidate | test_lookup_requires_cascade | `metadata/validate.test.ts`, same name |
+| TestValidate | test_on_delete_is_rejected_with_migration | `metadata/validate.test.ts`, same name |
+| TestValidate | test_custom_cascade_mapping_is_valid | `metadata/validate.test.ts`, same name |
+| TestValidate | test_invalid_cascade_values | `metadata/validate.test.ts`, same name |
+| TestValidate | test_parental_delete_warns | `metadata/validate.test.ts`, same name |
+| TestValidate | test_two_parental_relationships_are_rejected | `metadata/validate.test.ts`, same name |
+| TestValidate | test_money_precision_needs_fixed_source | `metadata/validate.test.ts`, same name |
+| TestValidate | test_boolean_labels_are_valid | `metadata/validate.test.ts`, same name |
+| TestValidate | test_display_applies_to_datetime_only | `metadata/validate.test.ts`, same name |
+| TestValidate | test_two_primary_images_are_rejected | `metadata/validate.test.ts`, same name |
+| TestValidate | test_primary_image_false_is_rejected | `metadata/validate.test.ts`, same name |
+| TestValidate | test_active_on_org_owned_table_warns | `metadata/validate.test.ts`, same name |
+| TestValidate | test_attribute_not_applicable | `metadata/validate.test.ts`, same name |
+| TestDiff | test_empty_server_creates_everything | `metadata/diff.test.ts`, same name |
+| TestDiff | test_identical_server_has_no_changes | `metadata/diff.test.ts`, same name |
+| TestDiff | test_label_change_is_an_update_with_before_after | `metadata/diff.test.ts`, same name |
+| TestDiff | test_new_option_is_created | `metadata/diff.test.ts`, same name |
+| TestDiff | test_type_change_is_blocked | `metadata/diff.test.ts`, same name |
+| TestDiff | test_ownership_change_is_blocked | `metadata/diff.test.ts`, same name |
+| TestDiff | test_server_only_components_are_unmanaged | `metadata/diff.test.ts`, same name |
+| TestDiff | test_cascade_change_updates_relationship | `metadata/diff.test.ts`, same name |
+| TestDiff | test_mapping_equal_to_preset_has_no_changes | `metadata/diff.test.ts`, same name |
+| TestDiff | test_custom_cascade_changes_only_differing_actions | `metadata/diff.test.ts`, same name |
+| TestDiff | test_create_lookup_shows_cascade_label | `metadata/diff.test.ts`, same name |
+| TestDiff | test_missing_solution_membership_is_an_update | `metadata/diff.test.ts`, same name |
+| TestDiff | test_datetime_behavior_only_from_userlocal | `metadata/diff.test.ts`, same name |
+| TestColumnOptions | test_boolean_labels_diff | `metadata/diff.test.ts`, same name |
+| TestColumnOptions | test_display_diff | `metadata/diff.test.ts`, same name |
+| TestColumnOptions | test_primary_image_only_set_when_declared | `metadata/diff.test.ts`, same name |
+| TestColumnOptions | test_payload | `metadata/diff.test.ts`, same name |
+| TestColumnOptions | test_boolean_label_update_uses_update_option_value | `metadata/diff.test.ts`, same name |
+| TestFormula | test_normalise_collapses_whitespace_outside_strings | `metadata/formula.test.ts`, same name |
+| TestFormula | test_refs_skip_strings_and_related_columns | `metadata/formula.test.ts`, same name |
+| TestFormula | test_unknown_column_in_formula | `metadata/formula.test.ts`, same name |
+| TestFormula | test_result_type_is_required | `metadata/formula.test.ts`, same name |
+| TestFormula | test_empty_formula | `metadata/formula.test.ts`, same name |
+| TestFormula | test_required_default_primary_are_refused | `metadata/formula.test.ts`, same name |
+| TestFormula | test_money_result_is_refused | `metadata/formula.test.ts`, same name |
+| TestFormula | test_attributes_follow_the_result_type | `metadata/formula.test.ts`, same name |
+| TestFormula | test_logical_names_must_be_lowercase | `metadata/formula.test.ts`, same name |
+| TestFormula | test_self_reference_and_cycle | `metadata/formula.test.ts`, same name |
+| TestFormula | test_formula_only_on_formula_type | `metadata/formula.test.ts`, same name |
+| TestFormula | test_create | `metadata/formula.test.ts`, same name |
+| TestFormula | test_formula_change_is_an_update | `metadata/formula.test.ts`, same name |
+| TestFormula | test_whitespace_difference_is_no_change | `metadata/formula.test.ts`, same name |
+| TestFormula | test_result_type_change_is_blocked | `metadata/formula.test.ts`, same name |
+| TestFormula | test_simple_to_formula_is_blocked_once | `metadata/formula.test.ts`, same name |
+| TestFormula | test_server_formula_is_read_and_unmanaged_when_absent | `metadata/formula.test.ts`, same name |
+| TestFormula | test_apply_order | `metadata/formula.test.ts`, same name |
+| TestFormula | test_payload | `metadata/formula.test.ts`, same name |
+| TestFormula | test_create_posts_in_solution_and_checks_the_formula | `metadata/formula.test.ts`, same name |
+| TestFormula | test_rejected_formula_fails_explicitly | `metadata/formula.test.ts`, same name |
+| TestLocalization | test_label_map_is_valid | `metadata/localization.test.ts`, same name |
+| TestLocalization | test_missing_translation_is_a_warning | `metadata/localization.test.ts`, same name |
+| TestLocalization | test_no_translation_warning_without_languages | `metadata/localization.test.ts`, same name |
+| TestLocalization | test_map_without_base_language_is_an_error | `metadata/localization.test.ts`, same name |
+| TestLocalization | test_undeclared_language_warns | `metadata/localization.test.ts`, same name |
+| TestLocalization | test_invalid_language_key_is_an_error | `metadata/localization.test.ts`, same name |
+| TestLocalization | test_choice_suffix_checks_base_language_only | `metadata/localization.test.ts`, same name |
+| TestLocalization | test_load_model_normalises_labels | `metadata/localization.test.ts`, same name |
+| TestLocalization | test_diff_compares_declared_languages_only | `metadata/localization.test.ts`, same name |
+| TestLocalization | test_payloads_write_every_language | `metadata/localization.test.ts`, same name |
+| TestLocalization | test_unprovisioned_language_is_blocked | `metadata/localization.test.ts`, same name |
+| TestCascade | test_api_round_trip_and_labels | `metadata/cascade.test.ts`, same name |
+| TestCascade | test_parental_detection | `metadata/cascade.test.ts`, same name |
+| TestCascade | test_unknown_api_value_is_kept | `metadata/cascade.test.ts`, same name |
+| TestDevGuard | test_missing_env_dev | `core/env.test.ts`, same name |
+| TestDevGuard | test_stage_must_be_dev | `core/env.test.ts`, same name |
+| TestDevGuard | test_same_url_as_prod | `core/env.test.ts`, same name |
+| TestDevGuard | test_valid_dev | `core/env.test.ts`, same name |
+| TestDevGuard | test_missing_inputs_lists_every_method | `core/env.test.ts`, same name |
+| TestDevGuard | test_flags_without_env_dev | `core/env.test.ts`, same name |
+| TestDevGuard | test_flag_url_never_borrows_the_stage_of_env_dev | `core/env.test.ts`, same name |
+| TestDevGuard | test_environment_variables_win_over_env_dev | `core/env.test.ts`, same name |
+| TestDevGuard | test_flags_are_checked_against_prod | `core/env.test.ts`, same name |
+| TestDevGuard | test_tenant_flag_overrides_env_dev | `core/env.test.ts`, same name |
+| TestDevGuard | test_repo_root_falls_back_to_cwd | `core/env.test.ts`, same name |
+| TestDevGuard | test_managed_solution_is_refused | `core/env.test.ts`, same name |
+| TestAzToken | test_no_tenant_uses_active_account | `core/az.test.ts`, same name |
+| TestAzToken | test_active_account_in_tenant_uses_tenant | `core/az.test.ts`, same name |
+| TestAzToken | test_existing_session_in_other_account_is_reused | `core/az.test.ts`, same name |
+| TestAzToken | test_falls_back_to_tenant_then_explains | `core/az.test.ts`, same name |
+| TestApiPerformance | test_not_found_is_not_retried | `core/api.test.ts`, same name |
+| TestApiPerformance | test_lock_contention_is_retried | `core/api.test.ts`, same name |
+| TestApiPerformance | test_solution_and_consistency_headers | `core/api.test.ts`, same name |
+| TestApiPerformance | test_missing_custom_table_costs_no_request | `core/api.test.ts`, same name |
+| TestHook | test_ignores_other_files | `hook.test.ts`, same name |
+| TestHook | test_blocks_invalid_model | `hook.test.ts`, same name |
+| TestRuntime | test_footer_lists_status_plan_file_confirmations_and_next | `core/output.test.ts`, same name |
+| TestRuntime | test_footer_without_confirmations_says_none | `core/output.test.ts`, same name |
+| TestRuntime | test_error_footer_takes_the_fix_after_the_arrow | `core/output.test.ts`, same name |
+| TestRuntime | test_error_footer_for_a_model_error | `core/output.test.ts`, same name |
+| TestRuntime | test_token_account_reads_the_claims | `core/output.test.ts`, same name |
+| TestRuntime | test_plan_exit_code | `core/output.test.ts`, same name |
+| TestRuntime | test_command_line_is_absolute_and_quoted | `core/output.test.ts`, same name |
+| TestRuntime | test_venv_is_shared_by_tools_with_the_same_requirements | not ported: dvac has no Python environment to prepare: its libraries are in the published file |
+| TestRuntime | test_ensure_deps_does_nothing_when_installed | not ported: dvac has no Python environment to prepare: its libraries are in the published file |
+| TestRuntime | test_ensure_deps_creates_the_venv_then_reruns | not ported: dvac has no Python environment to prepare: its libraries are in the published file |
+| TestRuntime | test_plan_prints_the_footer_and_exits_0 | `core/output.test.ts`, same name |
+| TestDoubleConfirmation | test_org_table_and_cascade_delete | `metadata/diff.test.ts`, same name |
+
+## dvac-metadata-docs
+
+| Python class | Python test | dvac |
+|---|---|---|
+| TestErd | test_example_is_up_to_date | `metadata/erd.test.ts`, same name |
+| TestErd | test_deterministic | `metadata/erd.test.ts`, same name |
+| TestErd | test_entities_keys_and_types | `metadata/erd.test.ts`, same name |
+| TestErd | test_primary_column_first | `metadata/erd.test.ts`, same name |
+| TestErd | test_relationship_cardinality_and_cascade | `metadata/erd.test.ts`, same name |
+| TestErd | test_external_target_uses_logical_name | `metadata/erd.test.ts`, same name |
+| TestErd | test_quotes_in_labels | `metadata/erd.test.ts`, same name |
+| TestErd | test_tables_filter_and_no_columns | `metadata/erd.test.ts`, same name |
+| TestErd | test_language | `metadata/erd.test.ts`, same name |
+| TestErd | test_invalid_model_is_refused | `metadata/erd.test.ts`, same name |
+| TestOutput | test_write_then_check | `metadata/erd.test.ts`, same name |
+| TestOutput | test_check_needs_out_and_file | `metadata/erd.test.ts`, same name |
+
+## dvac-metadata-solution
+
+| Python class | Python test | dvac |
+|---|---|---|
+| TestRoundTrip | test_samples_already_match | `metadata/solution.test.ts`, same name |
+| TestRoundTrip | test_import_into_empty_model | `metadata/solution.test.ts`, same name |
+| TestRoundTrip | test_new_file_order_and_style | `metadata/solution.test.ts`, same name |
+| TestAlign | test_changed_file_shows_diff_and_keeps_others | `metadata/solution.test.ts`, same name |
+| TestAlign | test_model_only_entries_are_kept | `metadata/solution.test.ts`, same name |
+| TestAlign | test_existing_column_keeps_its_unmanaged_fields | `metadata/solution.test.ts`, same name |
+| TestAlign | test_new_column_in_existing_table | `metadata/solution.test.ts`, same name |
+| TestAlign | test_tables_filter | `metadata/solution.test.ts`, same name |
+| TestSkipped | test_components_the_format_cannot_hold | `metadata/solution.test.ts`, same name |
+| TestSkipped | test_polymorphic_lookup | `metadata/solution.test.ts`, same name |
+| TestErrors | test_invalid_result_writes_nothing | `metadata/solution.test.ts`, same name |
+| TestErrors | test_not_an_unpacked_solution | `metadata/solution.test.ts`, same name |
+| TestErrors | test_two_solutions_that_disagree | `metadata/solution.test.ts`, same name |
+| TestErrors | test_two_solutions_add_columns | `metadata/solution.test.ts`, same name |
+| TestLanguages | test_labels_become_maps_with_several_languages | `metadata/solution.test.ts`, same name |
+| TestCompare | test_samples_are_in_sync | `metadata/solution.test.ts`, same name |
+| TestCompare | test_differences_by_section | `metadata/solution.test.ts`, same name |
+| TestCompare | test_table_only_on_one_side | `metadata/solution.test.ts`, same name |
+| TestCompare | test_value_the_model_declares_differently | `metadata/solution.test.ts`, same name |
+| TestCompare | test_choice_option | `metadata/solution.test.ts`, same name |
+| TestCompare | test_tables_filter | `metadata/solution.test.ts`, same name |
+| TestCompare | test_no_model | `metadata/solution.test.ts`, same name |
+| TestSolutionReadOnly | test_no_subcommand_touches_the_solution | `metadata/solution.test.ts`, same name |
+| TestSolutionReadOnly | test_model_inside_the_solution_is_refused | `metadata/solution.test.ts`, same name |

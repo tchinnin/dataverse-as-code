@@ -1,0 +1,203 @@
+/** Dataverse Web API client: token, headers, retries, paging. */
+import { azToken, tokenAccount } from './az.ts';
+import type { Environment } from './env.ts';
+import { ApiError, GuardError } from './errors.ts';
+import { send } from './http.ts';
+import type { HttpSend } from './http.ts';
+import { dumps, loads } from './json.ts';
+import type { Json } from './json.ts';
+import { grey, print, printError } from './output.ts';
+import { PyError, elements, get, item, str, toFloat, toInt, truthy } from './python.ts';
+import type { Value } from './python.ts';
+
+export const API_VERSION = 'v9.2';
+
+/** Associates a created or updated component with a solution. The documented name is
+ * MSCRM.SolutionUniqueName: Dataverse silently ignores an unknown header, and the component
+ * lands outside the solution. */
+export const SOLUTION_HEADER = 'MSCRM.SolutionUniqueName';
+
+/** Error codes of a lock or a service limit: the same request succeeds later. */
+const TRANSIENT_CODES = ['0x80072560', '0x80040216', '0x80060891'];
+const ATTEMPTS = 6;
+
+export interface ApiOptions {
+  /** `dvac-<domain>`, sent as User-Agent. */
+  agent: string;
+  /** Environment variable that prints every call with its duration. */
+  debugVariable: string;
+  send?: HttpSend;
+  sleep?: (seconds: number) => Promise<void>;
+  getToken?: typeof azToken;
+}
+
+export interface RequestOptions {
+  headers?: Record<string, string>;
+  /** Error codes that fail at once, even when they are usually transient. */
+  fatal?: readonly string[];
+}
+
+export const sleep = (seconds: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+
+/** `urllib.parse.quote(query, safe="=&$(),'/;")`. */
+export const quoteQuery = (query: string): string =>
+  query.replace(/[^\w.~\-=&$(),'/;]/gu, (ch) =>
+    Array.from(new TextEncoder().encode(ch), (b) => `%${b.toString(16).toUpperCase().padStart(2, '0')}`).join(''),
+  );
+
+export class Api {
+  /** Adds "Consistency: Strong": reads bypass the metadata cache and see changes made just before. */
+  strong = false;
+  azSession: string | null = null;
+  readonly url: string;
+  private readonly tenant: string | null;
+  private readonly base: string;
+  private readonly options: ApiOptions;
+  private readonly sendRequest: HttpSend;
+  readonly sleep: (seconds: number) => Promise<void>;
+  private accessToken: string | null = null;
+  private expires = 0;
+
+  constructor(env: Pick<Environment, 'url' | 'tenant'>, options: ApiOptions) {
+    this.url = env.url;
+    this.tenant = env.tenant;
+    this.base = `${env.url}/api/data/${API_VERSION}`;
+    this.options = options;
+    this.sendRequest = options.send ?? send;
+    this.sleep = options.sleep ?? sleep;
+  }
+
+  token(): string {
+    const now = Date.now() / 1000;
+    if (this.accessToken && now < this.expires - 120) return this.accessToken;
+    const [data, session] = (this.options.getToken ?? azToken)(this.url, this.tenant);
+    this.azSession = session;
+    this.accessToken = str(item(data, 'accessToken'));
+    const expires = get(data, 'expires_on');
+    this.expires = truthy(expires) ? toFloat(expires).value : now + 1800;
+    return this.accessToken;
+  }
+
+  /** `user (tenant id)` of the token. */
+  account(): string {
+    return tokenAccount(this.token());
+  }
+
+  private address(path: string): string {
+    if (path.startsWith('http')) return path;
+    const at = path.indexOf('?');
+    return `${this.base}/${at < 0 ? path : `${path.slice(0, at)}?${quoteQuery(path.slice(at + 1))}`}`;
+  }
+
+  private async call(method: string, path: string, body?: Json, options: RequestOptions = {}): Promise<{ body: string; entity: string }> {
+    const data = body === undefined ? null : dumps(body);
+    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+      const headers: Record<string, string> = {
+        Authorization: `Bearer ${this.token()}`,
+        Accept: 'application/json',
+        'Content-Type': 'application/json; charset=utf-8',
+        'OData-MaxVersion': '4.0',
+        'OData-Version': '4.0',
+        'User-Agent': this.options.agent,
+        ...(this.strong ? { Consistency: 'Strong' } : {}),
+        ...options.headers,
+      };
+      const started = performance.now();
+      const response = await this.sendRequest({ method, url: this.address(path), headers, body: data });
+      if (process.env[this.options.debugVariable]) {
+        const ms = (performance.now() - started).toFixed(0).padStart(7);
+        printError(`    [${ms} ms] ${response.status} ${method} ${path.slice(0, 160)}`);
+      }
+      if (response.status >= 200 && response.status < 300) {
+        return { body: response.body, entity: response.headers['odata-entityid'] ?? '' };
+      }
+      const [code, message] = errorOf(response.body);
+      const text = message.toLowerCase();
+      // "Not found" (404, e.g. 0x80060888) is an answer, never a transient error: retrying it
+      // would stall every plan on components that don't exist yet.
+      const transient =
+        response.status !== 404 &&
+        !(options.fatal ?? []).includes((code ?? '').toLowerCase()) &&
+        (response.status === 429 ||
+          TRANSIENT_CODES.includes(code ?? '') ||
+          (text.includes('another') && (text.includes('customization') || text.includes('running'))));
+      if (!transient || attempt === ATTEMPTS - 1) throw new ApiError(response.status, code, message, path);
+      const wait = Number(toInt(response.headers['retry-after'] || 0)) || 10 * (attempt + 1);
+      print(grey(`    … transient error ${code ?? response.status}, retrying in ${wait}s`));
+      await this.sleep(wait);
+    }
+    throw new ApiError(0, null, 'retries exhausted', path);
+  }
+
+  async request(method: string, path: string, body?: Json, options?: RequestOptions): Promise<Value> {
+    const response = await this.call(method, path, body, options);
+    return response.body ? loads(response.body) : new Map();
+  }
+
+  /** Sends a request and returns the id of the OData-EntityId header: no read after the write. */
+  async requestId(method: string, path: string, body?: Json, options?: RequestOptions): Promise<string | null> {
+    const { entity } = await this.call(method, path, body, options);
+    const at = entity.lastIndexOf('(');
+    return at < 0 ? null : entity.slice(at + 1).replace(/\)+$/, '');
+  }
+
+  get(path: string): Promise<Value> {
+    return this.request('GET', path);
+  }
+
+  /** Every row of a collection, page after page. */
+  async getAll(path: string): Promise<Value[]> {
+    const items: Value[] = [];
+    let data = await this.get(path);
+    for (;;) {
+      items.push(...elements(get(data, 'value', [])));
+      const next = get(data, '@odata.nextLink');
+      if (!truthy(next)) return items;
+      data = await this.get(str(next));
+    }
+  }
+
+  async getOrNull(path: string): Promise<Value> {
+    try {
+      return await this.get(path);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  }
+}
+
+function errorOf(raw: string): [string | null, string] {
+  let parsed: Value;
+  try {
+    parsed = loads(raw);
+  } catch (error) {
+    if (error instanceof PyError && error.kind === 'ValueError') return [null, raw];
+    throw error;
+  }
+  const error = get(parsed, 'error', new Map());
+  const code = get(error, 'code');
+  const message = get(error, 'message', raw);
+  return [code === null ? null : str(code), message === null ? 'None' : str(message)];
+}
+
+/** Server half of the guard: the solution exists and is unmanaged. Returns its id. */
+export async function checkSolution(api: Pick<Api, 'getAll' | 'url'>, solution: string): Promise<string> {
+  const rows = await api.getAll(
+    `solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq '${solution}'`,
+  );
+  const row = rows[0];
+  if (row === undefined) {
+    throw new GuardError(
+      `solution '${solution}' not found in ${api.url} — create it first (official skill: dataverse:dv-solution)`,
+    );
+  }
+  if (truthy(get(row, 'ismanaged'))) {
+    throw new GuardError(
+      `solution '${solution}' is MANAGED in ${api.url} — this is not a dev environment. ` +
+        'Metadata changes are only allowed on an unmanaged dev solution.',
+    );
+  }
+  return str(item(row, 'solutionid'));
+}

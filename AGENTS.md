@@ -18,6 +18,7 @@ This repo is a **convention-neutral implementation**. It owns the model formats,
 |---|---|
 | Skill (SKILL.md + `references/`) | `plugins/<plugin>/skills/dvac-<domain>/` |
 | Tooling (scripts, schemas, samples, tests) | `plugins/<plugin>/skills/dvac-<domain>/{scripts,references,tests}/` |
+| `dvac` command (in progress, see `cli/README.md`) | `cli/` |
 | Agents | `plugins/<plugin>/agents/dvac-<domain>-planner.agent.md` |
 | Hooks | `plugins/<plugin>/hooks/hooks.json` |
 | Plugin manifest | `plugins/<plugin>/.claude-plugin/plugin.json` |
@@ -190,6 +191,17 @@ python3 -m unittest discover -s plugins/dataverse-security-as-code/skills/dvac-s
 ```
 
 Every suite must pass, and each `TestSharedBlock` must run (not skip).
+
+When a metadata script, schema or test changes, or anything in `cli/`:
+
+```sh
+cd cli && npm ci
+npm run lint && npm run typecheck && npm test && npm run test-map -- --check
+npm run build && npm run test:package
+npm run equivalence   # needs the packages of test/equivalence/requirements.txt
+```
+
+Until the plugins call `dvac`, a metadata change is made in both the Python tool and `cli/`: the equivalence run fails otherwise.
 
 ## Commit Conventions
 

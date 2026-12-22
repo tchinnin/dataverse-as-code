@@ -1,0 +1,375 @@
+/** Offline validation: structure (JSON Schema), then the rules of the platform and of the tool. */
+import * as path from 'node:path';
+import choicesSchema from '../../schemas/metadata/choices.schema.json' with { type: 'json' };
+import metaSchema from '../../schemas/metadata/meta.schema.json' with { type: 'json' };
+import tableSchema from '../../schemas/metadata/table.schema.json' with { type: 'json' };
+import { isFile, listNames } from '../core/files.ts';
+import { loads } from '../core/json.ts';
+import {
+  PyError, elements, entries, get, greater, has, hashKey, isDict, isInt, item, lower, numericCompare, setItem, sortText,
+  str, strip, truthy,
+} from '../core/python.ts';
+import type { Dict, Value } from '../core/python.ts';
+import { Report } from '../core/report.ts';
+import { Schema } from '../core/schema.ts';
+import { CASCADE_ACTIONS, expandCascade, isParental } from './cascade.ts';
+import { formulaOrder, formulaRefs } from './formula.ts';
+import {
+  CHOICES_FILE, CHOICE_TYPES, EXT, META_FILE, NUMERIC_TYPES, STRING_TYPES, TABLES_DIR, baseText, effectiveType,
+  findModelDir, loadYamlFile, localized, modelLanguages, modelLcid, prefixes, tableFiles,
+} from './model.ts';
+
+const SCHEMAS = {
+  meta: new Schema(loads(JSON.stringify(metaSchema)) as Dict),
+  choices: new Schema(loads(JSON.stringify(choicesSchema)) as Dict),
+  table: new Schema(loads(JSON.stringify(tableSchema)) as Dict),
+};
+
+const CUSTOM_CHOICE_MIN = 100000000;
+/** Formula columns (Power Fx, SourceType 3): the column type is the formula's result type. */
+const FORMULA_RESULT_TYPES = ['boolean', 'choice', 'date', 'datetime', 'decimal', 'integer', 'text'];
+const FORMULA_FORBIDDEN = [
+  'primary', 'default', 'required', 'required_level', 'format', 'target', 'cascade', 'max_size_kb', 'primary_image',
+  'true_label', 'false_label',
+];
+const APPLICABLE: [string, readonly string[]][] = [
+  ['max_length', [...STRING_TYPES, 'multiline']],
+  ['min', NUMERIC_TYPES],
+  ['max', NUMERIC_TYPES],
+  ['precision', ['decimal', 'money']],
+  ['behavior', ['datetime']],
+  ['display', ['datetime']],
+  ['format', ['autonumber']],
+  ['precision_source', ['money']],
+  ['true_label', ['boolean']],
+  ['false_label', ['boolean']],
+  ['primary_image', ['image']],
+  ['max_size_kb', ['file', 'image']],
+  ['default', ['boolean', 'choice']],
+  ['choice', CHOICE_TYPES],
+  ['target', ['lookup']],
+  ['cascade', ['lookup']],
+];
+const ON_DELETE_MIGRATION: Record<string, string> = {
+  restrict: 'cascade: restrict', removelink: 'cascade: referential', cascade: 'cascade: {delete: all}',
+};
+
+/** YAML allows integer keys (LCIDs); JSON Schema only knows string keys. */
+function textKeys(v: Value): Value {
+  if (Array.isArray(v)) return v.map(textKeys);
+  if (!isDict(v)) return v;
+  const out: Dict = new Map();
+  for (const [k, x] of v) setItem(out, str(k), textKeys(x));
+  return out;
+}
+
+function structural(report: Report, data: Value, schema: keyof typeof SCHEMAS, where: string): void {
+  for (const { message, path: at } of SCHEMAS[schema].errors(textKeys(data))) {
+    report.error(where, `${message} (at ${at.join(' > ') || '(root)'})`);
+  }
+}
+
+const isPyError = (error: unknown, ...kinds: string[]): boolean => error instanceof PyError && kinds.includes(error.kind);
+
+export function validateModel(modelDir: string): Report {
+  const report = new Report();
+  const meta = loadYamlFile(path.join(modelDir, META_FILE));
+  if (!isDict(meta)) {
+    report.error(META_FILE, 'root must be a YAML mapping');
+    return report;
+  }
+  structural(report, meta, 'meta', META_FILE);
+  const [prefix, scope] = prefixes(meta);
+  if (!prefix) return report;
+  if (!scope.startsWith(`${prefix}_`)) report.error(META_FILE, `publisher.scope must start with '${prefix}_'`);
+  const base = modelLcid(meta);
+  const languages = new Set(modelLanguages(meta));
+  const ascending = (values: Iterable<number>): number[] => [...values].sort((a, b) => a - b);
+
+  /** Base language required in a map; missing translations are collected (warning). */
+  const checkLabel = (where: string, field: string, value: Value, missing: string[]): void => {
+    if (value === null) return;
+    let used: Set<number>;
+    try {
+      used = new Set([...(localized(value, base) ?? new Map()).keys()].map(Number));
+    } catch (error) {
+      if (isPyError(error, 'TypeError', 'ValueError')) return; // structural validation reports it
+      throw error;
+    }
+    if (!used.has(base)) report.error(where, `'${field}' must include the base language ${base}`);
+    for (const l of ascending(used)) {
+      if (!languages.has(l)) report.warn(where, `'${field}' uses language ${l}, which is not in _meta languages`);
+    }
+    const absent = ascending(languages).filter((l) => !used.has(l));
+    if (absent.length) missing.push(`${field} [${absent.join(', ')}]`);
+  };
+  const reportMissing = (where: string, missing: string[]): void => {
+    if (missing.length) report.warn(where, `missing translations: ${missing.join('; ')}`);
+  };
+
+  for (const name of listNames(modelDir, EXT)) {
+    if (name !== META_FILE && name !== CHOICES_FILE) {
+      report.warn(name, `unexpected file — only ${META_FILE}, ${CHOICES_FILE} and ${TABLES_DIR}/*${EXT} are read`);
+    }
+  }
+
+  // ── Choices ──────────────────────────────────────────────────────────────
+  /** Option values (as keys) by lowercase Choice name. */
+  const choiceValues = new Map<string, Set<string>>();
+  const choicesFile = path.join(modelDir, CHOICES_FILE);
+  if (isFile(choicesFile)) {
+    let data = loadYamlFile(choicesFile);
+    if (!isDict(data)) {
+      report.error(CHOICES_FILE, 'root must be a YAML mapping');
+      data = new Map();
+    }
+    structural(report, data, 'choices', CHOICES_FILE);
+    for (const [key, value] of entries(get(data, 'choices'))) {
+      const where = `${CHOICES_FILE}:${str(key)}`;
+      const spec = truthy(value) ? value : new Map();
+      const missing: string[] = [];
+      checkLabel(where, 'label', get(spec, 'label'), missing);
+      checkLabel(where, 'description', get(spec, 'description'), missing);
+      const options = elements(get(spec, 'options'));
+      for (const option of options) {
+        checkLabel(where, `option ${str(get(option, 'value'))}`, get(option, 'label'), missing);
+      }
+      reportMissing(where, missing);
+      const name = lower(key);
+      if (choiceValues.has(name)) report.error(where, 'duplicate global Choice (names are case-insensitive)');
+      if (!name.startsWith(`${prefix}_`)) {
+        report.error(where, `global Choice must start with the publisher prefix '${prefix}_'`);
+      }
+      const values = new Set<string>();
+      const labels = new Set<string>();
+      for (const option of options) {
+        const v = get(option, 'value');
+        if (!isInt(v)) continue;
+        if (values.has(hashKey(v))) report.error(where, `duplicate option value ${str(v)}`);
+        values.add(hashKey(v));
+        if (numericCompare(v, CUSTOM_CHOICE_MIN) < 0) {
+          report.warn(where, `option value ${str(v)} < ${CUSTOM_CHOICE_MIN} — custom values start at ${CUSTOM_CHOICE_MIN}`);
+        }
+        const label = baseText(get(option, 'label'), base);
+        if (labels.has(label.toLowerCase())) report.warn(where, `duplicate option label '${label}'`);
+        labels.add(label.toLowerCase());
+      }
+      choiceValues.set(name, values);
+    }
+  }
+
+  // ── Tables ───────────────────────────────────────────────────────────────
+  const loaded: [string, Dict][] = [];
+  const seenTables = new Set<string>();
+  for (const file of tableFiles(modelDir)) {
+    const name = path.basename(file);
+    const where = `${TABLES_DIR}/${name}`;
+    const data = loadYamlFile(file);
+    if (!isDict(data)) {
+      report.error(where, 'root must be a YAML mapping');
+      continue;
+    }
+    structural(report, data, 'table', where);
+    const key = truthy(get(data, 'key')) ? get(data, 'key') : '';
+    const expected = name.slice(0, -EXT.length);
+    if (key !== expected) report.error(where, `'key: ${str(key)}' must equal the file name ('${expected}${EXT}')`);
+    if (seenTables.has(lower(key))) {
+      report.error(where, `duplicate table '${str(key)}' (names are case-insensitive)`);
+    }
+    seenTables.add(lower(key));
+    if (key && !lower(key).startsWith(`${prefix}_`)) {
+      report.error(where, `table must start with the publisher prefix '${prefix}_'`);
+    }
+    loaded.push([where, data]);
+  }
+
+  for (const [where, table] of loaded) {
+    const columns = entries(get(table, 'columns')).map(([n, c]): [Value, Value] => [n, truthy(c) ? c : new Map()]);
+    const keys = elements(get(table, 'keys'));
+    const missing: string[] = [];
+    for (const f of ['label', 'label_plural', 'description']) checkLabel(where, f, get(table, f), missing);
+    for (const [name, col] of columns) {
+      for (const f of ['label', 'description', 'true_label', 'false_label']) {
+        checkLabel(where, `${str(name)}.${f}`, get(col, f), missing);
+      }
+    }
+    for (const k of keys) checkLabel(where, `${str(get(k, 'schema_name'))}.label`, get(k, 'label'), missing);
+    reportMissing(where, missing);
+    const orgOwned = get(table, 'ownership') === 'org';
+    if (orgOwned) {
+      report.warn(where, 'ownership: org — requires explicit double confirmation from the user (irreversible)');
+    }
+
+    const primaries = columns.filter(([, col]) => truthy(get(col, 'primary')));
+    if (primaries.length !== 1) {
+      report.error(where, `exactly one column must have 'primary: true' (found ${primaries.length})`);
+    }
+
+    const names = new Set<string>();
+    const allNames = (): Set<string> => new Set(columns.map(([n]) => lower(n)));
+    const parentals: string[] = [];
+    const primaryImages: string[] = [];
+    for (const [cname, col] of columns) {
+      const cw = `${where}:${str(cname)}`;
+      const low = lower(cname);
+      const type = truthy(get(col, 'type')) ? get(col, 'type') : '';
+      const primary = truthy(get(col, 'primary'));
+      if (names.has(low)) report.error(cw, 'duplicate column (names are case-insensitive)');
+      names.add(low);
+      if (!low.startsWith(`${prefix}_`)) {
+        report.error(cw, `column must start with the publisher prefix '${prefix}_'`);
+      }
+
+      if (type === 'formula') {
+        const result = get(col, 'result_type');
+        const formula = get(col, 'formula');
+        if (!strip(truthy(formula) ? str(formula) : '')) {
+          report.error(cw, "a formula column needs a non-empty 'formula'");
+        }
+        if (!truthy(result)) report.error(cw, "a formula column needs 'result_type'");
+        else if (!includes(FORMULA_RESULT_TYPES, result)) {
+          report.error(
+            cw,
+            `result_type '${str(result)}' is not supported for a formula column (${sortText(FORMULA_RESULT_TYPES).join(', ')})`,
+          );
+        }
+        for (const attribute of FORMULA_FORBIDDEN) {
+          if (has(col, attribute)) {
+            report.error(cw, `'${attribute}' does not apply to a formula column (Dataverse computes the value)`);
+          }
+        }
+        for (const ref of new Set(formulaRefs(formula))) {
+          const name = ref.toLowerCase();
+          if (!name.startsWith(`${prefix}_`)) continue; // Power Fx function, operator keyword or system column
+          if (name === low) report.error(cw, `the formula references its own column '${ref}'`);
+          else if (!allNames().has(name)) {
+            report.error(cw, `the formula references '${ref}', which is not a column of the table`);
+          } else if (ref !== name) {
+            report.error(cw, `the formula must use logical names (lowercase) — write '${name}'`);
+          }
+        }
+      } else if (has(col, 'result_type') || has(col, 'formula')) {
+        report.error(cw, "'result_type' and 'formula' apply only to type 'formula'");
+      }
+      const effective = truthy(effectiveType(col)) ? effectiveType(col) : '';
+      for (const [attribute, types] of APPLICABLE) {
+        if (has(col, attribute) && truthy(effective) && !includes(types, effective)) {
+          report.error(cw, `'${attribute}' does not apply to type '${str(effective)}'`);
+        }
+      }
+      if (get(col, 'required') !== null && truthy(get(col, 'required_level'))) {
+        report.error(cw, "use either 'required' or 'required_level', not both");
+      }
+      if (primary && type !== 'text' && type !== 'autonumber') {
+        report.error(cw, 'primary column must be of type text or autonumber');
+      }
+      if (primary && type === 'autonumber' && (truthy(get(col, 'required')) || get(col, 'required_level') === 'required')) {
+        report.warn(cw, 'an AutoNumber primary column should be optional — the value is generated');
+      }
+      if (effective === 'text' && greater(get(col, 'max_length', 0), 4000)) {
+        report.error(cw, 'text max_length cannot exceed 4000 — use multiline');
+      }
+      if (type === 'money') {
+        if (has(col, 'precision') && get(col, 'precision_source', 'currency') !== 'fixed') {
+          report.error(cw, "'precision' is ignored unless 'precision_source: fixed'");
+        }
+        if (greater(get(col, 'precision', 0), 4)) report.error(cw, 'money precision cannot exceed 4');
+      }
+      if (truthy(get(col, 'primary_image'))) primaryImages.push(str(cname));
+      if (type === 'datetime' && get(col, 'behavior') === 'dateonly') {
+        report.warn(cw, 'datetime with behavior dateonly — use type: date');
+      }
+
+      if (includes(CHOICE_TYPES, effective)) {
+        const choice = get(col, 'choice');
+        const ref = truthy(choice) ? lower(choice) : '';
+        const values = choiceValues.get(ref);
+        if (ref && !values) report.error(cw, `'choice: ${str(choice)}' is not defined in ${CHOICES_FILE}`);
+        else if (ref && has(col, 'default') && !values?.has(hashKey(get(col, 'default')))) {
+          report.error(cw, `default ${str(get(col, 'default'))} is not an option of ${str(choice)}`);
+        }
+      }
+      if (has(col, 'on_delete')) {
+        const old = str(get(col, 'on_delete')).toLowerCase();
+        const hint = Object.hasOwn(ON_DELETE_MIGRATION, old) ? ON_DELETE_MIGRATION[old] : undefined;
+        report.error(cw, `'on_delete' was replaced by 'cascade' — use '${hint ?? 'cascade: <preset or mapping>'}'`);
+      }
+      if (type === 'lookup') {
+        const cascade = truthy(get(col, 'cascade')) ? tryExpand(get(col, 'cascade')) : null;
+        if (cascade && isParental(cascade)) {
+          parentals.push(str(cname));
+          if (item(cascade, 'delete') === 'all') {
+            report.warn(cw, 'cascade delete wipes child rows — requires explicit confirmation from the user');
+          }
+        }
+        if (cascade && orgOwned && CASCADE_ACTIONS.some((a) => ['active', 'userowned'].includes(str(item(cascade, a))))) {
+          report.warn(cw, 'cascade active/userowned depends on child row ownership — no effect on an org-owned table');
+        }
+        const target = truthy(get(col, 'target')) ? lower(get(col, 'target')) : '';
+        if (target.startsWith(`${prefix}_`) && !seenTables.has(target)) {
+          report.error(cw, `'target: ${str(get(col, 'target'))}' is not a table of the model`);
+        }
+      }
+    }
+
+    try {
+      formulaOrder(get(table, 'columns'));
+    } catch (error) {
+      if (!isPyError(error, 'ValueError')) throw error;
+      report.error(where, `formula columns depend on each other in a cycle: ${(error as Error).message}`);
+    }
+
+    if (primaryImages.length > 1) {
+      report.error(where, `a table can have only one primary image — found ${primaryImages.join(', ')}`);
+    }
+    if (parentals.length > 1) {
+      report.error(
+        where,
+        'a table can have only one parental relationship (any action cascading all/active/userowned) — found ' +
+          parentals.join(', '),
+      );
+    }
+
+    for (const [i, k] of keys.entries()) {
+      for (const column of elements(get(k, 'columns'))) {
+        if (!names.has(lower(column))) {
+          report.error(`${where}:keys[${i}]`, `key column '${str(column)}' is not a column of the table`);
+        }
+      }
+    }
+  }
+  return report;
+}
+
+const includes = (names: readonly string[], v: Value): boolean => {
+  hashKey(v);
+  return typeof v === 'string' && names.includes(v);
+};
+
+function tryExpand(spec: Value): Dict | null {
+  try {
+    return expandCascade(spec);
+  } catch (error) {
+    if (isPyError(error, 'KeyError', 'TypeError', 'ValueError')) return null; // structural validation reports it
+    throw error;
+  }
+}
+
+/** Validates the model a path belongs to, or the file alone when it has no _meta file above it. */
+export function validatePath(file: string): Report {
+  const modelDir = findModelDir(file);
+  if (modelDir !== null) return validateModel(modelDir);
+  const report = new Report();
+  const data = loadYamlFile(file);
+  const name = path.basename(file);
+  if (!isDict(data)) {
+    report.error(name, 'root must be a YAML mapping');
+    return report;
+  }
+  if (has(data, 'choices')) structural(report, data, 'choices', name);
+  else if (has(data, 'key')) structural(report, data, 'table', name);
+  else if (has(data, 'publisher')) structural(report, data, 'meta', name);
+  else report.error(name, 'unrecognised file (not _meta, choices nor table)');
+  report.warn(name, `no ${META_FILE} found above this file — cross-file checks skipped`);
+  return report;
+}

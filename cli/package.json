@@ -1,0 +1,46 @@
+{
+  "name": "@tchinnin/dataverse-as-code",
+  "version": "1.0.0-alpha.0",
+  "description": "Dataverse as code: metadata described in YAML and reconciled with an environment, plan → confirm → apply.",
+  "license": "MIT",
+  "author": "Théophile Chin-nin (https://github.com/tchinnin)",
+  "homepage": "https://github.com/tchinnin/dataverse-as-code#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tchinnin/dataverse-as-code.git",
+    "directory": "cli"
+  },
+  "type": "module",
+  "bin": {
+    "dvac": "dist/dvac.mjs"
+  },
+  "files": [
+    "dist",
+    "schemas"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "equivalence": "node test/equivalence/run.ts",
+    "test:package": "node scripts/package-test.ts",
+    "test-map": "node scripts/test-map.ts",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "saxes": "^6.0.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0"
+  }
+}
