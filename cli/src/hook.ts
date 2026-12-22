@@ -12,6 +12,8 @@ import { print, printError } from './core/output.ts';
 import { attributeError, get, truthy } from './core/python.ts';
 import type { Value } from './core/python.ts';
 import type { Report } from './core/report.ts';
+import { EXT as DATA_EXT } from './data/model.ts';
+import { validatePath as validateData } from './data/validate.ts';
 import { EXT as METADATA_EXT } from './metadata/model.ts';
 import { validatePath as validateMetadata } from './metadata/validate.ts';
 import { EXT as PLUGIN_EXT } from './plugins/model.ts';
@@ -30,6 +32,7 @@ const VALIDATORS: readonly Validator[] = [
   { name: 'dv-metadata', extension: METADATA_EXT, validate: validateMetadata },
   { name: 'dv-security', extension: SECURITY_EXT, validate: validateSecurity },
   { name: 'dv-plugin', extension: PLUGIN_EXT, validate: validatePlugins },
+  { name: 'dv-data', extension: DATA_EXT, validate: (file) => validateData(file) },
 ];
 
 /** The file the event is about, or null when the event isn't JSON. */

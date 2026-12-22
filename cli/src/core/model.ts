@@ -6,6 +6,7 @@ import { ExitError } from './errors.ts';
 import { isFile, readText, resolvePath, withParents } from './files.ts';
 import { loads } from './json.ts';
 import { printError, red } from './output.ts';
+import { isDict, setItem, str } from './python.ts';
 import type { Dict, Value } from './python.ts';
 import type { Report } from './report.ts';
 import { Schema } from './schema.ts';
@@ -23,6 +24,15 @@ export function findModelDir(start: string, metaFile: string): string | null {
 
 /** A schema imported from its JSON file. */
 export const schemaOf = (source: object): Schema => new Schema(loads(JSON.stringify(source)) as Dict);
+
+/** YAML allows integer keys (LCIDs); JSON Schema only knows string keys. */
+export function textKeys(v: Value): Value {
+  if (Array.isArray(v)) return v.map(textKeys);
+  if (!isDict(v)) return v;
+  const out: Dict = new Map();
+  for (const [k, x] of v) setItem(out, str(k), textKeys(x));
+  return out;
+}
 
 /** `explain`: a clearer message for some errors, null for the others. */
 export function structural(

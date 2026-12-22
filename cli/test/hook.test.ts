@@ -63,6 +63,28 @@ describe('dvac-plugins TestHook', () => {
   });
 });
 
+describe('dvac-data TestHook', () => {
+  const FILE = 'prfx_region.dv.data.yaml';
+
+  test('test_ignores_other_files', () => {
+    assert.deepEqual(edited('/somewhere/region.yaml'), { code: 0, out: '', err: '' });
+  });
+
+  test('test_blocks_invalid_model', (t) => {
+    const model = new SampleModel(t, 'data');
+    model.edit(FILE, 'deletion: none', 'deletion: delete');
+    const { code, err } = edited(path.join(model.dir, FILE));
+    assert.equal(code, 2);
+    assert.match(err, /^dv-data model invalid after editing prfx_region\.dv\.data\.yaml/);
+    assert.ok(err.includes('needs delete_filter'), err);
+  });
+
+  test('test_valid_sample_passes', () => {
+    const { code, err } = edited(path.join(pluginFiles('data').samples, 'prod', 'prfx_parameter.dv.data.yaml'));
+    assert.deepEqual([code, err], [0, '']);
+  });
+});
+
 describe('hook', () => {
   test('gives warnings as context, and never blocks on an unknown event', (t) => {
     const model = new SampleModel(t);

@@ -833,7 +833,10 @@ def _structural(report, data, where):
         return
     schema = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
     validator = jsonschema.Draft7Validator(schema)
-    for e in sorted(validator.iter_errors(data), key=lambda e: list(e.absolute_path)):
+
+    def order(e):  # YAML keys can be numbers next to text: compare them as text
+        return [f"{p:06d}" if type(p) is int else str(p) for p in e.absolute_path]
+    for e in sorted(validator.iter_errors(data), key=order):
         field = " > ".join(str(p) for p in e.absolute_path) or "(root)"
         message = e.message
         if e.validator == "oneOf" and not e.absolute_path:

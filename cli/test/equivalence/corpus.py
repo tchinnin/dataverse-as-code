@@ -6,6 +6,7 @@ corpus.ts replays every line with the TypeScript code. Same seed, same lines.
 """
 import contextlib
 import copy
+import datetime
 import difflib
 import importlib
 import io
@@ -40,13 +41,18 @@ class Domain:
             sys.path.insert(0, str(skill.with_name(skill.name + suffix) / "scripts"))
         self.name = name
         script = "plugin" if name == "plugins" else name
-        self.solution = importlib.import_module(f"dv_{script}_solution")
-        self.docs = importlib.import_module(f"dv_{script}_docs")
-        self.tool = getattr(self.solution, model)
+        self.solution = self.docs = None  # rows aren't in a solution
+        if doc_command:
+            self.solution = importlib.import_module(f"dv_{script}_solution")
+            self.docs = importlib.import_module(f"dv_{script}_docs")
+            self.tool = getattr(self.solution, model)
+        else:
+            sys.path.insert(0, str(skill / "scripts"))
+            self.tool = importlib.import_module(model)
         self.doc_command, self.name_filter = doc_command, name_filter
         self.values, self.keys, self.contents, self.extra_tags = values, keys, contents, extra_tags
         self.samples = read_tree(skill / "references" / "samples")
-        self.xml = read_tree(skill.with_name(f"dvac-{name}-solution") / "tests" / "fixtures" / "prfx_crm_Core")
+        self.xml = self.solution and read_tree(skill.with_name(f"dvac-{name}-solution") / "tests" / "fixtures" / "prfx_crm_Core")
 
 
 METADATA = Domain(
@@ -108,7 +114,21 @@ PLUGINS_DOMAIN = Domain(
               "3f1d2c4b-0000-4000-8000-000000000001", "{0B0A0001-0000-4000-8000-000000000011}", "a &amp; b", "Legacy.Plugins",
               "é \"x\"", "Target", "prfx_crm_Core", "PreImage"],
     extra_tags=["Configuration", "Description", "AsyncAutoDelete", "StateCode", "Rank", "Mode", "Stage", "FilteringAttributes"])
-DOMAINS = [METADATA, SECURITY, PLUGINS_DOMAIN]
+DATA = Domain(
+    "data", "dv_data", None, [], validate="validate_root",
+    values=[None, "", "x", " x", "all", "none", "delete", "deactivate", "prfx_origin eq 1", 0, 1, -1, 1.0, 1.5, True, False, [], {}, [1, 2],
+            [1, "a"], ["sync"], ["sync", "flows", "sync"], ["other"], "prfx_code", ["prfx_code"], ["prfx_code", "prfx_name"],
+            ["prfx_code", "prfx_code"], [None], "EU", "eu", "SUPPORT_EMAIL", datetime.date(2024, 1, 31),
+            datetime.datetime(2024, 1, 31, 8, 0, 0, 5000), datetime.datetime(2024, 1, 31, 8, tzinfo=datetime.timezone.utc),
+            {"ref": "prfx_region"}, {"ref": "prfx_region", "key": {"prfx_code": "EU"}}, {"ref": "prfx_region", "key": {"prfx_code": "ZZ"}},
+            {"ref": "prfx_region", "key": {"prfx_name": "Europe"}}, {"ref": "team", "match": {"name": None}}, {"ref": "team", "match": {}},
+            {"ref": "Team", "key": {"a": 1}, "match": {"a": 1}}, {"ref": "prfx_region", "key": {"prfx_code": ["EU"]}},
+            "00000000-0000-0000-0000-000000000001", "{00000000-0000-0000-0000-000000000001}", "a\n b", "é" * 3, "Ünï", "1.0",
+            [{"prfx_code": "EU"}, {"prfx_code": "eu", "prfx_name": 1}], [{"prfx_code": 1}, {"prfx_code": "1"}, {"prfx_code": 1.0}]],
+    keys=["table", "key", "rows", "deletion", "delete_filter", "bypass", "ref", "match", "prfx_code", "prfx_name", "prfx_Code",
+          "prfx_regionid", "prfx_regionid@odata.bind", "ownerid", "statecode", "statuscode", "prfx_regionid ", "extra", 12, True, None],
+    contents=[])
+DOMAINS = [METADATA, SECURITY, PLUGINS_DOMAIN, DATA]
 
 
 def with_projects(samples):
@@ -364,7 +384,9 @@ def main():
         for _ in range(COUNT):
             cases = [yaml_case(), value_case(), diff_case(), formula_case()]
             for domain in DOMAINS:
-                cases += [model_case(domain, folder / "model"), solution_case(domain, folder / "solution")]
+                cases.append(model_case(domain, folder / "model"))
+                if domain.solution:
+                    cases.append(solution_case(domain, folder / "solution"))
             for case in cases:
                 print(json.dumps(case))
     finally:

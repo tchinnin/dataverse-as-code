@@ -1,6 +1,6 @@
 # Tests of the Python tools and their equivalent
 
-Written by `npm run test-map`. 356 Python tests, 349 ported, 7 without an equivalent.
+Written by `npm run test-map`. 431 Python tests, 423 ported, 8 without an equivalent.
 
 ## dvac-metadata
 
@@ -402,3 +402,83 @@ Written by `npm run test-map`. 356 Python tests, 349 ported, 7 without an equiva
 | TestSolutionReadOnly | test_no_subcommand_touches_the_solution | `plugins/solution.test.ts`, same name |
 | TestSolutionReadOnly | test_projects_dir_inside_the_solution_is_refused | `plugins/solution.test.ts`, same name |
 | TestSolutionReadOnly | test_plugin_file_inside_the_solution_is_ignored | `plugins/solution.test.ts`, same name |
+
+## dvac-data
+
+| Python class | Python test | dvac |
+|---|---|---|
+| TestValidate | test_samples_are_valid | `data/validate.test.ts`, same name |
+| TestValidate | test_yaml_dates_become_iso_strings | `data/validate.test.ts`, same name |
+| TestValidate | test_base_needs_key | `data/validate.test.ts`, same name |
+| TestValidate | test_file_name_is_the_table | `data/validate.test.ts`, same name |
+| TestValidate | test_logical_names_are_lowercase | `data/validate.test.ts`, same name |
+| TestValidate | test_row_must_set_the_key | `data/validate.test.ts`, same name |
+| TestValidate | test_duplicate_keys_ignore_case | `data/validate.test.ts`, same name |
+| TestValidate | test_no_guid_and_no_statecode | `data/validate.test.ts`, same name |
+| TestValidate | test_deletion_needs_a_filter | `data/validate.test.ts`, same name |
+| TestValidate | test_overlay_can_turn_deletion_on_only_with_a_filter | `data/validate.test.ts`, same name |
+| TestValidate | test_filter_without_deletion_is_a_warning | `data/validate.test.ts`, same name |
+| TestValidate | test_unknown_deletion_value | `data/validate.test.ts`, same name |
+| TestValidate | test_overlay_key_must_match_base | `data/validate.test.ts`, same name |
+| TestValidate | test_overlay_without_base_needs_key | `data/validate.test.ts`, same name |
+| TestValidate | test_reference_value_shape | `data/validate.test.ts`, same name |
+| TestValidate | test_reference_to_a_row_missing_from_the_model_warns | `data/validate.test.ts`, same name |
+| TestValidate | test_validate_path_finds_the_data_root_from_a_stage_file | `data/validate.test.ts`, same name |
+| TestValidate | test_a_path_that_does_not_exist_is_an_error | `data/validate.test.ts`, same name |
+| TestCompose | test_overlay_merges_rows_by_key | `data/validate.test.ts`, same name |
+| TestCompose | test_other_stages_get_the_base_only | `data/validate.test.ts`, same name |
+| TestCompose | test_overlay_adds_rows_and_overrides_settings | `data/validate.test.ts`, same name |
+| TestStageGuard | test_stage_is_required | `data/environment.test.ts`, same name |
+| TestStageGuard | test_reads_the_stage_dotenv | `data/environment.test.ts`, same name |
+| TestStageGuard | test_declared_stage_must_match | `data/environment.test.ts`, same name |
+| TestStageGuard | test_url_used_by_another_stage_is_refused | `data/environment.test.ts`, same name |
+| TestStageGuard | test_flags_win_and_carry_the_stage | `data/environment.test.ts`, same name |
+| TestStageGuard | test_environment_variables_must_declare_the_stage | `data/environment.test.ts`, same name |
+| TestStageGuard | test_missing_source | `data/environment.test.ts`, same name |
+| TestConfirmation | test_dev_needs_no_typed_confirmation | `data/environment.test.ts`, same name |
+| TestConfirmation | test_outside_dev_the_url_is_required | `data/environment.test.ts`, same name |
+| TestConfirmation | test_outside_dev_deletes_need_their_count | `data/environment.test.ts`, same name |
+| TestDiff | test_create | `data/diff.test.ts`, same name |
+| TestDiff | test_no_change | `data/diff.test.ts`, same name |
+| TestDiff | test_update_lists_old_and_new | `data/diff.test.ts`, same name |
+| TestDiff | test_key_matches_case_insensitively | `data/diff.test.ts`, same name |
+| TestDiff | test_date_key_matches_however_it_is_written | `data/diff.test.ts`, same name |
+| TestDiff | test_reference_to_an_existing_row_is_bound_by_guid | `data/diff.test.ts`, same name |
+| TestDiff | test_reference_to_a_row_this_plan_creates_is_linked_after | `data/diff.test.ts`, same name |
+| TestDiff | test_missing_reference_is_blocked | `data/diff.test.ts`, same name |
+| TestDiff | test_owner_by_match | `data/diff.test.ts`, same name |
+| TestDiff | test_clearing_a_lookup_removes_the_reference | `data/diff.test.ts`, same name |
+| TestDiff | test_value_errors_are_blocked | `data/diff.test.ts`, same name |
+| TestDiff | test_table_errors_block_the_table | `data/diff.test.ts`, same name |
+| TestDiff | test_deactivate_rows_missing_from_the_file | `data/diff.test.ts`, same name |
+| TestDiff | test_delete_rows_missing_from_the_file | `data/diff.test.ts`, same name |
+| TestDiff | test_row_outside_the_filter_warns | `data/diff.test.ts`, same name |
+| TestDiff | test_bypass_is_reported_and_needs_the_privilege | `data/diff.test.ts`, same name |
+| TestDiff | test_no_bypass_section_without_changes | `data/diff.test.ts`, same name |
+| TestDiff | test_deletes_run_last_and_children_first | `data/diff.test.ts`, same name |
+| TestReadServer | test_reads_rows_and_references_then_diffs | `data/diff.test.ts`, same name |
+| TestReadServer | test_missing_table_and_inactive_key_block | `data/diff.test.ts`, same name |
+| TestHelpers | test_key_segment_quotes_and_encodes | `data/diff.test.ts`, same name |
+| TestHelpers | test_query_options_are_encoded | `data/diff.test.ts`, same name |
+| TestHelpers | test_bypass_headers_combine | `data/diff.test.ts`, same name |
+| TestHelpers | test_datetimes_compare_in_utc | `data/diff.test.ts`, same name |
+| TestApplier | test_creates_then_links_then_removals_with_bypass_headers | `data/apply.test.ts`, same name |
+| TestBulkApply | test_creates_go_in_one_create_multiple_then_links_in_one_update_multiple | `data/apply.test.ts`, same name |
+| TestBulkApply | test_targets_carry_the_odata_type_and_the_primary_key | `data/apply.test.ts`, same name |
+| TestBulkApply | test_a_failed_batch_is_halved_until_the_failing_row_is_alone | `data/apply.test.ts`, same name |
+| TestBulkApply | test_rows_after_the_failing_one_are_not_sent | `data/apply.test.ts`, same name |
+| TestBulkApply | test_batches_follow_the_batch_size | `data/apply.test.ts`, same name |
+| TestBulkApply | test_batch_size_one_is_row_by_row | `data/apply.test.ts`, same name |
+| TestBulkApply | test_unsupported_or_elastic_tables_go_row_by_row | `data/apply.test.ts`, same name |
+| TestBulkApply | test_a_message_that_never_works_in_bulk_is_dropped | `data/apply.test.ts`, same name |
+| TestBulkApply | test_no_answer_stops_without_splitting | `data/apply.test.ts`, same name |
+| TestBulkApply | test_lookup_removals_and_deletes_stay_row_by_row | `data/apply.test.ts`, same name |
+| TestBulkApply | test_no_answer_to_a_lookup_removal_is_an_unknown_outcome | `data/apply.test.ts`, same name |
+| TestBulkApply | test_groups_keep_the_apply_order | `data/apply.test.ts`, same name |
+| TestSharedBlock | test_shared_code_is_identical | not ported: the domains share src/core instead of copies |
+| TestFailures | test_missing_plan_file | `data/apply.test.ts`, same name |
+| TestHook | test_ignores_other_files | `hook.test.ts`, same name |
+| TestHook | test_blocks_invalid_model | `hook.test.ts`, same name |
+| TestHook | test_valid_sample_passes | `hook.test.ts`, same name |
+| TestPlanFooter | test_outside_dev_the_confirmations_are_placeholders | `data/apply.test.ts`, same name |
+| TestPlanFooter | test_dev_needs_no_typed_confirmation | `data/apply.test.ts`, same name |

@@ -12,8 +12,8 @@ import { loads } from '../src/core/json.ts';
 import type { Dict } from '../src/core/python.ts';
 
 export const CLI = path.resolve(fileURLToPath(import.meta.url), '..', '..');
-export type DomainName = 'metadata' | 'security' | 'plugins';
-export const DOMAINS: readonly DomainName[] = ['metadata', 'security', 'plugins'];
+export type DomainName = 'metadata' | 'security' | 'plugins' | 'data';
+export const DOMAINS: readonly DomainName[] = ['metadata', 'security', 'plugins', 'data'];
 
 /** The files of a plugin that both versions use. */
 export function pluginFiles(domain: DomainName) {

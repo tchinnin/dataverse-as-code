@@ -11,6 +11,7 @@ import { PyError, repr } from '../../src/core/python.ts';
 import { dumpYaml } from '../../src/core/yaml/dump.ts';
 import { loadYaml } from '../../src/core/yaml/load.ts';
 import { formulaRefs, normaliseFormula } from '../../src/metadata/formula.ts';
+import { validateRoot as validateData } from '../../src/data/validate.ts';
 import { validateModel as validateMetadata } from '../../src/metadata/validate.ts';
 import { validatePath as validatePlugins } from '../../src/plugins/validate.ts';
 import { validateModel as validateSecurity } from '../../src/security/validate.ts';
@@ -30,7 +31,7 @@ type Case =
     after: Record<string, string>;
   };
 
-const VALIDATE = { metadata: validateMetadata, security: validateSecurity, plugins: validatePlugins };
+const VALIDATE = { metadata: validateMetadata, security: validateSecurity, plugins: validatePlugins, data: validateData };
 
 function attempt<T>(run: () => T): Result<T> {
   try {

@@ -31,6 +31,8 @@ describe('dvac-plugins TestValidate', () => {
   test('test_custom_api_name_must_be_text', () => {
     edit('custom_apis:\n', 'custom_apis:\n  12: {display_name: A}\n');
     includes(errors(), "12 is not of type 'string'");
+    edit('  12: {display_name: A}\n', '  12: A\n  prfx_New: B\n');
+    includes(errors(), "'A' is not of type 'object' (at custom_apis > 12)");
   });
 
   test('test_assembly_is_not_discouraged', () => { excludes(warnings(), 'prefer'); });

@@ -6,6 +6,8 @@ import * as https from 'node:https';
 import type { AddressInfo } from 'node:net';
 import * as path from 'node:path';
 import { Registrations, initialRows } from './registrations.ts';
+import { DataRows, Rejected } from './rows.ts';
+import type { DataState } from './rows.ts';
 
  
 export type Row = Record<string, any>;
@@ -29,6 +31,8 @@ export interface Fault {
   body?: string;
   /** Answers 204 without doing the change. */
   ignore?: boolean;
+  /** Closes the connection without an answer. */
+  drop?: boolean;
 }
 
 export interface State {
@@ -43,6 +47,8 @@ export interface State {
   roles: Row[];
   /** Rows of the plug-in tables, by entity set. */
   rows: Record<string, Row[]>;
+  /** The tables whose rows are managed, for the data domain. */
+  data?: DataState;
 }
 
 const TYPE_NAMES: Row = {
@@ -53,6 +59,8 @@ const TYPE_NAMES: Row = {
   LookupAttributeMetadata: 'LookupType', FileAttributeMetadata: 'FileType', ImageAttributeMetadata: 'ImageType',
 };
 const PAGE = 7;
+/** Not a status: the connection is closed instead of answering. */
+const DROPPED = 0;
 const SOLUTION = 'mscrm.solutionuniquename';
 
 const emptyState = (): State => ({
@@ -123,6 +131,10 @@ export class FakeDataverse {
         const body = Buffer.concat(chunks).toString('utf8');
         this.log.push({ method: request.method ?? '', url: request.url ?? '', headers: request.headers, body });
         const answer = this.answer(request.method ?? '', decodeURIComponent((request.url ?? '').replace('/api/data/v9.2/', '')), body, SOLUTION in request.headers);
+        if (answer.status === DROPPED) {
+          request.socket.destroy();
+          return;
+        }
         response.writeHead(answer.status, { 'Content-Type': 'application/json; odata.metadata=minimal', ...answer.headers });
         response.end(answer.body);
       });
@@ -172,6 +184,10 @@ export class FakeDataverse {
     return new Registrations(this.state, () => this.id());
   }
 
+  get dataRows(): DataRows {
+    return new DataRows(this.state, () => this.id());
+  }
+
   role(id: string): Row {
     const role = this.state.roles.find((r) => r.roleid === id || r.name === id);
     if (!role) throw new Missing(`role ${id}`);
@@ -211,6 +227,7 @@ export class FakeDataverse {
     if (fault) {
       fault.times = (fault.times ?? 1) - 1;
       if (fault.ignore) return { status: 204, body: '' };
+      if (fault.drop) return { status: DROPPED, body: '' };
       const error = JSON.stringify({ error: { code: fault.code, message: `fault on ${fault.path}` } });
       return { status: fault.status ?? 400, headers: fault.headers ?? {}, body: fault.body ?? error };
     }
@@ -219,10 +236,12 @@ export class FakeDataverse {
         const found = this.read(target);
         return { status: 200, body: Buffer.isBuffer(found) ? found : JSON.stringify(found) };
       }
-      const id = method === 'POST' ? this.create(target, JSON.parse(body), inSolution) : this.change(target, body ? JSON.parse(body) : null);
+      const row = this.state.data && this.dataRows.write(method, target, body ? JSON.parse(body) : null);
+      if (row?.body) return { status: 200, body: JSON.stringify(row.body) };
+      const id = row ? row.id : method === 'POST' ? this.create(target, JSON.parse(body), inSolution) : this.change(target, body ? JSON.parse(body) : null);
       return { status: 204, headers: id ? { 'OData-EntityId': `${this.url}/api/data/v9.2/${target}(${id})` } : {}, body: '' };
     } catch (error) {
-      if (error instanceof Refused) return { status: 400, body: JSON.stringify({ error: { code: error.code, message: error.message } }) };
+      if (error instanceof Refused || error instanceof Rejected) return { status: 400, body: JSON.stringify({ error: { code: error.code, message: error.message } }) };
       if (!(error instanceof Missing)) throw error;
       return { status: 404, body: JSON.stringify({ error: { code: '0x80060888', message: `Could not find ${error.message}` } }) };
     }
@@ -239,14 +258,14 @@ export class FakeDataverse {
       const next = `${this.url}/api/data/v9.2/${encodeURI(`${resource}?${kept}`)}&$skiptoken=${skip + PAGE}`;
       return one({ value: rows.slice(skip, skip + PAGE), ...(more ? { '@odata.nextLink': next } : {}) });
     };
-    const registered = this.registrations.read(resource, query);
+    const registered = (state.data && this.dataRows.read(resource, query)) ?? this.registrations.read(resource, query);
     if (registered) {
       if ('many' in registered) return many(registered.many);
       const found = 'one' in registered ? registered.one : registered.file;
       if (!found) throw new Missing(resource);
       return Buffer.isBuffer(found) ? found : one(found);
     }
-    if (resource === 'WhoAmI') return one({ UserId: 'user-1' });
+    if (resource === 'WhoAmI') return one({ UserId: 'user-1', OrganizationId: 'org-1' });
     if (resource === 'RetrieveProvisionedLanguages()') return one({ RetrieveProvisionedLanguages: state.languages });
     if (resource === 'solutions') return many(state.hasSolution ? [{ solutionid: 'sol-1', ismanaged: state.managed, uniquename: 'prfx_crm_Core', publisherid: { customizationprefix: 'prfx' } }] : []);
     if (resource === 'solutioncomponents') {
