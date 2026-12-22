@@ -12,6 +12,7 @@ import { dumpYaml } from '../../src/core/yaml/dump.ts';
 import { loadYaml } from '../../src/core/yaml/load.ts';
 import { formulaRefs, normaliseFormula } from '../../src/metadata/formula.ts';
 import { validateModel as validateMetadata } from '../../src/metadata/validate.ts';
+import { validatePath as validatePlugins } from '../../src/plugins/validate.ts';
 import { validateModel as validateSecurity } from '../../src/security/validate.ts';
 import { dvac } from '../support.ts';
 import type { DomainName, Output } from '../support.ts';
@@ -29,7 +30,7 @@ type Case =
     after: Record<string, string>;
   };
 
-const VALIDATE = { metadata: validateMetadata, security: validateSecurity };
+const VALIDATE = { metadata: validateMetadata, security: validateSecurity, plugins: validatePlugins };
 
 function attempt<T>(run: () => T): Result<T> {
   try {

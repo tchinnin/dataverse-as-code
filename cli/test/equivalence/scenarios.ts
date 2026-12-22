@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { CHOICES, CUSTOMER, META, ORDER } from '../support.ts';
 import type { DomainName } from '../support.ts';
+import { PLUGIN_SCENARIOS } from './plugins.ts';
 import type { FakeDataverse, Fault } from './server.ts';
 
 const ACCOUNT = {
@@ -26,6 +27,8 @@ export interface World {
   /** Answers given instead of the real ones from now on. */
   fail: (...faults: Fault[]) => void;
   az: (setup: { accounts: unknown[]; fail?: string[] }) => void;
+  /** Makes the fake `pac` fail. */
+  pac: (fail: 'signed-out' | 'exit' | 'message') => void;
 }
 
 export interface Scenario {
@@ -641,6 +644,7 @@ const SECURITY: readonly Omit<Scenario, 'domain'>[] = [
 /** Every scenario; those of security are named after it. */
 export const SCENARIOS: readonly Scenario[] = [
   ...METADATA, ...SECURITY.map((s): Scenario => ({ ...s, name: `security: ${s.name}`, domain: 'security' })),
+  ...PLUGIN_SCENARIOS.map((s): Scenario => ({ ...s, name: `plugins: ${s.name}`, domain: 'plugins' })),
 ];
 
 export const DEFAULT_ACCOUNTS = { accounts: [ACCOUNT] };

@@ -18,6 +18,7 @@ export const green = colour('92');
 export const yellow = colour('93');
 export const red = colour('91');
 export const grey = colour('90');
+export const cyan = colour('96');
 export const bold = colour('1');
 
 export type Status =

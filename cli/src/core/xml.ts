@@ -41,6 +41,12 @@ export class XmlElement {
     for (const child of this.children) yield* child.iter(tag);
   }
 
+  /** The element itself and its descendants, in document order. */
+  *descendants(): Generator<XmlElement> {
+    yield this;
+    for (const child of this.children) yield* child.descendants();
+  }
+
   clone(): XmlElement {
     const out = new XmlElement(this.tag, new Map(this.attributes));
     out.text = this.text;
@@ -52,16 +58,17 @@ export class XmlElement {
 function decode(bytes: Buffer): string {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
-  const declared = /^(?:\xef\xbb\xbf)?\s*<\?xml[^>]*?encoding=["']([\w-]+)["']/.exec(bytes.subarray(0, 200).toString('latin1'))?.[1];
+  const declared = /^(?:\xef\xbb\xbf)?\s*<\?xml[^>]*?encoding=["']([\w.-]+)["']/.exec(bytes.subarray(0, 200).toString('latin1'))?.[1];
   return new TextDecoder(declared ?? 'utf-8', { fatal: true }).decode(bytes);
 }
 
-export function readXml(path: string): XmlElement {
+/** Throws a ParseError that says what is wrong, without naming the document. */
+export function parseXml(bytes: Buffer): XmlElement {
   const parser = new SaxesParser({ xmlns: true });
   const stack: XmlElement[] = [];
   const roots: XmlElement[] = [];
   const fail = (message: string): never => {
-    throw new PyError('ParseError', `${path} is not valid XML: ${message}`);
+    throw new PyError('ParseError', message);
   };
   const name = (uri: string, local: string): string => (uri ? `{${uri}}${local}` : local);
   const text = (value: string): void => {
@@ -73,6 +80,7 @@ export function readXml(path: string): XmlElement {
     const attributes = new Map<string, string>();
     for (const a of Object.values(node.attributes)) {
       if (a.name !== 'xmlns' && a.prefix !== 'xmlns') attributes.set(name(a.uri, a.local), a.value);
+      else if (a.value.includes('}')) fail('syntax error'); // it would be mixed up with the names
     }
     const element = new XmlElement(name(node.uri, node.local), attributes);
     stack.at(-1)?.children.push(element);
@@ -84,11 +92,21 @@ export function readXml(path: string): XmlElement {
   parser.on('cdata', text);
   let source: string;
   try {
-    source = decode(fs.readFileSync(path));
+    source = decode(bytes);
   } catch (error) {
     if (error instanceof TypeError || error instanceof RangeError) return fail('not well-formed (invalid encoding)');
     throw error;
   }
   parser.write(source).close();
   return roots[0] ?? fail('no element found');
+}
+
+export function readXml(path: string): XmlElement {
+  const bytes = fs.readFileSync(path);
+  try {
+    return parseXml(bytes);
+  } catch (error) {
+    if (!(error instanceof PyError)) throw error;
+    throw new PyError('ParseError', `${path} is not valid XML: ${error.message}`);
+  }
 }

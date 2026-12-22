@@ -6,6 +6,7 @@ import { ExitError } from './core/errors.ts';
 import { errorText, print, printError, printFailure } from './core/output.ts';
 import { hookValidate, readStdin } from './hook.ts';
 import { metadata } from './metadata/commands.ts';
+import { plugins } from './plugins/commands.ts';
 import { security } from './security/commands.ts';
 
 const HOOK: Domain = {
@@ -19,7 +20,7 @@ const HOOK: Domain = {
   },
 };
 
-const DOMAINS: Record<string, Domain> = { metadata, security, hook: HOOK };
+const DOMAINS: Record<string, Domain> = { metadata, security, plugins, hook: HOOK };
 
 /** Reads the name of a sub-command; help and errors list the known ones. */
 function choose<T extends { help: string }>(name: string, description: string, known: Record<string, T>, arg: string | undefined): T {

@@ -16,6 +16,7 @@ import { CLI, DOMAINS, copyDir, editFile, pluginFiles } from '../support.ts';
 import type { DomainName } from '../support.ts';
 import { compareCorpus, firstDifference } from './corpus.ts';
 import { PYTHON, asDvac, pythonCommand } from './python.ts';
+import { layOutProjects } from './projects.ts';
 import { DEFAULT_ACCOUNTS, SCENARIOS } from './scenarios.ts';
 import type { Scenario } from './scenarios.ts';
 import { FakeDataverse, withStandardTables } from './server.ts';
@@ -35,7 +36,7 @@ const comparablePlan = (text: string): string =>
 
 /** doctor checks the runtime of the tool: Python and its packages, or Node.js. */
 const comparableDoctor = (text: string): string =>
-  text.replace(/^(?:dv_|dvac )(?:metadata|security) doctor$/m, 'doctor').replace(/^ {2}✓ (?:Python|pyyaml|jsonschema|Node\.js) .*\n/gm, '');
+  text.replace(/^(?:dv_|dvac )(?:metadata|security|plugins?) doctor$/m, 'doctor').replace(/^ {2}✓ (?:Python|pyyaml|jsonschema|Node\.js) .*\n/gm, '');
 
 const temporary = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dvac-equivalence-')));
 const bin = path.join(temporary, 'bin');
@@ -54,11 +55,13 @@ async function startWorker(name: string): Promise<Worker> {
   return { work, server };
 }
 
-function installAz(): void {
-  const script = path.join(HERE, 'fake-az.mjs');
+function installCommands(): void {
   fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, 'az'), `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o755 });
-  fs.writeFileSync(path.join(bin, 'az.cmd'), `@"${process.execPath}" "${script}" %*\r\n`);
+  for (const name of ['az', 'pac']) {
+    const script = path.join(HERE, `fake-${name}.mjs`);
+    fs.writeFileSync(path.join(bin, name), `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, `${name}.cmd`), `@"${process.execPath}" "${script}" %*\r\n`);
+  }
 }
 
 /** The environment of a command: nothing of this machine that changes the behaviour. */
@@ -126,17 +129,20 @@ async function removeDir(folder: string): Promise<void> {
   }
 }
 
+const planFolder = (domain: DomainName): string => (domain === 'plugins' ? '.dv-plugin' : `.dv-${domain}`);
+
 /** Everything that can be observed of a scenario, step by step. */
 async function observe(
   { work, server }: Worker, version: Version, { domain = 'metadata', run: play }: Pick<Scenario, 'domain' | 'run'>, state: State | null,
 ): Promise<{ steps: Step[]; requests: number }> {
   // The same path for both versions: it appears in the plan and in the output.
   const root = path.join(work, 'project');
-  const model = path.join(root, 'dataverse', domain);
-  const plan = path.join(root, `.dv-${domain}`, 'plan.json');
+  const model = domain === 'plugins' ? path.join(root, 'src') : path.join(root, 'dataverse', domain);
+  const plan = path.join(root, planFolder(domain), 'plan.json');
   const waits = path.join(work, 'waits.log');
   await removeDir(root);
-  copyDir(pluginFiles(domain).samples, model);
+  if (domain === 'plugins') layOutProjects(model);
+  else copyDir(pluginFiles(domain).samples, model);
   fs.mkdirSync(path.join(root, '.git'));
   server.reset(state);
   fs.writeFileSync(path.join(root, '.env.dev'), `ENVIRONMENT_STAGE=dev\nDATAVERSE_URL=${server.url}\n`);
@@ -180,13 +186,14 @@ async function observe(
     write: (file, text) => { fs.writeFileSync(path.join(model, file), text); },
     fail: (...faults) => (server.faults = structuredClone(faults)),
     az: (setup) => (env.FAKE_AZ = JSON.stringify(setup)),
+    pac: (fail) => (env.FAKE_PAC = JSON.stringify({ fail })),
   });
   return { steps, requests };
 }
 
 /** A plan of the other version is refused, both ways. */
 async function crossVersions(worker: Worker, domain: DomainName, state: State | null): Promise<string | null> {
-  const folder = path.join(worker.work, 'project', `.dv-${domain}`);
+  const folder = path.join(worker.work, 'project', planFolder(domain));
   const saved = path.join(worker.work, 'plan.json');
   for (const [first, second] of [['python', 'dvac'], ['dvac', 'python']] as const) {
     await observe(worker, first, { domain, run: async (w) => {
@@ -212,7 +219,7 @@ const report = (name: string, difference: string | null, detail = ''): void => {
   console.log(`${difference ? 'DIFFERENT' : 'same     '}  ${name}${detail}${difference ? `\n  ${difference}` : ''}`);
 };
 
-installAz();
+installCommands();
 const workers: Worker[] = [];
 try {
   const first = await startWorker('worker-0');
@@ -223,10 +230,12 @@ try {
   };
   const schema = await applySamples('metadata', null);
   const withRoles = await applySamples('security', withStandardTables(schema));
-  if (schema.tables.length !== 2 || withRoles.roles.length !== 2) throw new Error('the samples were not applied by the Python tool');
+  const registered = await applySamples('plugins', schema);
+  if (schema.tables.length !== 2 || withRoles.roles.length !== 2 || registered.rows.pluginpackages?.length !== 1) throw new Error('the samples were not applied by the Python tool');
   /** What a scenario starts from: the roles need the tables of the metadata samples. */
   const states: Record<DomainName, Record<'empty' | 'applied', State | null>> = {
     metadata: { empty: null, applied: schema }, security: { empty: withStandardTables(schema), applied: withRoles },
+    plugins: { empty: schema, applied: registered },
   };
 
   const tasks: ((worker: Worker) => Promise<void>)[] = SCENARIOS.filter((s) => s.name.includes(options.only)).map((scenario) =>

@@ -32,13 +32,16 @@ def read_tree(folder):
 class Domain:
     """The Python tools of a plugin, their samples, and what the random changes put in them."""
 
-    def __init__(self, name, model, doc_command, name_filter, values, keys, contents, extra_tags=()):
+    def __init__(self, name, model, doc_command, name_filter, values, keys, contents, extra_tags=(), validate="validate_model",
+                 folder_option="--model"):
+        self.validate, self.folder_option = validate, folder_option
         skill = PLUGINS / f"dataverse-{name}-as-code" / "skills" / f"dvac-{name}"
         for suffix in ("-solution", "-docs"):
             sys.path.insert(0, str(skill.with_name(skill.name + suffix) / "scripts"))
         self.name = name
-        self.solution = importlib.import_module(f"dv_{name}_solution")
-        self.docs = importlib.import_module(f"dv_{name}_docs")
+        script = "plugin" if name == "plugins" else name
+        self.solution = importlib.import_module(f"dv_{script}_solution")
+        self.docs = importlib.import_module(f"dv_{script}_docs")
         self.tool = getattr(self.solution, model)
         self.doc_command, self.name_filter = doc_command, name_filter
         self.values, self.keys, self.contents, self.extra_tags = values, keys, contents, extra_tags
@@ -83,7 +86,46 @@ SECURITY = Domain(
               "ORDER manager", " Order Clerk ", "Rôle \"B\"", "a &amp; b", "prvReadAccount", "prvreadprfx_crm_order",
               "prvAppendToprfx_crm_Order", "prvAppendprfx_crm_Customer", "prvAssignprfx_crm_Customer", "prvReadTeam",
               "prvBulkDelete", "prfx_crm_Order", "Account", "prfx_Other"])
-DOMAINS = [METADATA, SECURITY]
+PLUGINS_DOMAIN = Domain(
+    "plugins", "dvp", "doc", [], validate="validate_path", folder_option="--root",
+    values=[None, "", "x", " x", "prfx_X", "PRFX_x", "other_x", 0, 1, 10, -1, 1.5, 30, True, False, [], ["prfx_b", "PRFX_a"], [""], {},
+            {"id": None}, {"name": "X", "nupkg": "bin/*.nupkg"}, {"name": "X", "dll": "bin/X.dll"}, "Create", "update", "Delete",
+            "Associate", "SetState", "prfx_crm_RecalculateOrder", "RetrieveMultiple", "none", "account", "Account",
+            "pre-validation", "pre-operation", "post-operation", "main-operation", "sync", "async", "async-only", "sync-and-async",
+            "global", "entity", "entitycollection", "pre", "post", "both", "PreImage", "preimage", "string", "money",
+            "entityreference", "guid", "Contoso.Crm.Plugins.OrderPreCreate", "Contoso.Crm.Plugins.PluginBase", "Nope.Class",
+            "Legacy.Plugins.AccountAddressSync", "Rôle | \"A\" #1", "a\n b", "1.0", "é" * 3,
+            [{"name": "I", "type": "pre"}, {"name": "i", "type": "post", "attributes": ["a"]}],
+            [{"plugin": "Legacy.Plugins.AccountAddressSync", "message": "Create", "stage": "post-operation"}],
+            {"Reason": {"type": "string"}, "reason": {"type": "integer"}}, {"New": None}],
+    keys=["name", "id", "nupkg", "dll", "plugin", "message", "table", "stage", "mode", "rank", "filtering_attributes",
+          "configuration", "description", "async_auto_delete", "enabled", "images", "type", "alias", "attributes",
+          "message_property", "binding", "bound_table", "is_function", "is_private", "allowed_steps", "workflow_enabled",
+          "execute_privilege", "display_name", "request", "response", "optional", "package", "assembly", "steps", "custom_apis",
+          "publisher", "prefix", "solution", "version", "prfx_crm_Other", "Reason", "extra", 12, True, None],
+    contents=["", "0", "1", "2", "3", "10", "20", "30", "40", "-1", " 1 ", "True", "false", "Create", "update", "account", "none",
+              "prfx_b,prfx_a", " PRFX_a , ", "Contoso.Crm.Plugins.OrderPreCreate", "Nope.Class", "prfx_crm_RecalculateOrder",
+              "3f1d2c4b-0000-4000-8000-000000000001", "{0B0A0001-0000-4000-8000-000000000011}", "a &amp; b", "Legacy.Plugins",
+              "é \"x\"", "Target", "prfx_crm_Core", "PreImage"],
+    extra_tags=["Configuration", "Description", "AsyncAutoDelete", "StateCode", "Rank", "Mode", "Stage", "FilteringAttributes"])
+DOMAINS = [METADATA, SECURITY, PLUGINS_DOMAIN]
+
+
+def with_projects(samples):
+    """The files of a plug-in are next to its project, whose sources name the classes."""
+    files = {}
+    for name, source in samples.items():
+        project = name.split(".dv.")[0]
+        files[f"src/{project}/{name}"] = source
+        files[f"src/{project}/{project}.csproj"] = "<Project/>\n"
+        classes = dict.fromkeys(re.findall(rf"plugin: {re.escape(project)}\.(\w+)", source))
+        files[f"src/{project}/Plugins.cs"] = "using System; // class Unused : IPlugin {}\n" + f"namespace {project}\n{{\n" + \
+            "    public abstract class PluginBase : IPlugin { }\n" + \
+            "".join(f"    public sealed class {c} : PluginBase\n    {{\n    }}\n" for c in classes) + "}\n"
+    return files
+
+
+PLUGINS_DOMAIN.samples = with_projects(PLUGINS_DOMAIN.samples)
 
 
 def attempt(fn, *args):
@@ -211,6 +253,23 @@ def change(doc, domain):
             node[RNG.choice(domain.keys)] = new
 
 
+CODE = ["class ", "class A", " : ", "IPlugin", "PluginBase", ", ", "<T>", "{", "}", "\n", " ", "//", "/*", "*/", "namespace B;", "where T : ",
+        "Contoso.", "é", ".", "namespace ", "\ufeff", "\u00a0", "\"", "partial class OrderPreCreate {"]
+
+
+def changed_text(source, tokens):
+    at = RNG.randint(0, len(source))
+    return source[:at] + RNG.choice(tokens) + source[at + RNG.choice([0, 0, 1, 5, 20]):]
+
+
+def changed_file(name, source, domain, times=1):
+    if name.endswith(".yaml"):
+        return changed_yaml(source, domain, times)
+    for _ in range(times):
+        source = changed_text(source, CODE)
+    return source
+
+
 def changed_yaml(source, domain, times=1):
     doc = yaml.safe_load(source)
     for _ in range(times):
@@ -221,13 +280,13 @@ def changed_yaml(source, domain, times=1):
 def model_case(domain, folder):
     names = list(domain.samples)
     changed = [RNG.choice(names) for _ in range(RNG.choice([1, 1, 2]))]
-    files = {name: changed_yaml(source, domain, RNG.choice([1, 1, 2, 3])) if name in changed else source
+    files = {name: changed_file(name, source, domain, RNG.choice([1, 1, 2, 3])) if name in changed else source
              for name, source in domain.samples.items()}
     shutil.rmtree(folder, ignore_errors=True)
     write_all(folder, files)
 
     def validate():
-        report = domain.tool.validate_model(folder)
+        report = getattr(domain.tool, domain.validate)(folder)
         return {"errors": report.errors, "warnings": report.warnings}
     return {"case": "model", "domain": domain.name, "files": files, "result": attempt(validate)}
 
@@ -280,14 +339,15 @@ def solution_case(domain, folder):
     files = {f"solution/{name}": source for name, source in domain.xml.items()}
     for _ in range(RNG.choice([1, 2, 3, 5])):
         name = RNG.choice([n for n in files if n.endswith(".xml")])
-        files[name] = changed_xml(files[name], domain.contents, domain.extra_tags)
+        # Every step has a name; without one, the Python tool stops with a KeyError.
+        files[name] = changed_xml(files[name], domain.contents, domain.extra_tags).replace('Step Name=""', 'Step Name="x"')
     if RNG.random() < .7:
         files.update({f"model/{name}": source for name, source in domain.samples.items()})
         if RNG.random() < .7:
             name = "model/" + RNG.choice(list(domain.samples))
-            files[name] = changed_yaml(files[name], domain)
+            files[name] = changed_file(name, files[name], domain)
     names = RNG.choice([[], [], [], domain.name_filter])
-    commands = [[name, "solution", "--model", "model", *names, *more]
+    commands = [[name, "solution", domain.folder_option, "model", *names, *more]
                 for name, more in (("compare", []), ("import", []), ("import", ["--write"]), ("compare", ["--detailed-exitcode"]))]
     commands.append([domain.doc_command, "model"])
     shutil.rmtree(folder, ignore_errors=True)

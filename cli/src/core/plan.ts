@@ -16,23 +16,29 @@ export type PlanDiff<A, B, U> = {
   unmanaged: U[];
 };
 
-export type Plan<A, B, U> = PlanDiff<A, B, U> & {
+/** Where and when a plan was computed. */
+export type PlanHeader = {
   plan_version: number;
   created: string;
   env_url: string;
   env_source: string;
   az_account: string;
+};
+
+/** The plan of a model kept in one folder, for one solution. */
+export type Plan<A, B, U> = PlanHeader & PlanDiff<A, B, U> & {
   solution: string;
   model_dir: string;
   model_hash: string;
   double_confirmation: string[];
 };
 
-/** What must not have changed between the plan and the apply. */
-export function canonical(plan: Dict | { env_url: Json; solution: Json; actions: Json; blocked: Json }): string {
-  const field = (name: 'env_url' | 'solution' | 'actions' | 'blocked'): Json =>
-    plan instanceof Map ? item(plan, name) : plan[name];
-  const compared = { env_url: field('env_url'), solution: field('solution'), actions: field('actions'), blocked: field('blocked') };
+/** What must not have changed between the plan and the apply. `target`: the field that says what
+ * the plan is about. */
+export function canonical(plan: Dict | { [field: string]: Json }, target = 'solution'): string {
+  const compared = Object.fromEntries(
+    ['env_url', target, 'actions', 'blocked'].map((field) => [field, plan instanceof Map ? item(plan, field) : plan[field]]),
+  );
   // As read back from the plan file: a JSON key is text, and sorts differently from a number (LCIDs).
   return dumps(loads(dumps(compared, { defaultStr: true })), { sortKeys: true });
 }

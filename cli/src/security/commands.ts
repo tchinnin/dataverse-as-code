@@ -3,9 +3,8 @@ import * as path from 'node:path';
 import type { Domain } from '../core/command.ts';
 import { DEV_ENV_OPTIONS } from '../core/command.ts';
 import { writeOrCheck } from '../core/doc.ts';
-import { connect, reconcileCommands } from '../core/reconcile.ts';
-import type { Tool } from '../core/reconcile.ts';
-import { solutionCommands, splitNames } from '../core/solution.ts';
+import { connect, folderTool, reconcileCommands } from '../core/reconcile.ts';
+import { folderSolutionTool, solutionCommands, splitNames } from '../core/solution.ts';
 import { adoptCommand } from './adopt.ts';
 import { Applier, batches } from './apply.ts';
 import { diff, doubleConfirmation } from './diff.ts';
@@ -19,7 +18,7 @@ import type { ServerState } from './server.ts';
 import { build, compare } from './solution.ts';
 import { validateModel, validatePath } from './validate.ts';
 
-export const tool: Tool<Model, ServerState, Action, Blocked, Unmanaged> = {
+export const tool = folderTool<Model, ServerState, Action, Blocked, Unmanaged>({
   domain: 'security',
   debugVariable: 'DV_SECURITY_DEBUG',
   planVersion: 2, // 1 was the last one of dv_security.py
@@ -40,7 +39,7 @@ export const tool: Tool<Model, ServerState, Action, Blocked, Unmanaged> = {
   label: (a) => `${a.op.padEnd(7)} ${'role' in a ? `${a.role}:` : 'role'} ${a.name}`,
   strongRead: 'read with Consistency: Strong',
   check: async (api, line) => { line(true, `root business unit: ${await rootBusinessUnit(api)}`); },
-};
+});
 
 export const security: Domain = {
   help: 'security roles and their privileges (*.dv.security.yaml)',
@@ -85,7 +84,7 @@ export const security: Domain = {
       },
       footer: false,
     },
-    ...solutionCommands({
+    ...solutionCommands(folderSolutionTool({
       domain: tool.domain,
       metaFile: META_FILE,
       validate: validateModel,
@@ -97,6 +96,6 @@ export const security: Domain = {
         compare: 'compare the role files with unpacked solutions (writes nothing)',
       },
       words: { result: 'imported model', unread: 'not readable', notCompared: 'Not comparable offline', components: 'roles' },
-    }),
+    })),
   },
 };

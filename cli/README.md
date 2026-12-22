@@ -2,14 +2,14 @@
 
 The Dataverse as Code tools as one command, `dvac`. It replaces the Python scripts of the plugins, with the same model files, plans, guards and exit codes.
 
-**In progress.** `dvac metadata`, `dvac security` and `dvac hook validate` are ported. The plugins still call the Python scripts, and the package isn't published yet.
+**In progress.** `dvac metadata`, `dvac security`, `dvac plugins` and `dvac hook validate` are ported. The plugins still call the Python scripts, and the package isn't published yet.
 
 ```sh
 npm ci && npm run build
 node dist/dvac.mjs metadata plan dataverse/metadata
 ```
 
-Needs Node.js 22 or later, and the Azure CLI (`az login`) for `doctor`, `plan` and `apply`. `dist/dvac.mjs` holds everything else: it has no runtime dependency.
+Needs Node.js 22 or later, and the Azure CLI (`az login`) for `doctor`, `plan`, `apply`, `adopt` and `export`. `dvac plugins apply` also needs the Power Platform CLI (`pac`) to send a new build. `dist/dvac.mjs` holds everything else: it has no runtime dependency.
 
 | Command | |
 |---|---|
@@ -20,6 +20,10 @@ Needs Node.js 22 or later, and the Azure CLI (`az login`) for `doctor`, `plan` a
 | `dvac security adopt` | role file of an existing role |
 | `dvac security doc` | documentation of the roles |
 | `dvac security import \| compare` | unpacked solution ↔ role files |
+| `dvac plugins doctor \| validate \| plan \| apply` | plug-in registrations → dev environment |
+| `dvac plugins export` | YAML of an existing package or assembly |
+| `dvac plugins doc` | execution pipeline and Custom APIs |
+| `dvac plugins import \| compare` | unpacked solution ↔ plug-in files |
 | `dvac hook validate` | validates the edited model file, from a hook event on stdin |
 
 `dvac <domain> <command> --help` lists the options.
@@ -27,9 +31,9 @@ Needs Node.js 22 or later, and the Azure CLI (`az login`) for `doctor`, `plan` a
 ## Layout
 
 - `src/core/`: what every domain shares (YAML, schemas, connection and guards, Web API client, plan and apply, unpacked solutions, output).
-- `src/metadata/`, `src/security/`: one folder per domain.
+- `src/metadata/`, `src/security/`, `src/plugins/`: one folder per domain.
 - `schemas/`: JSON Schemas of the model files.
 - `test/`: tests. [`MAPPING.md`](test/MAPPING.md) gives the equivalent of each Python test (`npm run test-map`).
-- `test/equivalence/`: runs the Python tools and `dvac` on the same inputs, against a fake Dataverse and a fake `az`, and compares requests, waits, plans, files, output and exit codes (`npm run equivalence`).
+- `test/equivalence/`: runs the Python tools and `dvac` on the same inputs, against a fake Dataverse, a fake `az` and a fake `pac`, and compares requests, waits, plans, files, output and exit codes (`npm run equivalence`).
 
 `src/core/yaml/` is a port of PyYAML (MIT, see `LICENSE-PyYAML`), so that a model file means the same thing in both versions.

@@ -7,7 +7,7 @@ import {
 } from '../../core/python.ts';
 import type { Dict, Value } from '../../core/python.ts';
 import { SolutionError, headerOf, splitNames } from '../../core/solution.ts';
-import type { Built, FileChange, ImportOptions } from '../../core/solution.ts';
+import type { Built, FileChange, SolutionOptions } from '../../core/solution.ts';
 import { dumpYaml } from '../../core/yaml/dump.ts';
 import { loadYaml } from '../../core/yaml/load.ts';
 import { CHOICES_FILE, EXT, LOCALE_LCID, META_FILE, TABLES_DIR, localizeModel, tableFiles } from '../model.ts';
@@ -71,7 +71,7 @@ function newMeta(first: Solution): Dict {
   return meta;
 }
 
-export function build(options: ImportOptions, modelDir: string): Built {
+export function build(options: SolutionOptions, modelDir: string): Built {
   const solutions = options.solutions.map(readSolution);
   const metaFile = path.join(modelDir, META_FILE);
   const choicesFile = path.join(modelDir, CHOICES_FILE);

@@ -98,19 +98,23 @@ export class Api {
     return `${this.base}/${at < 0 ? path : `${path.slice(0, at)}?${quoteQuery(path.slice(at + 1))}`}`;
   }
 
+  private headers(extra?: Record<string, string>): Record<string, string> {
+    return {
+      Authorization: `Bearer ${this.token()}`,
+      Accept: 'application/json',
+      'Content-Type': 'application/json; charset=utf-8',
+      'OData-MaxVersion': '4.0',
+      'OData-Version': '4.0',
+      'User-Agent': this.options.agent,
+      ...(this.strong ? { Consistency: 'Strong' } : {}),
+      ...extra,
+    };
+  }
+
   private async call(method: string, path: string, body?: Json, options: RequestOptions = {}): Promise<{ body: string; entity: string }> {
     const data = body === undefined ? null : dumps(body);
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-      const headers: Record<string, string> = {
-        Authorization: `Bearer ${this.token()}`,
-        Accept: 'application/json',
-        'Content-Type': 'application/json; charset=utf-8',
-        'OData-MaxVersion': '4.0',
-        'OData-Version': '4.0',
-        'User-Agent': this.options.agent,
-        ...(this.strong ? { Consistency: 'Strong' } : {}),
-        ...options.headers,
-      };
+      const headers = this.headers(options.headers);
       const started = performance.now();
       const response = await this.sendRequest({ method, url: this.address(path), headers, body: data });
       if (process.env[this.options.debugVariable]) {
@@ -173,6 +177,15 @@ export class Api {
       if (error instanceof ApiError && error.status === 404) return null;
       throw error;
     }
+  }
+
+  /** The content of a file column, or null when there is none to read. */
+  async download(path: string): Promise<Uint8Array | null> {
+    const headers = this.headers({ Accept: '*/*' });
+    const { status, bytes, body } = await this.sendRequest({ method: 'GET', url: this.address(path), headers, body: null });
+    if (status >= 200 && status < 300) return bytes;
+    if (status === 400 || status === 404) return null;
+    throw new ApiError(status, null, body, path);
   }
 }
 

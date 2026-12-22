@@ -23,7 +23,7 @@ try {
 
   const version = sh('npx --no-install dvac --version').trim();
   if (version !== pack.version) throw new Error(`dvac --version prints ${version}, the package is ${pack.version}`);
-  for (const domain of ['metadata', 'security']) {
+  for (const domain of ['metadata', 'security', 'plugins']) {
     const samples = path.join(CLI, '..', 'plugins', `dataverse-${domain}-as-code`, 'skills', `dvac-${domain}`, 'references', 'samples');
     fs.cpSync(samples, path.join(folder, 'dataverse', domain), { recursive: true });
     console.log(domain, sh(`npx --no-install dvac ${domain} validate dataverse/${domain}`).trim());

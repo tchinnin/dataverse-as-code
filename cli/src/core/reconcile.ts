@@ -12,10 +12,10 @@ import { plainPath, resolvePath, writeNativeText } from './files.ts';
 import { dumps } from './json.ts';
 import type { Json } from './json.ts';
 import { findModelDir, hashFiles, loadYamlFile, validatedModel } from './model.ts';
-import type { ModelAt, ModelFormat } from './model.ts';
+import type { ModelFormat } from './model.ts';
 import { bold, commandLine, green, grey, print, printStatus, red, yellow } from './output.ts';
 import { canonical, planExitCode, planStatus, readPlan } from './plan.ts';
-import type { Plan, PlanDiff } from './plan.ts';
+import type { Plan, PlanDiff, PlanHeader } from './plan.ts';
 import { PyError, equal, get, lower, str } from './python.ts';
 import type { Value } from './python.ts';
 import type { Report } from './report.ts';
@@ -28,6 +28,8 @@ export interface Executor<A> {
   /** Actions executed in one call. Default: one by one. */
   batches?: (actions: readonly A[]) => A[][];
   run: (batch: readonly A[]) => Promise<void>;
+  /** What the user should know about the changes. */
+  notes?: () => readonly string[];
   /** Last step, also after a failure. */
   publish?: () => Promise<void>;
 }
@@ -35,30 +37,143 @@ export interface Executor<A> {
 /** Prints one check of doctor. */
 export type CheckLine = (passed: boolean, label: string, fix?: string) => void;
 
+/** The model a command was given. */
+export interface Opened<M> {
+  model: M;
+  /** A folder of the repo that holds the model. */
+  folder: string;
+  /** What the NEXT command names. */
+  path: string;
+}
+
+/** The checks of doctor that belong to a domain. */
+export interface DoctorChecks {
+  /** A folder of the repo that holds the model, null when none is given or found. */
+  folder: string | null;
+  /** The command line tools the domain needs, besides az. */
+  tools?: (line: CheckLine) => void;
+  /** Their session. */
+  session?: (env: Environment, line: CheckLine) => void;
+  /** The environment, then the model in it. */
+  server?: (api: Api, line: CheckLine) => Promise<void>;
+  /** What needs no environment, checked last. */
+  local?: (line: CheckLine) => void;
+}
+
+/** The argument that names the model. */
+export interface ModelArgument {
+  name: string;
+  help: string;
+  doctorHelp: string;
+  validateHelp: string;
+}
+
+type AnyPlan = PlanHeader & PlanDiff<Json, Json, Json>;
+type ActionOf<P extends AnyPlan> = P['actions'][number];
+
 /** A domain whose model describes components of one dev environment. */
-export interface Tool<M, S, A extends Json, B extends Json, U extends Json> extends ModelFormat<M> {
-  /** `metadata`: name of the command and of the plan folder. */
+export interface Tool<M, S, P extends AnyPlan> {
+  /** `metadata`: name of the command. */
   domain: string;
+  /** Folder of the plan, at the root of the repo. */
+  planFolder: string;
   /** Environment variable that prints every call to the Web API. */
   debugVariable: string;
   /** Version of the plan file, different from the one of the Python tool: a plan written by the
    * one is stale for the other. */
   planVersion: number;
+  argument: ModelArgument;
+  doctorHelp: string;
+  /** The valid model a path belongs to, or an ExitError. */
+  open: (path: string) => Opened<M>;
+  /** Reads the environment, after checking the solution. */
+  read: (api: Api, model: M) => Promise<S>;
+  plan: (header: PlanHeader, opened: Opened<M>, state: S) => P;
+  /** The field that says what the plan is about: the apply is refused when it changed. */
+  target: string;
+  /** What may have changed since the plan was computed. */
+  sources: string;
+  confirmations: (plan: P) => readonly string[];
+  render: (plan: P) => void;
+  /** Where the changes are made, shown by apply. */
+  destination: (plan: P) => string;
+  executor: (api: Api, model: M, state: S) => Executor<ActionOf<P>>;
+  /** Other failures that stop an apply, besides the errors of the Web API and of the tool. */
+  stops?: (error: Error) => boolean;
+  /** One line per action, shown by apply. */
+  label: (action: ActionOf<P>) => string;
+  /** How the check after an apply reads the environment. */
+  strongRead: string;
+  doctor: (path: string | undefined) => DoctorChecks;
+}
+
+/** A domain whose model is one folder, with a `_meta` file that names its solution. */
+export interface FolderTool<M, S, A, B, U> extends ModelFormat<M> {
+  domain: string;
+  debugVariable: string;
+  planVersion: number;
   solutionOf: (meta: Value) => string;
   metaOf: (model: M) => Value;
-  /** Reads the environment, after checking the solution. */
   read: (api: Api, model: M) => Promise<S>;
   diff: (model: M, state: S) => PlanDiff<A, B, U>;
   confirmations: (actions: readonly A[], model: M) => string[];
   render: (plan: Plan<A, B, U>) => void;
   executor: (api: Api, model: M, state: S) => Executor<A>;
-  /** One line per action, shown by apply. */
   label: (action: A) => string;
-  /** How the check after an apply reads the environment. */
   strongRead: string;
   /** Checks of doctor on the environment itself, then on the model. */
   check?: (api: Api, line: CheckLine) => Promise<void>;
   checkModel?: (api: Api, model: () => M, line: CheckLine) => Promise<void>;
+}
+
+export function folderTool<M, S, A extends Json, B extends Json, U extends Json>(
+  format: FolderTool<M, S, A, B, U>,
+): Tool<M, S, Plan<A, B, U>> & ModelFormat<M> {
+  const { domain, metaFile } = format;
+  return {
+    ...format,
+    planFolder: `.dv-${domain}`,
+    argument: {
+      name: 'model', help: `model dir (holds ${metaFile}) or a path below it`, doctorHelp: 'model dir (enables the solution check)',
+      validateHelp: `model dir or a *.dv.${domain}.yaml file`,
+    },
+    doctorHelp: 'check tooling, az session, dev guard and solution',
+    open: (given) => {
+      const { modelDir, model } = validatedModel(format, given);
+      return { model, folder: modelDir, path: modelDir };
+    },
+    plan: (header, { model, folder }, state) => {
+      const { actions, blocked, unmanaged } = format.diff(model, state);
+      return {
+        ...header,
+        solution: format.solutionOf(format.metaOf(model)),
+        model_dir: folder,
+        model_hash: hashFiles(format.files(folder)),
+        actions,
+        blocked,
+        unmanaged,
+        double_confirmation: format.confirmations(actions, model),
+      };
+    },
+    target: 'solution',
+    sources: 'the model or the environment',
+    confirmations: (plan) => plan.double_confirmation,
+    destination: (plan) => `${plan.env_url} (${plan.solution})`,
+    doctor: (given) => {
+      const folder = given ? findModelDir(given, metaFile) : null;
+      return {
+        folder,
+        server: async (api, line) => {
+          await format.check?.(api, line);
+          if (folder === null) return;
+          const solution = format.solutionOf(loadYamlFile(path.join(folder, metaFile)));
+          await checkSolution(api, solution);
+          line(true, `solution '${solution}' exists and is unmanaged`);
+          await format.checkModel?.(api, () => format.load(folder), line);
+        },
+      };
+    },
+  };
 }
 
 /** Opens the client of a domain. */
@@ -73,36 +188,28 @@ export interface PlanInput {
   strong?: boolean;
 }
 
-export interface PlanResult<M, S, A, B, U> extends ModelAt<M> {
+export interface PlanResult<M, S, P> extends Opened<M> {
   api: Api;
   state: S;
-  plan: Plan<A, B, U>;
+  plan: P;
 }
 
-export async function computePlan<M, S, A extends Json, B extends Json, U extends Json>(
-  tool: Tool<M, S, A, B, U>, input: PlanInput,
-): Promise<PlanResult<M, S, A, B, U>> {
-  const { modelDir, model } = validatedModel(tool, input.model);
-  const env = devEnvironment(findRepoRoot(modelDir), input.flags);
+export async function computePlan<M, S, P extends AnyPlan>(
+  tool: Tool<M, S, P>, input: PlanInput,
+): Promise<PlanResult<M, S, P>> {
+  const opened = tool.open(input.model);
+  const env = devEnvironment(findRepoRoot(opened.folder), input.flags);
   const api = input.api(env);
   api.strong = input.strong ?? false;
-  const state = await tool.read(api, model);
-  const { actions, blocked, unmanaged } = tool.diff(model, state);
-  const plan = {
+  const state = await tool.read(api, opened.model);
+  const header = {
     plan_version: tool.planVersion,
     created: new Date().toISOString().replace(/\.\d+Z$/, '+00:00'),
     env_url: env.url,
     env_source: env.source,
     az_account: tokenAccount(api.token()),
-    solution: tool.solutionOf(tool.metaOf(model)),
-    model_dir: modelDir,
-    model_hash: hashFiles(tool.files(modelDir)),
-    actions,
-    blocked,
-    unmanaged,
-    double_confirmation: tool.confirmations(actions, model),
   };
-  return { modelDir, model, api, state, plan };
+  return { ...opened, api, state, plan: tool.plan(header, opened, state) };
 }
 
 export function printValidation({ errors, warnings }: Report): number {
@@ -116,14 +223,14 @@ export function printValidation({ errors, warnings }: Report): number {
   return 0;
 }
 
-export async function planCommand<M, S, A extends Json, B extends Json, U extends Json>(
-  tool: Tool<M, S, A, B, U>, args: Args, open: Connect = connect(tool),
+export async function planCommand<M, S, P extends AnyPlan>(
+  tool: Tool<M, S, P>, args: Args, open: Connect = connect(tool),
 ): Promise<number> {
   const flags = envFlags(args);
-  const { modelDir, plan } = await computePlan(tool, { model: args.need('model'), flags, api: open });
+  const { folder, path: target, plan } = await computePlan(tool, { model: args.need(tool.argument.name), flags, api: open });
   const out = args.text('out')
     ? plainPath(args.need('out'))
-    : path.join(findRepoRoot(modelDir), `.dv-${tool.domain}`, 'plan.json');
+    : path.join(findRepoRoot(folder), tool.planFolder, 'plan.json');
   writeNativeText(out, dumps(plan, { indent: 2, defaultStr: true }));
   if (args.flag('json')) {
     print(dumps({ ...plan, plan_file: out }, { indent: 2, defaultStr: true }));
@@ -133,11 +240,11 @@ export async function planCommand<M, S, A extends Json, B extends Json, U extend
     const planFile = resolvePath(out);
     printStatus(status, {
       planFile,
-      confirmations: plan.double_confirmation,
+      confirmations: tool.confirmations(plan),
       fix: status === 'blocked' ? 'change the model so nothing is blocked, then re-run plan' : undefined,
       next:
         status === 'changes-pending'
-          ? commandLine(tool.domain, 'apply', modelDir, '--plan-file', planFile, ...repeatedEnvFlags(flags))
+          ? commandLine(tool.domain, 'apply', target, '--plan-file', planFile, ...repeatedEnvFlags(flags))
           : undefined,
     });
   }
@@ -150,21 +257,21 @@ const stopsApply = (error: unknown): error is Error =>
 
 const REPLAN = 're-run plan, show the new plan to the user and get a new confirmation';
 
-export async function applyCommand<M, S, A extends Json, B extends Json, U extends Json>(
-  tool: Tool<M, S, A, B, U>, args: Args, open: Connect = connect(tool),
+export async function applyCommand<M, S, P extends AnyPlan>(
+  tool: Tool<M, S, P>, args: Args, open: Connect = connect(tool),
 ): Promise<number> {
   const saved = readPlan(args.need('plan-file'));
   if (!equal(get(saved, 'plan_version'), tool.planVersion)) {
     printStatus('stale-plan', { reason: 'the plan file was written by another version of the tool', fix: REPLAN });
     return 1;
   }
-  const input = { model: args.need('model'), flags: envFlags(args) };
+  const input = { model: args.need(tool.argument.name), flags: envFlags(args) };
   const { model, api, state, plan } = await computePlan(tool, { ...input, api: open });
-  if (canonical(plan) !== canonical(saved)) {
-    printStatus('stale-plan', { reason: 'the model or the environment changed since the plan was computed', fix: REPLAN });
+  if (canonical(plan, tool.target) !== canonical(saved, tool.target)) {
+    printStatus('stale-plan', { reason: `${tool.sources} changed since the plan was computed`, fix: REPLAN });
     return 1;
   }
-  const { actions } = plan;
+  const actions: readonly ActionOf<P>[] = plan.actions;
   if (plan.blocked.length) {
     printStatus('blocked', {
       reason: 'the plan contains blocked changes', fix: 'change the model so nothing is blocked, then re-run plan',
@@ -181,20 +288,21 @@ export async function applyCommand<M, S, A extends Json, B extends Json, U exten
   const executor = tool.executor(api, model, state);
   let done = 0;
   let failure: Error | null = null;
-  print(bold(`Applying ${actions.length} change(s) to ${plan.env_url} (${plan.solution})`));
+  print(bold(`Applying ${actions.length} change(s) to ${tool.destination(plan)}`));
   for (const batch of executor.batches?.(actions) ?? actions.map((a) => [a])) {
     try {
       await executor.run(batch);
       done += batch.length;
       for (const a of batch) print(`  ${green('✓')} ${tool.label(a)}`);
     } catch (error) {
-      if (!stopsApply(error)) throw error;
+      if (!stopsApply(error) && !(error instanceof Error && tool.stops?.(error))) throw error;
       failure = error;
       for (const a of batch) print(`  ${red('✗')} ${tool.label(a)}`);
       print(`      ${error.message}`);
       break;
     }
   }
+  for (const note of executor.notes?.() ?? []) print(yellow(`  note: ${note}`));
   if (executor.publish) {
     try {
       await executor.publish();
@@ -235,8 +343,8 @@ export async function applyCommand<M, S, A extends Json, B extends Json, U exten
   return 0;
 }
 
-export async function doctorCommand<M, S, A extends Json, B extends Json, U extends Json>(
-  tool: Tool<M, S, A, B, U>, args: Args, open: Connect = connect(tool),
+export async function doctorCommand<M, S, P extends AnyPlan>(
+  tool: Tool<M, S, P>, args: Args, open: Connect = connect(tool),
 ): Promise<number> {
   const failures: string[] = [];
   const line: CheckLine = (passed, label, fix = '') => {
@@ -249,17 +357,18 @@ export async function doctorCommand<M, S, A extends Json, B extends Json, U exte
   const [major = 0] = process.versions.node.split('.').map(Number);
   line(major >= 22, `Node.js ≥ 22 (${process.versions.node})`, 'install Node.js 22+');
   line(azPath() !== null, 'Azure CLI (az) on PATH', 'install the Azure CLI');
-  const given = args.text('model');
-  const modelDir = given ? findModelDir(given, tool.metaFile) : null;
+  const checks = tool.doctor(args.text(tool.argument.name));
+  checks.tools?.(line);
   let env: Environment;
   try {
-    env = devEnvironment(findRepoRoot(modelDir ?? process.cwd()), envFlags(args));
+    env = devEnvironment(findRepoRoot(checks.folder ?? process.cwd()), envFlags(args));
     line(true, `dev guard: ${env.source} → ${env.url}`);
   } catch (error) {
     if (!(error instanceof GuardError)) throw error;
     line(false, 'dev guard', error.message);
     return 1;
   }
+  checks.session?.(env, line);
   try {
     const account = azJson(['account', 'show']);
     const tenant = get(account, 'tenantId');
@@ -276,29 +385,24 @@ export async function doctorCommand<M, S, A extends Json, B extends Json, U exte
     }
     line(true, 'access token for the dev environment');
     line(true, `WhoAmI: user ${str(get(await api.get('WhoAmI'), 'UserId'))}`);
-    await tool.check?.(api, line);
-    if (modelDir !== null) {
-      const solution = tool.solutionOf(loadYamlFile(path.join(modelDir, tool.metaFile)));
-      await checkSolution(api, solution);
-      line(true, `solution '${solution}' exists and is unmanaged`);
-      await tool.checkModel?.(api, () => tool.load(modelDir), line);
-    }
+    await checks.server?.(api, line);
   } catch (error) {
     if (!(error instanceof GuardError || error instanceof ApiError || error instanceof OperationError)) throw error;
     line(false, 'Dataverse access', error.message);
   }
+  checks.local?.(line);
   return failures.length ? 1 : 0;
 }
 
-export function reconcileCommands<M, S, A extends Json, B extends Json, U extends Json>(
-  tool: Tool<M, S, A, B, U>, validatePath: (file: string) => Report,
+export function reconcileCommands<M, S, P extends AnyPlan>(
+  tool: Tool<M, S, P>, validatePath: (file: string) => Report,
 ): Record<'doctor' | 'validate' | 'plan' | 'apply', Command> {
-  const modelHelp = `model dir (holds ${tool.metaFile}) or a path below it`;
+  const { name, help, doctorHelp, validateHelp } = tool.argument;
   return {
     doctor: {
       spec: {
-        help: 'check tooling, az session, dev guard and solution',
-        positionals: [{ name: 'model', count: 'optional', help: 'model dir (enables the solution check)' }],
+        help: tool.doctorHelp,
+        positionals: [{ name, count: 'optional', help: doctorHelp }],
         options: DEV_ENV_OPTIONS,
       },
       run: (args) => doctorCommand(tool, args),
@@ -307,7 +411,7 @@ export function reconcileCommands<M, S, A extends Json, B extends Json, U extend
     validate: {
       spec: {
         help: 'offline validation of the model or one file',
-        positionals: [{ name: 'path', count: 'one', help: `model dir or a *.dv.${tool.domain}.yaml file` }],
+        positionals: [{ name: 'path', count: 'one', help: validateHelp }],
         options: [],
       },
       run: (args) => printValidation(validatePath(args.need('path'))),
@@ -316,9 +420,9 @@ export function reconcileCommands<M, S, A extends Json, B extends Json, U extend
     plan: {
       spec: {
         help: 'read-only diff against the dev environment',
-        positionals: [{ name: 'model', count: 'one', help: modelHelp }],
+        positionals: [{ name, count: 'one', help }],
         options: [
-          { flag: '--out', type: 'text', help: `plan file (default <repo-root>/.dv-${tool.domain}/plan.json)` },
+          { flag: '--out', type: 'text', help: `plan file (default <repo-root>/${tool.planFolder}/plan.json)` },
           { flag: '--json', help: 'machine-readable output' },
           {
             flag: '--detailed-exitcode',
@@ -333,7 +437,7 @@ export function reconcileCommands<M, S, A extends Json, B extends Json, U extend
     apply: {
       spec: {
         help: 'execute a saved plan (aborts if stale)',
-        positionals: [{ name: 'model', count: 'one', help: modelHelp }],
+        positionals: [{ name, count: 'one', help }],
         options: [
           { flag: '--plan-file', type: 'text', required: true, help: 'the plan file written by plan' },
           ...DEV_ENV_OPTIONS,

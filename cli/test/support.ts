@@ -12,8 +12,8 @@ import { loads } from '../src/core/json.ts';
 import type { Dict } from '../src/core/python.ts';
 
 export const CLI = path.resolve(fileURLToPath(import.meta.url), '..', '..');
-export type DomainName = 'metadata' | 'security';
-export const DOMAINS: readonly DomainName[] = ['metadata', 'security'];
+export type DomainName = 'metadata' | 'security' | 'plugins';
+export const DOMAINS: readonly DomainName[] = ['metadata', 'security', 'plugins'];
 
 /** The files of a plugin that both versions use. */
 export function pluginFiles(domain: DomainName) {
@@ -119,7 +119,8 @@ export function fakeHttp(answer: (request: HttpRequest) => Partial<HttpResponse>
     sent,
     send: (request) => {
       sent.push(request);
-      return Promise.resolve({ status: 200, headers: {}, body: '', ...answer(request) });
+      const response = { status: 200, headers: {}, body: '', ...answer(request) };
+      return Promise.resolve({ bytes: Buffer.from(response.body), ...response });
     },
   };
 }

@@ -38,15 +38,8 @@ export function solutionManifest(dir: string): { root: XmlElement; manifest: Xml
 
 export interface SolutionOptions {
   solutions: readonly string[];
-  model: string;
   /** Comma-separated names the command is restricted to. */
   only?: string | undefined;
-  detailedExitCode: boolean;
-}
-
-export interface ImportOptions extends SolutionOptions {
-  write: boolean;
-  diff: boolean;
 }
 
 /** `before` is null for a new file, equal to `after` when nothing changes. */
@@ -74,26 +67,105 @@ export interface Comparison {
   skipped: string[];
 }
 
+/** The model and the solutions of one run. */
+export interface SolutionRun {
+  solutions: readonly string[];
+  /** The folder the names of the files are relative to. */
+  base: string;
+  /** The options to repeat on another import. */
+  options: readonly string[];
+  /** Every place the import may write in, once the changes are known or before. */
+  targets: (changes: readonly FileChange[]) => string[];
+  /** The errors of the model as it is. */
+  errors: () => readonly string[];
+  /** Reads the solutions and the model. */
+  build: () => Built;
+  /** Validates the model as it would be after the write. */
+  validateResult: (changes: readonly FileChange[]) => Report;
+  compare: () => Comparison;
+}
+
 /** What a domain gives to `import` and `compare`. */
 export interface SolutionTool {
   domain: string;
-  metaFile: string;
-  validate: (modelDir: string) => Report;
-  /** Reads the solutions and the model. */
-  build: (options: ImportOptions, modelDir: string) => Built;
-  compare: (options: SolutionOptions, modelDir: string) => Comparison;
-  /** The option that restricts the command: `--tables`, `--roles`. */
-  filter: { flag: string; help: string };
+  /** The run that the arguments describe. */
+  open: (args: Args) => SolutionRun;
+  /** Options of both commands, and those of import only. */
+  options: readonly OptionSpec[];
+  importOptions?: readonly OptionSpec[];
+  /** Whether the footer of a failure asks to run the command again; else it follows the message. */
+  runAgain: boolean;
   help: { import: string; compare: string };
   words: {
+    /** What the model is called: `the <model>`, and its verb. */
+    model: string;
+    matches: string;
+    /** Same, in a sentence that has already named it. */
+    it: string;
     /** `The <result> would be invalid`. */
     result: string;
     /** `In the solution but <unread> (skipped)`. */
     unread: string;
     /** Title of the components that are not compared. */
     notCompared: string;
+    /** What compare never looks at. */
+    limits?: string;
     /** `describe the same <components>`. */
     components: string;
+    /** Where the files may be written, when an unpacked solution is refused. */
+    outside: string;
+  };
+}
+
+/** What a domain whose model is one folder gives to `import` and `compare`. */
+export interface FolderSolutionTool {
+  domain: string;
+  metaFile: string;
+  validate: (modelDir: string) => Report;
+  build: (options: SolutionOptions, modelDir: string) => Built;
+  compare: (options: SolutionOptions, modelDir: string) => Comparison;
+  /** The option that restricts the command: `--tables`, `--roles`. */
+  filter: { flag: string; help: string };
+  help: SolutionTool['help'];
+  words: Pick<SolutionTool['words'], 'result' | 'unread' | 'notCompared' | 'components'>;
+}
+
+export function folderSolutionTool(format: FolderSolutionTool): SolutionTool {
+  const { domain, metaFile, filter } = format;
+  const folder = `dataverse/${domain}`;
+  return {
+    domain,
+    help: format.help,
+    options: [
+      { flag: '--model', type: 'text', default: folder, help: `model dir (default: ${folder})` }, { ...filter, type: 'text' },
+    ],
+    runAgain: true,
+    words: {
+      model: 'model', matches: 'matches', it: 'model', outside: 'pass a --model folder outside every unpacked solution', ...format.words,
+    },
+    open: (args) => {
+      const model = args.text('model') ?? '';
+      const options = { solutions: args.list('solutions'), only: args.text(filter.flag.slice(2)) };
+      const base = plainPath(model);
+      const errors = (): readonly string[] => (isFile(path.join(base, metaFile)) ? format.validate(base).errors : []);
+      return {
+        solutions: options.solutions,
+        base,
+        options: ['--model', resolvePath(model), ...(options.only ? [filter.flag, options.only] : [])],
+        targets: (changes) => [base, ...changes.map((c) => c.file)],
+        errors,
+        build: () => format.build(options, base),
+        validateResult: (changes) => validateCopy(format, base, changes),
+        compare: () => {
+          if (!isFile(path.join(base, metaFile))) {
+            throw new SolutionError(`no ${metaFile} in ${base} — there is no model to compare (run import)`);
+          }
+          const found = errors();
+          if (found.length) throw new SolutionError(invalidModel(domain, found));
+          return format.compare(options, base);
+        },
+      };
+    },
   };
 }
 
@@ -112,7 +184,7 @@ export function headerOf(text: string): string {
 }
 
 /** Validates the model as it would be after the write, in a scratch copy. */
-function validateResult(tool: SolutionTool, modelDir: string, changes: readonly FileChange[]): Report {
+function validateCopy(tool: FolderSolutionTool, modelDir: string, changes: readonly FileChange[]): Report {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'dvac-'));
   try {
     const copy = path.join(scratch, tool.domain);
@@ -131,9 +203,9 @@ function showDiff(before: string, after: string): void {
   }
 }
 
-/** Prints the files (paths relative to the model folder) and returns how many would be written. */
-function report(tool: SolutionTool, { changes, kept, skipped }: Built, modelDir: string, diff: boolean): number {
-  const base = resolvePath(modelDir);
+/** Prints the files (paths relative to a folder) and returns how many would be written. */
+function report(tool: SolutionTool, { changes, kept, skipped }: Built, folder: string, diff: boolean): number {
+  const base = resolvePath(folder);
   const display = (file: string): string => {
     const resolved = resolvePath(file);
     return isInside(resolved, base) ? path.relative(base, resolved).replaceAll(path.sep, '/') : file;
@@ -158,57 +230,61 @@ function report(tool: SolutionTool, { changes, kept, skipped }: Built, modelDir:
   return pending;
 }
 
+/** The unpacked solution (it holds Other/Solution.xml) that a path is in. */
+export function solutionFolderOf(file: string, solutions: readonly string[]): string | undefined {
+  const resolved = resolvePath(file);
+  return solutions.map(resolvePath).find((d) => isFile(path.join(d, 'Other', 'Solution.xml')) && isInside(resolved, d));
+}
+
 /** Unpacked solutions are read only: refuses a write target inside one. True when refused. */
-function refuseInsideSolution(targets: readonly string[], solutions: readonly string[]): boolean {
+function refuseInsideSolution(targets: readonly string[], solutions: readonly string[], fix: string): boolean {
   for (const target of targets) {
-    const resolved = resolvePath(target);
-    const folder = solutions
-      .map(resolvePath)
-      .find((d) => isFile(path.join(d, 'Other', 'Solution.xml')) && isInside(resolved, d));
+    const folder = solutionFolderOf(target, solutions);
     if (folder === undefined) continue;
     printStatus('refused', {
       reason: `${target} is inside the unpacked solution ${folder} — an unpacked solution is read only`,
-      fix: 'pass a --model folder outside every unpacked solution',
+      fix,
     });
     return true;
   }
   return false;
 }
 
+interface ImportOptions {
+  write: boolean;
+  diff: boolean;
+  detailedExitCode: boolean;
+}
+
 /** The import of the same solutions, every path absolute. */
-function importCommand(tool: SolutionTool, options: SolutionOptions, write: boolean): string {
-  return commandLine(
-    tool.domain, 'import', ...options.solutions.map(resolvePath), '--model', resolvePath(options.model),
-    ...(options.only ? [tool.filter.flag, options.only] : []), ...(write ? ['--write'] : []),
-  );
-}
+const importCommand = (tool: SolutionTool, run: SolutionRun, write: boolean): string => commandLine(
+  tool.domain, 'import', ...run.solutions.map(resolvePath), ...run.options, ...(write ? ['--write'] : []),
+);
 
-function invalidModel(tool: SolutionTool, errors: readonly string[]): string {
-  return `the model is invalid (${errors.length} error(s): ${errors[0] ?? ''}) — run validate with dvac-${tool.domain}`;
-}
+const invalidModel = (domain: string, errors: readonly string[]): string =>
+  `the model is invalid (${errors.length} error(s): ${errors[0] ?? ''}) — run validate with dvac-${domain}`;
 
-function importSolutions(tool: SolutionTool, options: ImportOptions): number {
+function importSolutions(tool: SolutionTool, run: SolutionRun, options: ImportOptions): number {
   const { domain, words } = tool;
-  const modelDir = plainPath(options.model);
-  if (refuseInsideSolution([modelDir], options.solutions)) return 1;
+  if (refuseInsideSolution(run.targets([]), run.solutions, words.outside)) return 1;
   let built: Built;
   try {
-    built = tool.build(options, modelDir);
+    built = run.build();
   } catch (error) {
-    let reason = error instanceof SolutionError ? error.message : null;
+    let reason = error instanceof SolutionError && tool.runAgain ? error.message : null;
     if (error instanceof PyError && ['AttributeError', 'KeyError', 'TypeError', 'ValueError'].includes(error.kind)) {
       // A value of the wrong type in the model: the validation says which one.
-      const errors = isFile(path.join(modelDir, tool.metaFile)) ? tool.validate(modelDir).errors : [];
-      if (errors.length) reason = invalidModel(tool, errors);
+      const errors = run.errors();
+      if (errors.length) reason = invalidModel(domain, errors);
     }
     if (reason === null) throw error;
     printStatus('error', { reason, fix: 'fix what the reason names, then run the import again' });
     return 1;
   }
   const { changes } = built;
-  if (refuseInsideSolution(changes.map((c) => c.file), options.solutions)) return 1;
-  const pending = report(tool, built, modelDir, options.diff);
-  const { errors, warnings } = validateResult(tool, modelDir, changes);
+  if (refuseInsideSolution(run.targets(changes), run.solutions, words.outside)) return 1;
+  const pending = report(tool, built, run.base, options.diff);
+  const { errors, warnings } = run.validateResult(changes);
   for (const w of warnings) print(yellow('  ⚠ ') + w);
   if (errors.length) {
     for (const e of errors) printError(red('  ✗ ') + e);
@@ -220,18 +296,18 @@ function importSolutions(tool: SolutionTool, options: ImportOptions): number {
     return 1;
   }
   if (!pending) {
-    print(green('\nThe model already matches the solution.'));
+    print(green(`\nThe ${words.model} already ${words.matches} the solution.`));
     printStatus('no-changes');
     return 0;
   }
   if (!options.write) {
     print(bold(`\n${pending} file(s) to write — review, then run again with --write.`));
-    printStatus('changes-pending', { next: importCommand(tool, options, true) });
+    printStatus('changes-pending', { next: importCommand(tool, run, true) });
     return options.detailedExitCode ? 2 : 0;
   }
   for (const { file, before, after } of changes) if (before !== after) writeText(file, after);
   print(green(`\nWritten: ${pending} file(s). Next: plan.`));
-  printStatus('written', { next: commandLine(domain, 'plan', resolvePath(modelDir)) });
+  printStatus('written', { next: commandLine(domain, 'plan', resolvePath(run.base)) });
   return 0;
 }
 
@@ -243,59 +319,48 @@ function printComparison(tool: SolutionTool, c: Comparison): void {
     print();
   };
   section('Only in the solution', '+', c.onlySolution, green);
-  section('Only in the model', '-', c.onlyModel, red);
+  section(`Only in the ${tool.words.model}`, '-', c.onlyModel, red);
   section('Differs', '~', c.differs, yellow);
-  section('In the solution, not declared in the model (informational)', '·', c.undeclared, grey);
+  section(`In the solution, not declared in the ${tool.words.it} (informational)`, '·', c.undeclared, grey);
   section(`${tool.words.notCompared} (informational)`, '!', c.skipped, grey);
 }
 
 /** Writes nothing. */
-function compareSolutions(tool: SolutionTool, options: SolutionOptions): number {
-  const modelDir = plainPath(options.model);
+function compareSolutions(tool: SolutionTool, run: SolutionRun, detailedExitCode: boolean): number {
+  const { model, it, components, limits } = tool.words;
   let comparison: Comparison;
   try {
-    if (!isFile(path.join(modelDir, tool.metaFile))) {
-      throw new SolutionError(`no ${tool.metaFile} in ${modelDir} — there is no model to compare (run import)`);
-    }
-    const { errors } = tool.validate(modelDir);
-    if (errors.length) throw new SolutionError(invalidModel(tool, errors));
-    comparison = tool.compare(options, modelDir);
+    comparison = run.compare();
   } catch (error) {
-    if (!(error instanceof SolutionError)) throw error;
+    if (!(error instanceof SolutionError && tool.runAgain)) throw error;
     printStatus('error', { reason: error.message, fix: 'fix what the reason names, then run compare again' });
     return 1;
   }
   printComparison(tool, comparison);
+  if (limits) print(grey(`Not compared (the solution does not carry it): ${limits}.`));
   const drift = comparison.onlySolution.length + comparison.onlyModel.length + comparison.differs.length;
   if (!drift) {
-    print(green(`The model and the solution describe the same ${tool.words.components}.`));
+    print(green(`The ${model} and the solution describe the same ${components}.`));
     printStatus('in-sync');
     return 0;
   }
   printStatus('drift', {
-    reason: `${drift} difference(s) between the model and the solution`,
+    reason: `${drift} difference(s) between the ${model} and the solution`,
     fix:
-      'to align the model on the solution, review the import below; to align the solution on the model, plan and ' +
+      `to align the ${it} on the solution, review the import below; to align the solution on the ${it}, plan and ` +
       `apply with dvac-${tool.domain}, then export and unpack again (dataverse:dv-solution) — never edit the unpacked solution`,
-    next: importCommand(tool, options, false),
+    next: importCommand(tool, run, false),
   });
-  return options.detailedExitCode ? 2 : 0;
+  return detailedExitCode ? 2 : 0;
 }
 
 export function solutionCommands(tool: SolutionTool): Record<'import' | 'compare', Command> {
-  const folder = `dataverse/${tool.domain}`;
   const positionals: PositionalSpec[] = [
     { name: 'solutions', count: 'many', help: 'unpacked solution folder(s) (holding Other/Solution.xml)' },
   ];
   const options = (pending: string): OptionSpec[] => [
-    { flag: '--model', type: 'text', default: folder, help: `model dir (default: ${folder})` },
-    { ...tool.filter, type: 'text' },
-    { flag: '--detailed-exitcode', help: `CI: exit 2 when ${pending} (default: 0)` },
+    ...tool.options, { flag: '--detailed-exitcode', help: `CI: exit 2 when ${pending} (default: 0)` },
   ];
-  const read = (args: Args): SolutionOptions => ({
-    solutions: args.list('solutions'), model: args.text('model') ?? '', only: args.text(tool.filter.flag.slice(2)),
-    detailedExitCode: args.flag('detailed-exitcode'),
-  });
   return {
     import: {
       spec: {
@@ -303,16 +368,19 @@ export function solutionCommands(tool: SolutionTool): Record<'import' | 'compare
         positionals,
         options: [
           ...options('files would change'),
+          ...tool.importOptions ?? [],
           { flag: '--write', help: 'write the new and changed files' },
           { flag: '--no-diff', help: 'list the files without their diff' },
         ],
       },
-      run: (args) => importSolutions(tool, { ...read(args), write: args.flag('write'), diff: !args.flag('no-diff') }),
+      run: (args) => importSolutions(tool, tool.open(args), {
+        write: args.flag('write'), diff: !args.flag('no-diff'), detailedExitCode: args.flag('detailed-exitcode'),
+      }),
       footer: true,
     },
     compare: {
-      spec: { help: tool.help.compare, positionals, options: options('the model and the solution differ') },
-      run: (args) => compareSolutions(tool, read(args)),
+      spec: { help: tool.help.compare, positionals, options: options(`the ${tool.words.it} and the solution differ`) },
+      run: (args) => compareSolutions(tool, tool.open(args), args.flag('detailed-exitcode')),
       footer: true,
     },
   };

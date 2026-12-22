@@ -3,10 +3,8 @@ import * as path from 'node:path';
 import type { Domain } from '../core/command.ts';
 import { writeOrCheck } from '../core/doc.ts';
 import { validatedModel } from '../core/model.ts';
-import { reconcileCommands } from '../core/reconcile.ts';
-import type { Tool } from '../core/reconcile.ts';
-import { solutionCommands, splitNames } from '../core/solution.ts';
-import type { SolutionTool } from '../core/solution.ts';
+import { folderTool, reconcileCommands } from '../core/reconcile.ts';
+import { folderSolutionTool, solutionCommands, splitNames } from '../core/solution.ts';
 import { Applier } from './apply.ts';
 import { diff, doubleConfirmation, languageBlocks } from './diff.ts';
 import type { Action, Blocked, Unmanaged } from './diff.ts';
@@ -25,7 +23,7 @@ interface State {
   languages: Set<number>;
 }
 
-export const tool: Tool<Model, State, Action, Blocked, Unmanaged> = {
+export const tool = folderTool<Model, State, Action, Blocked, Unmanaged>({
   domain: 'metadata',
   debugVariable: 'DV_METADATA_DEBUG',
   planVersion: 3, // 2 was the last one of dv_metadata.py
@@ -60,9 +58,9 @@ export const tool: Tool<Model, State, Action, Blocked, Unmanaged> = {
       `ask an admin to enable ${absent.join(', ')} in the environment`,
     );
   },
-};
+});
 
-const solutionTool: SolutionTool = {
+const solutionTool = folderSolutionTool({
   domain: tool.domain,
   metaFile: META_FILE,
   validate: validateModel,
@@ -77,7 +75,7 @@ const solutionTool: SolutionTool = {
     result: 'aligned model', unread: 'not describable by the format',
     notCompared: 'In the solution, not describable by the format', components: 'metadata',
   },
-};
+});
 
 export const metadata: Domain = {
   help: 'tables, columns, Choices, lookups and keys (*.dv.metadata.yaml)',
