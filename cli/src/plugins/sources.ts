@@ -14,7 +14,7 @@ const NAMESPACE = new RegExp(`(?:^|\\n)${S}*namespace${S}+((?:${W}|\\.)+)${S}*[;
 export function scanSources(folder: string): Map<string, string[]> {
   const classes = new Map<string, string[]>();
   for (const file of filesBelow(folder, hasSuffix('.cs'), isSkippedFolder)) {
-    const text = new TextDecoder('utf-8', { ignoreBOM: true })
+    const text = new TextDecoder()
       .decode(fs.readFileSync(file)).replace(/\r\n?/g, '\n').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '');
     const namespace = NAMESPACE.exec(text)?.[1];
     for (const [, name = '', bases = ''] of text.matchAll(CLASS)) {

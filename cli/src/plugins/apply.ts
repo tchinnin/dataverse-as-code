@@ -37,7 +37,7 @@ const columnOf = (columns: Record<string, string>, field: string): string => {
   return column;
 };
 
-const ID_LINE = /^(\s+id:\s*)[^#\n]*?(\s*#[^\n]*)?(\n)?$/;
+const ID_LINE = /^([ \t]+id:)([ \t]*)[^#\n]*?([ \t]*#[^\n]*)?(\n)?$/;
 
 /** Records the id of the server in the model — the only edit the tool makes to a YAML file. */
 export function writeId(file: string, kind: UnitKind, id: string): void {
@@ -51,7 +51,11 @@ export function writeId(file: string, kind: UnitKind, id: string): void {
   const block = lines.slice(start + 1, end);
   const at = block.findIndex((line) => ID_LINE.test(line));
   if (at >= 0) {
-    lines[start + 1 + at] = (block[at] ?? '').replace(ID_LINE, (_, key: string, comment = '', newline = '') => `${key}${id}${String(comment)}${String(newline)}`);
+    lines[start + 1 + at] = (block[at] ?? '').replace(ID_LINE, (_, key: string, space: string, comment = '', newline = '') => {
+      // An empty id: the spaces before the comment are before the id.
+      const separator = String(comment).startsWith('#') ? ' ' : '';
+      return `${key}${space || ' '}${id}${separator}${String(comment)}${String(newline)}`;
+    });
   } else {
     const name = block.findIndex((line) => /^\s+name:/.test(line));
     const indent = name < 0 ? '  ' : /^\s*/.exec(block[name] ?? '')?.[0] ?? '';

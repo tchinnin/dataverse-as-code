@@ -1,6 +1,6 @@
 # Tests of the Python tools and their equivalent
 
-Written by `npm run test-map`. 352 Python tests, 345 ported, 7 without an equivalent.
+Written by `npm run test-map`. 356 Python tests, 349 ported, 7 without an equivalent.
 
 ## dvac-metadata
 
@@ -292,6 +292,7 @@ Written by `npm run test-map`. 352 Python tests, 345 ported, 7 without an equiva
 | TestValidate | test_duplicate_unit_across_files | `plugins/validate.test.ts`, same name |
 | TestValidate | test_source_scan | `plugins/validate.test.ts`, same name |
 | TestValidate | test_sources_under_bin_are_ignored | `plugins/validate.test.ts`, same name |
+| TestValidate | test_source_with_a_byte_order_mark | `plugins/validate.test.ts`, same name |
 | TestValidate | test_nupkg_id_mismatch_warns | `plugins/validate.test.ts`, same name |
 | TestArtifact | test_missing_build_output | `plugins/validate.test.ts`, same name |
 | TestArtifact | test_highest_version_wins | `plugins/validate.test.ts`, same name |
@@ -303,6 +304,7 @@ Written by `npm run test-map`. 352 Python tests, 345 ported, 7 without an equiva
 | TestDiff | test_new_content_is_pushed | `plugins/diff.test.ts`, same name |
 | TestDiff | test_unreadable_content_falls_back_to_version | `plugins/diff.test.ts`, same name |
 | TestDiff | test_step_update_lists_before_after | `plugins/diff.test.ts`, same name |
+| TestDiff | test_step_that_loses_its_table_is_blocked | `plugins/diff.test.ts`, same name |
 | TestDiff | test_message_compare_is_case_insensitive | `plugins/diff.test.ts`, same name |
 | TestDiff | test_unmanaged_optional_fields_are_ignored | `plugins/diff.test.ts`, same name |
 | TestDiff | test_filtering_attributes_compare_as_sets | `plugins/diff.test.ts`, same name |
@@ -338,8 +340,10 @@ Written by `npm run test-map`. 352 Python tests, 345 ported, 7 without an equiva
 | TestApplier | test_push_runs_pac_against_the_dev_url | `plugins/apply.test.ts`, same name |
 | TestWriteId | test_replaces_null_and_keeps_comment | `plugins/apply.test.ts`, same name |
 | TestWriteId | test_inserts_after_name_when_missing | `plugins/apply.test.ts`, same name |
+| TestWriteId | test_empty_id_is_filled | `plugins/apply.test.ts`, same name |
 | TestWriteId | test_flow_style_is_refused | `plugins/apply.test.ts`, same name |
 | TestPac | test_push_command_targets_dev_explicitly | `plugins/apply.test.ts`, same name |
+| TestExport | test_export_creates_the_folder | `plugins/apply.test.ts`, same name |
 | TestExport | test_export_round_trips_to_an_empty_plan | `plugins/apply.test.ts`, same name |
 | TestDevGuard | test_stage_must_be_dev | `plugins/apply.test.ts`, same name |
 | TestDevGuard | test_managed_solution_is_refused | `plugins/apply.test.ts`, same name |

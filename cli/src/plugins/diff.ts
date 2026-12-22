@@ -244,7 +244,13 @@ class UnitDiff {
       ['plugin', 'message', 'table', 'stage', 'mode', 'rank', 'filtering_attributes', 'enabled', ...OPTIONAL_STEP_FIELDS], want, have,
     );
     if (have.message.toLowerCase() === want.message.toLowerCase()) delete changes.message;
-    if (Object.keys(changes).length) this.act('update', 'step', want.name, { id: have.id, changes });
+    const moved = (['table', 'message'] as const).find((field) => field in changes);
+    if (moved && !want.table) {
+      this.block(
+        'step', want.name, moved, have[moved], want[moved],
+        'cannot be changed on an existing step that has no table in the model — rename the step so the plan recreates it',
+      );
+    } else if (Object.keys(changes).length) this.act('update', 'step', want.name, { id: have.id, changes });
     this.membership('step', want.name, have.id);
     const duplicates = new Set(have.duplicate_images.map((n) => n.toLowerCase()));
     for (const name of have.duplicate_images) {

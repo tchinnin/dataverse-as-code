@@ -202,6 +202,17 @@ export const PLUGIN_SCENARIOS: readonly Omit<Scenario, 'domain'>[] = [
     },
   },
   {
+    name: 'an empty id, and sources with a byte order mark',
+    run: async (w) => {
+      w.edit(CONTOSO, 'id: null', 'id:');
+      w.edit(LEGACY, 'id: null                           # written', 'id: # written');
+      const source = path.join(w.model, 'Legacy.Plugins/Plugins.cs');
+      fs.writeFileSync(source, `\ufeff${fs.readFileSync(source, 'utf8')}`);
+      await w.planAndApply();
+      await w.run(PLAN);
+    },
+  },
+  {
     name: 'errors in the middle of an apply',
     run: async (w) => {
       await w.run(PLAN);
@@ -253,12 +264,14 @@ export const PLUGIN_SCENARIOS: readonly Omit<Scenario, 'domain'>[] = [
     },
   },
   {
-    name: 'a removed table and a new solution component',
+    name: 'a removed table, then a new solution component',
     applied: true,
     run: async (w) => {
       w.edit(LEGACY, '    table: account\n', '');
       w.edit(LEGACY, '    filtering_attributes: [address1_city, address1_postalcode]\n', '');
       w.server.state.components = w.server.state.components.filter((c) => c.componenttype > 100);
+      await w.planAndApply();
+      w.edit(LEGACY, 'name: Legacy - Account address sync', 'name: Legacy - Any table');
       await w.planAndApply();
     },
   },

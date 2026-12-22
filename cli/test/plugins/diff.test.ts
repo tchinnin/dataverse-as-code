@@ -85,6 +85,12 @@ describe('dvac-plugins TestDiff', () => {
     assert.deepEqual(plan().actions[0]?.changes, { rank: [1, 10] });
   });
 
+  test('test_step_that_loses_its_table_is_blocked', () => {
+    found(units[1].steps[0]).table = null;
+    assert.deepEqual(plan().actions, []);
+    assert.deepEqual(refused(plan()), ['step', 'table']);
+  });
+
   test('test_message_compare_is_case_insensitive', () => {
     stepOf(assembly, SYNC).message = 'update';
     assert.deepEqual(plan().actions, []);

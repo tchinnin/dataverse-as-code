@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { beforeEach, describe, test } from 'node:test';
 import type { TestContext } from 'node:test';
+import { parseArgs } from '../../src/core/args.ts';
 import { Api, SOLUTION_HEADER, checkSolution } from '../../src/core/api.ts';
 import { devEnvironment } from '../../src/core/env.ts';
 import { ApiError, GuardError, OperationError } from '../../src/core/errors.ts';
@@ -10,14 +11,14 @@ import { loadYamlFile } from '../../src/core/model.ts';
 import { get, item } from '../../src/core/python.ts';
 import { dumpYaml } from '../../src/core/yaml/dump.ts';
 import { Applier, writeId } from '../../src/plugins/apply.ts';
-import { loadUnit } from '../../src/plugins/commands.ts';
+import { loadUnit, plugins } from '../../src/plugins/commands.ts';
 import { diff } from '../../src/plugins/diff.ts';
 import type { PluginDiff } from '../../src/plugins/diff.ts';
-import { exportDocument } from '../../src/plugins/export.ts';
+import { exportCommand, exportDocument } from '../../src/plugins/export.ts';
 import { pushArguments } from '../../src/plugins/pac.ts';
 import type { ServerState, Unit } from '../../src/plugins/server.ts';
 import { validatePath } from '../../src/plugins/validate.ts';
-import { SampleModel, cleanEnv, fakeHttp, includes, json, tempDir } from '../support.ts';
+import { SampleModel, capture, cleanEnv, fakeHttp, includes, json, tempDir } from '../support.ts';
 import {
   COMPONENT_TYPES, PACKAGE_FILE, SAMPLES, SOLUTION, action, emptyServer, fakeApi, found, loadUnits, makePackage, mirror, packageOf,
 } from './support.ts';
@@ -164,6 +165,14 @@ describe('dvac-plugins TestWriteId', () => {
     assert.deepEqual(get(loadYamlFile(file), 'assembly'), json({ name: 'A', id: 'abc', dll: 'a.dll' }));
   });
 
+  test('test_empty_id_is_filled', () => {
+    for (const line of ['  id:', '  id: ', '  id:   # written by apply', '  id: # written by apply']) {
+      fs.writeFileSync(file, `assembly:\n  name: A\n${line}\n  dll: a.dll\n`);
+      writeId(file, 'assembly', 'abc');
+      assert.deepEqual(get(loadYamlFile(file), 'assembly'), json({ name: 'A', id: 'abc', dll: 'a.dll' }), line);
+    }
+  });
+
   test('test_flow_style_is_refused', () => {
     fs.writeFileSync(file, 'package: {name: prfx_A, nupkg: a.nupkg}\n');
     assert.throws(() => { writeId(file, 'package', 'abc'); }, OperationError);
@@ -181,6 +190,26 @@ describe('dvac-plugins TestPac', () => {
 });
 
 describe('dvac-plugins TestExport', () => {
+  test('test_export_creates_the_folder', async (t) => {
+    const url = 'https://a-dev.crm4.dynamics.com';
+    const out = path.join(tempDir(t), 'new', 'a.dv.plugin.yaml');
+    const { spec } = found(plugins.commands.export);
+    const args = parseArgs('export', spec, [
+      '--solution', 'x', '--assembly', 'Legacy.Plugins', '--out', out, '--env-url', url, '--stage', 'dev',
+    ]);
+    const { send } = fakeHttp(({ url: asked }) => {
+      const row = asked.includes('/solutions')
+        ? { solutionid: 's1', ismanaged: false, publisherid: { customizationprefix: 'prfx' } }
+        : { pluginassemblyid: '11111111-1111-1111-1111-111111111111', name: 'Legacy.Plugins' };
+      return { body: JSON.stringify({ value: /\/(solutions|pluginassemblies)\?/.test(asked) ? [row] : [] }) };
+    });
+    const { code } = await capture(() => exportCommand(args, (env) => new Api(env, {
+      agent: 'dvac-test', debugVariable: 'DVAC_TEST_DEBUG', send, getToken: () => [json({ accessToken: 't' }), 'fake'],
+    })));
+    assert.equal(code, 0);
+    assert.deepEqual(validatePath(out).errors, []);
+  });
+
   test('test_export_round_trips_to_an_empty_plan', (t) => {
     const folder = tempDir(t);
     const units = loadUnits();

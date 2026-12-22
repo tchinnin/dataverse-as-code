@@ -1,12 +1,10 @@
 /** `dvac plugins export`: the YAML of registrations that already exist, to adopt them. */
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import { checkSolution } from '../core/api.ts';
 import type { Args } from '../core/args.ts';
 import { envFlags } from '../core/command.ts';
 import { devEnvironment, findRepoRoot } from '../core/env.ts';
 import { ExitError } from '../core/errors.ts';
-import { isDir, nativeText, plainPath } from '../core/files.ts';
+import { plainPath, writeNativeText } from '../core/files.ts';
 import { green, print } from '../core/output.ts';
 import { dict, equal, get, lower, sortBy, truthy } from '../core/python.ts';
 import type { Dict, Value } from '../core/python.ts';
@@ -150,10 +148,7 @@ export async function exportCommand(args: Args, open: Connect): Promise<number> 
   const text = `${SCHEMA_LINE}# Exported from ${env.url} — review it, then run validate and plan.\n${dumpYaml(document)}`;
   const out = args.text('out');
   if (out) {
-    const file = plainPath(out);
-    // Like the Python tool, doesn't create the folder. On Windows, the error of Node.js names another path.
-    if (!isDir(path.dirname(file))) throw new ExitError(`file not found: ${file}`);
-    fs.writeFileSync(file, nativeText(text));
+    writeNativeText(plainPath(out), text);
     print(green(`Written to ${out}`));
   } else process.stdout.write(text);
   return 0;

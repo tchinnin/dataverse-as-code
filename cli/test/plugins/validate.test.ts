@@ -161,6 +161,11 @@ describe('dvac-plugins TestValidate', () => {
     assert.equal(errors(), '');
   });
 
+  test('test_source_with_a_byte_order_mark', () => {
+    write('Legacy.cs', '\ufeffnamespace Legacy.Plugins;\npublic class AccountAddressSync : PluginBase { }\n');
+    excludes(errors(), "'Legacy.Plugins.AccountAddressSync' is not a class");
+  });
+
   test('test_nupkg_id_mismatch_warns', () => {
     makePackage(path.join(model.dir, 'bin', 'Release', 'Other.1.0.0.nupkg'), 'Other', '1.0.0');
     includes(warnings(), "differs from 'prfx_Other'");

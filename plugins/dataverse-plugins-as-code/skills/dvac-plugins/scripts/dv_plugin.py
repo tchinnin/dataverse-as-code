@@ -799,7 +799,7 @@ def scan_sources(folder: Path):
     for f in sorted(folder.rglob("*.cs")):
         if _skipped(f, folder):
             continue
-        text = f.read_text(encoding="utf-8", errors="replace")
+        text = f.read_text(encoding="utf-8-sig", errors="replace")
         text = re.sub(r"//[^\n]*|/\*.*?\*/", "", text, flags=re.S)
         ns = NS_RE.search(text)
         for m in CLASS_RE.finditer(text):
@@ -1361,7 +1361,12 @@ def diff(units, server):
                     h, w = _low(h), _low(w)
                 if h != w:
                     changes[field] = [have.get(field), want[field]]
-            if changes:
+            moved = next((f for f in ("table", "message") if f in changes), None)
+            if moved and not want["table"]:
+                block("step", want["name"], moved, have[moved], want[moved],
+                      "cannot be changed on an existing step that has no table in the model — "
+                      "rename the step so the plan recreates it")
+            elif changes:
                 act("update", "step", unit, want["name"], id=have["id"], changes=changes)
             membership(unit, "step", want["name"], have["id"])
             dup_images = {n.lower() for n in have.get("duplicate_images", [])}
@@ -1657,9 +1662,12 @@ def write_id(path: Path, kind: str, rid: str):
     while end < len(lines) and (lines[end].startswith((" ", "\t")) or not lines[end].strip()):
         end += 1
     for i in range(start + 1, end):
-        m = re.match(r"^(\s+id:\s*)([^#\r\n]*?)(\s*#[^\r\n]*)?(\r?\n)?$", lines[i])
+        m = re.match(r"^([ \t]+id:)([ \t]*)[^#\r\n]*?([ \t]*#[^\r\n]*)?(\r?\n)?$", lines[i])
         if m:
-            lines[i] = f"{m.group(1)}{rid}{m.group(3) or ''}{m.group(4) or ''}"
+            comment = m.group(3) or ""
+            if comment.startswith("#"):  # an empty id: the spaces before the comment are before the id
+                comment = " " + comment
+            lines[i] = f"{m.group(1)}{m.group(2) or ' '}{rid}{comment}{m.group(4) or ''}"
             break
     else:
         name_i = next((i for i in range(start + 1, end) if re.match(r"^\s+name:", lines[i])), start)
@@ -2133,7 +2141,9 @@ def cmd_export(args):
             "# Exported from " + env["url"] + " — review it, then run validate and plan.\n"
             + yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=120))
     if args.out:
-        Path(args.out).write_text(text, encoding="utf-8")
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
         print(green(f"Written to {args.out}"))
     else:
         print(text, end="")

@@ -121,6 +121,7 @@ A blocked change is never run. The plan exits with code 1, and `apply` refuses a
 | A step or Custom API references a class missing from the package, and no push is planned | The class isn't in the uploaded code | Build the code that contains it; the next plan pushes it |
 | Custom API `binding`, `bound_table`, `is_function`, `allowed_steps`, `workflow_enabled` | Fixed at creation | Revert the YAML, or create a new Custom API and migrate callers |
 | Parameter `type`, `optional`, `table` | Fixed at creation | Revert the YAML, or add a new parameter |
+| `table` removed from an existing step, or `message` changed on a step without a table | The tool can't clear or move the table of an existing step | Rename the step: the plan deletes the old one and creates the new one |
 | Several steps of the package (or several images of one step) share a name on the server | The name is the identity, so the tool can't tell them apart. The Plugin Registration Tool gives the same default name to steps that differ only by stage or mode. | Rename all but one on the server — a one-off adoption fix — then `export` and `plan` again |
 
 ## Deletes and unmanaged

@@ -68,12 +68,9 @@ export function writeText(p: string, text: string): void {
   fs.writeFileSync(p, text, 'utf8');
 }
 
-/** The text with the line breaks of the system. */
-export const nativeText = (text: string): string => (os.EOL === '\n' ? text : text.replaceAll('\n', os.EOL));
-
 /** Writes a text with the line breaks of the system, creating its folder. */
 export function writeNativeText(p: string, text: string): void {
-  writeText(p, nativeText(text));
+  writeText(p, os.EOL === '\n' ? text : text.replaceAll('\n', os.EOL));
 }
 
 const sortKey = (name: string): string => (windows ? name.toLowerCase() : name);

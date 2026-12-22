@@ -249,6 +249,11 @@ class TestValidate(unittest.TestCase):
         (self.model / "bin" / "Generated.cs").write_text("namespace X { class Y : PluginBase { } }", encoding="utf-8")
         self.assertEqual(self.errors(), "")
 
+    def test_source_with_a_byte_order_mark(self):
+        (self.model / "Legacy.cs").write_text(
+            "namespace Legacy.Plugins;\npublic class AccountAddressSync : PluginBase { }\n", encoding="utf-8-sig")
+        self.assertNotIn("'Legacy.Plugins.AccountAddressSync' is not a class", self.errors())
+
     def test_nupkg_id_mismatch_warns(self):
         make_nupkg(self.model / "bin" / "Release" / "Other.1.0.0.nupkg", "Other", "1.0.0")
         self.assertIn("differs from 'prfx_Other'", self.warnings())
@@ -353,6 +358,12 @@ class TestDiff(unittest.TestCase):
         plan = self.plan()
         self.assertEqual(ops(plan), [("update", "step", "Legacy - Account address sync")])
         self.assertEqual(plan["actions"][0]["changes"], {"rank": [1, 10]})
+
+    def test_step_that_loses_its_table_is_blocked(self):
+        self.units[1]["steps"][0]["table"] = None
+        plan = self.plan()
+        self.assertEqual(plan["actions"], [])
+        self.assertEqual((plan["blocked"][0]["kind"], plan["blocked"][0]["field"]), ("step", "table"))
 
     def test_message_compare_is_case_insensitive(self):
         self.step(self.asm, "Legacy.Plugins.AccountAddressSync")["message"] = "update"
@@ -754,6 +765,12 @@ class TestWriteId(unittest.TestCase):
         dv.write_id(self.file, "assembly", "abc")
         self.assertEqual(dv.load_yaml(self.file)["assembly"], {"name": "A", "id": "abc", "dll": "a.dll"})
 
+    def test_empty_id_is_filled(self):
+        for line in ("  id:", "  id: ", "  id:   # written by apply", "  id: # written by apply"):
+            self.file.write_text(f"assembly:\n  name: A\n{line}\n  dll: a.dll\n", encoding="utf-8")
+            dv.write_id(self.file, "assembly", "abc")
+            self.assertEqual(dv.load_yaml(self.file)["assembly"], {"name": "A", "id": "abc", "dll": "a.dll"}, line)
+
     def test_flow_style_is_refused(self):
         self.file.write_text("package: {name: prfx_A, nupkg: a.nupkg}\n", encoding="utf-8")
         with self.assertRaises(RuntimeError):
@@ -769,6 +786,25 @@ class TestPac(unittest.TestCase):
 
 
 class TestExport(unittest.TestCase):
+    def test_export_creates_the_folder(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            out = tmp / "new" / "a.dv.plugin.yaml"
+            units = load_units(ASSEMBLY_SAMPLE)
+            srv = {**mirror_server(units)["units"]["legacy.plugins"], "duplicate_steps": []}
+            for step in srv["steps"].values():
+                step["duplicate_images"] = []
+            api = FakeApi()
+            with mock.patch.object(dv, "Api", lambda env: api), mock.patch.object(dv, "check_solution"), \
+                    mock.patch.object(dv, "read_unit", lambda *a: srv), \
+                    mock.patch.object(api, "get_all", lambda path: [{"publisherid": {"customizationprefix": "prfx"}}]):
+                code = dv.main(["export", "--solution", "x", "--assembly", "Legacy.Plugins", "--out", str(out),
+                                "--env-url", "https://a-dev.crm4.dynamics.com", "--stage", "dev"])
+            self.assertEqual(code, 0)
+            self.assertEqual(dv.validate_path(out).errors, [])
+        finally:
+            shutil.rmtree(tmp)
+
     def test_export_round_trips_to_an_empty_plan(self):
         units = load_units()
         server = mirror_server(units)
