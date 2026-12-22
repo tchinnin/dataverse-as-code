@@ -9,7 +9,7 @@ import { targetEnvironment } from '../../src/core/env.ts';
 import { GuardError } from '../../src/core/errors.ts';
 import { commandLine, print, printStatus } from '../../src/core/output.ts';
 import { writePlan } from '../../src/core/plan.ts';
-import { loadYaml } from '../../src/core/yaml/load.ts';
+import { loadYaml, yamlNotes } from '../../src/core/yaml/load.ts';
 import { readUnit } from '../../src/plugins/server.ts';
 import { capture, cleanEnv, dvac, json, tempDir } from '../support.ts';
 
@@ -74,6 +74,16 @@ describe('YAML limits', () => {
   test('a key written twice is an error; a merged key is not', () => {
     assert.throws(() => loadYaml('a: 1\nb: 2\na: 3\n'), /found duplicate key 'a'/);
     assert.deepEqual(loadYaml('x: &x {a: 1}\ny: {<<: *x, a: 2}\n'), loadYaml('x: {a: 1}\ny: {a: 2}\n'));
+  });
+});
+
+describe('YAML 1.1 values that are not what they look', () => {
+  test('they are noted for validate, and still read the same', () => {
+    const value = loadYaml('a: NO\nb: 01234\nc: 12:30:00\nd: true\ne: 0\nf: "NO"\ng: 10\n', 'x.yaml') as Map<string, unknown>;
+    assert.deepEqual([value.get('a'), value.get('b'), value.get('c')], [false, 668, 45000]);
+    assert.deepEqual(yamlNotes.get('x.yaml')?.map((note) => note.split(',')[0]), [
+      'line 1: NO is read as false', 'line 2: 01234 is read as an octal number', 'line 3: 12:30:00 is read as a base-60 number',
+    ]);
   });
 });
 

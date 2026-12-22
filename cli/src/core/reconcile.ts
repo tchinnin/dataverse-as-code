@@ -16,6 +16,7 @@ import type { Json } from './json.ts';
 import { findModelDir, hashFiles, loadYamlFile, validatedModel } from './model.ts';
 import type { ModelFormat } from './model.ts';
 import { bold, commandLine, green, print, printStatus, red, yellow } from './output.ts';
+import { yamlNotes } from './yaml/load.ts';
 import { canonical, planExitCode, planStatus, readPlan, writePlan } from './plan.ts';
 import type { Plan, PlanDiff, PlanHeader } from './plan.ts';
 import { PyError, equal, get, str } from './python.ts';
@@ -211,7 +212,9 @@ export async function computePlan<M, S, P extends AnyPlan>(
   return { ...opened, api, state, plan: tool.plan(header, opened, state) };
 }
 
-export function printValidation({ errors, warnings }: Report): number {
+export function printValidation({ errors, warnings: reported }: Report): number {
+  const notes = [...yamlNotes].flatMap(([file, lines]) => lines.map((line) => `[${path.basename(file)}] ${line}`));
+  const warnings = [...reported, ...notes];
   for (const w of warnings) print(yellow('  ⚠ ') + w);
   for (const e of errors) print(red('  ✗ ') + e);
   if (errors.length) {

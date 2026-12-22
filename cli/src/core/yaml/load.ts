@@ -38,6 +38,18 @@ class Composer {
     this.scanner = new Scanner(text, name);
   }
 
+  /** Unquoted values that YAML 1.1 reads as something else than they look. */
+  readonly notes: string[] = [];
+
+  private note(value: string, mark: Mark): void {
+    const tag = resolvePlain(value).slice(TAG.length);
+    let read = '';
+    if (tag === 'bool' && !/^(?:true|false)$/i.test(value)) read = /^(?:y|yes|on)$/i.test(value) ? 'true' : 'false';
+    else if (tag === 'int' && /^[-+]?0[0-7_]+$/.test(value) && !/^[-+]?0+$/.test(value)) read = 'an octal number';
+    else if ((tag === 'int' || tag === 'float') && value.includes(':')) read = 'a base-60 number';
+    if (read) this.notes.push(`line ${mark.line + 1}: ${value} is read as ${read}, not as text — quote it if text is meant`);
+  }
+
   /** The node of the only document, or null for an empty stream. */
   single(): YamlNode | null {
     const s = this.scanner;
@@ -170,6 +182,7 @@ class Composer {
     if (s.check('<scalar>')) {
       const token = s.getToken();
       const plain = (token.plain && tag === null) || tag === '!';
+      if (plain && tag === null) this.note(token.value, mark);
       return register({
         kind: 'scalar',
         tag: known ?? (plain ? resolvePlain(token.value) : `${TAG}str`),
@@ -531,9 +544,14 @@ class Constructor {
   }
 }
 
+/** What `validate` warns about, by file read: the reading itself never changes. */
+export const yamlNotes = new Map<string, string[]>();
+
 /** `yaml.safe_load(text)`. `name` is the file shown in errors, null for a text. */
 export function loadYaml(text: string, name: string | null = null): Value {
-  const node = new Composer(text, name).single();
+  const composer = new Composer(text, name);
+  const node = composer.single();
+  if (name !== null) yamlNotes.set(name, composer.notes);
   if (node === null) return null;
   if (expandedSize(node) > MAX_VALUES) {
     throw markedError(null, null, `the aliases of this document expand to more than ${MAX_VALUES} values`, node.start);
