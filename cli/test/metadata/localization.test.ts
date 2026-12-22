@@ -2,7 +2,7 @@ import * as assert from 'node:assert/strict';
 import { beforeEach, describe, test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { dumps, loads } from '../../src/core/json.ts';
-import { dict } from '../../src/core/python.ts';
+import { dict, equal, get } from '../../src/core/python.ts';
 import type { Dict } from '../../src/core/python.ts';
 import { Applier, makeLabel } from '../../src/metadata/apply.ts';
 import { diff, languageBlocks } from '../../src/metadata/diff.ts';
@@ -57,12 +57,20 @@ describe('dvac-metadata TestLocalization', () => {
     assert.ok(report().errors.length);
   });
 
-  test('test_choice_suffix_checks_base_language_only', () => {
+  test('test_choice_label_map_is_valid', () => {
     addFrench();
     files.edit(
       CHOICES, 'label: Order Status Choice', 'label: {1033: Order Status Choice, 1036: Statut de commande}',
     );
-    assert.ok(!report().warnings.some((w) => w.includes("should end with ' Choice'")));
+    assert.deepEqual(report().errors, []);
+    const labels = [...loadModel(files.dir).choices.values()].map((spec) => get(spec, 'label'));
+    assert.ok(labels.some((l) => equal(l, both('Order Status Choice', 'Statut de commande'))));
+  });
+
+  test('test_plan_with_short_and_long_lcids_is_not_stale', () => {
+    const labels: Dict = new Map([[1033, 'Order'], [10249, 'Order (Belize)']]);
+    const plan = dict({ env_url: 'u', solution: 's', blocked: [], actions: [dict({ changes: dict({ label: [new Map(), labels] }) })] });
+    assert.equal(canonical(plan), canonical(loads(dumps(plan)) as Dict));
   });
 
   test('test_load_model_normalises_labels', () => {

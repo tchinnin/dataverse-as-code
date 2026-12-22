@@ -44,7 +44,14 @@ export const isInside = (p: string, folder: string): boolean => withParents(p).i
 
 /** A UTF-8 text with every line break read as `\n`. */
 export function readText(p: string): string {
-  return decodeUtf8(fs.readFileSync(p)).replace(/\r\n?/g, '\n');
+  let bytes: Uint8Array;
+  try {
+    bytes = fs.readFileSync(p);
+  } catch (error) {
+    // Node leaves the path out when it is a folder.
+    throw error instanceof Error ? Object.assign(error, { path: p }) : error;
+  }
+  return decodeUtf8(bytes).replace(/\r\n?/g, '\n');
 }
 
 export function decodeUtf8(bytes: Uint8Array): string {

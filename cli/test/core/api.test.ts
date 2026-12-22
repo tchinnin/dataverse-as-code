@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { Api, quoteQuery } from '../../src/core/api.ts';
+import { Api, quoteQuery, retryAfter } from '../../src/core/api.ts';
 import { ApiError } from '../../src/core/errors.ts';
 import type { HttpRequest, HttpResponse } from '../../src/core/http.ts';
 import type { Value } from '../../src/core/python.ts';
@@ -36,6 +36,15 @@ describe('dvac-metadata TestApiPerformance', () => {
     await assert.rejects(() => api.get('EntityDefinitions'), ApiError);
     assert.equal(sent.length, 6);
     assert.deepEqual(waits, [10, 20, 30, 40, 50]);
+  });
+
+  test('test_retry_after_in_seconds_or_as_a_date', () => {
+    const wait = retryAfter(new Date(Date.now() + 60_000).toUTCString());
+    assert.ok(wait >= 58 && wait <= 60, String(wait));
+    const cases: [string | undefined, number][] = [
+      [undefined, 0], ['', 0], ['0', 0], ['7', 7], ['2.5', 3], ['soon', 0], ['-4', 0], ['Wed, 21 Oct 2015 07:28:00 GMT', 0],
+    ];
+    for (const [value, seconds] of cases) assert.equal(retryAfter(value), seconds, value);
   });
 
   test('test_solution_and_consistency_headers', async () => {

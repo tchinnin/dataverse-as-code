@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { beforeEach, describe, test } from 'node:test';
 import type { TestContext } from 'node:test';
-import { ERD_EXAMPLE, META, ORDER, SAMPLES, SampleModel, dvac } from '../support.ts';
+import { CHOICES, ERD_EXAMPLE, META, ORDER, SAMPLES, SampleModel, dvac } from '../support.ts';
 
 let model: SampleModel;
 beforeEach((t) => {
@@ -97,6 +97,13 @@ describe('dvac-metadata-docs TestErd', () => {
 });
 
 describe('dvac-metadata-docs TestOutput', () => {
+  test('test_invalid_yaml_is_a_message', async () => {
+    fs.writeFileSync(path.join(model.dir, CHOICES), 'a: [');
+    const { code, out, err } = await run();
+    assert.deepEqual([code, out], [1, '']);
+    assert.ok(err.startsWith('ERROR: invalid YAML: '), err);
+  });
+
   test('test_write_then_check', async () => {
     const target = path.join(model.root, 'docs', 'data-model.md');
     assert.equal((await run('--out', target)).code, 0);

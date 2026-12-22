@@ -70,7 +70,7 @@ function baseEnv(certificate: string): Record<string, string> {
   }
   return {
     ...env, PATH: `${bin}${path.delimiter}${search}`, SSL_CERT_FILE: certificate, FAKE_AZ: JSON.stringify(DEFAULT_ACCOUNTS),
-    PYTHONUTF8: '1', PYTHONPATH: path.join(HERE, 'no-wait'), PYTHONDONTWRITEBYTECODE: '1',
+    PYTHONPATH: path.join(HERE, 'no-wait'), PYTHONDONTWRITEBYTECODE: '1',
   };
 }
 
@@ -96,7 +96,6 @@ function execute(file: string, args: string[], cwd: string, env: Record<string, 
 interface Step {
   command: string;
   code: number | null;
-  stopped?: boolean;
   out: string[];
   err: string[];
   waits: string[];
@@ -105,10 +104,10 @@ interface Step {
 }
 
 /** One line per command, to see what a scenario goes through. */
-function summary({ command, code, stopped, out, err, waits, requests }: Step): string {
+function summary({ command, code, out, err, waits, requests }: Step): string {
   const said = [...out, ...err].filter((line) => /^(?:STATUS|REASON|ERROR)|FAILED|^Plan:/.test(line)).join(' | ');
   if (process.env.SHOW_OUTPUT) console.log(out.join('\n'));
-  return `    ${command} → ${stopped ? 'stopped, ' : ''}${code}, ${requests.length} requests, ${waits.length - 1} waits ${said}`;
+  return `    ${command} → ${code}, ${requests.length} requests, ${waits.length - 1} waits ${said}`;
 }
 
 /** Everything that can be observed of a scenario, step by step. */
@@ -139,15 +138,12 @@ async function observe(
       : [process.execPath, ['--import', new URL('no-wait/preload.mjs', import.meta.url).href, DVAC, ...words]];
     const { code, out, err } = await execute(file, args, root, env, input);
     const newlines = (text: string): string => text.replaceAll('\r\n', '\n');
-    const stopped = code === 1 && /^(?:Traceback \(most recent call last\):\n|ERROR: (?:\w+Error|Error): )/.test(newlines(err));
     requests += server.log.length;
     steps.push({
       command,
       code,
-      // A crash of the Python tool is one line and the same exit code here.
-      ...(stopped ? { stopped } : {}),
-      out: stopped ? [] : comparablePlan(comparableDoctor(asDvac(newlines(out)))).split('\n'),
-      err: stopped ? [] : asDvac(newlines(err)).split('\n'),
+      out: comparablePlan(comparableDoctor(asDvac(newlines(out)))).split('\n'),
+      err: asDvac(newlines(err)).split('\n'),
       waits: fs.readFileSync(waits, 'utf8').split('\n'),
       requests: server.log.map(({ headers, ...r }) => ({ ...r, headers: Object.fromEntries(Object.entries(headers).sort()) })),
       files: Object.fromEntries(

@@ -7,13 +7,13 @@ import { tokenAccount } from '../core/az.ts';
 import { devEnvironment, findRepoRoot } from '../core/env.ts';
 import type { EnvFlags, Environment } from '../core/env.ts';
 import { ExitError } from '../core/errors.ts';
-import { isFile } from '../core/files.ts';
-import { dumps } from '../core/json.ts';
+import { isFile, readText } from '../core/files.ts';
+import { dumps, loads } from '../core/json.ts';
 import type { Json } from '../core/json.ts';
 import { bold, green, grey, print, printError, red, yellow } from '../core/output.ts';
 import type { Status } from '../core/output.ts';
 import { isDict, item, str } from '../core/python.ts';
-import type { Dict } from '../core/python.ts';
+import type { Dict, Value } from '../core/python.ts';
 import { diff, doubleConfirmation, languageBlocks } from './diff.ts';
 import type { Action, Diff } from './diff.ts';
 import { CHOICES_FILE, META_FILE, findModelDir, loadModel, solutionName, tableFiles } from './model.ts';
@@ -106,10 +106,21 @@ export async function computePlan(input: PlanInput): Promise<PlanResult> {
 export function canonical(plan: Plan | Dict): string {
   const field = (name: 'env_url' | 'solution' | 'actions' | 'blocked'): Json =>
     plan instanceof Map ? item(plan, name) : plan[name];
-  return dumps(
-    { env_url: field('env_url'), solution: field('solution'), actions: field('actions'), blocked: field('blocked') },
-    { sortKeys: true, defaultStr: true },
-  );
+  const compared = { env_url: field('env_url'), solution: field('solution'), actions: field('actions'), blocked: field('blocked') };
+  // As read back from the plan file: a JSON key is text, and sorts differently from a number (LCIDs).
+  return dumps(loads(dumps(compared, { defaultStr: true })), { sortKeys: true });
+}
+
+/** The saved plan of an apply. */
+export function readPlan(file: string): Dict {
+  let saved: Value = null;
+  try {
+    saved = loads(readText(file));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new ExitError(`ERROR: no plan file at ${file} → run plan first`);
+  }
+  if (!isDict(saved)) throw new ExitError(`ERROR: ${file} is not a plan file → run plan again`);
+  return saved;
 }
 
 export const targetOf = (a: Action): string => (a.table ? `${a.table}.${a.name}` : a.name);

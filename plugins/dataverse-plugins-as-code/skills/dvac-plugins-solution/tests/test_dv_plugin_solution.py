@@ -121,6 +121,27 @@ class TestRoundTrip(ImportCase):
 
 
 class TestAlign(ImportCase):
+    def test_diff_shows_lines_that_look_like_a_header(self):
+        self.with_samples()
+        path = self.root / CONTOSO
+        path.write_text("---\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
+        self.edit(self.sol / CREATE_STEP, "<Rank>1</Rank>", "<Rank>3</Rank>")
+        self.assertIn("    ----\n", self.imp()[1])
+
+    def test_invalid_xml_names_the_file(self):
+        self.with_samples()
+        (self.sol / "Other" / "Solution.xml").write_text("<a>", encoding="utf-8")
+        for code, out, _ in (self.imp(), self.cmp()):
+            self.assertEqual(code, 1)
+            self.assertRegex(out, r"STATUS: error\nREASON: \S*Solution\.xml is not valid XML: ")
+
+    def test_invalid_yaml_is_an_error_status(self):
+        self.with_samples()
+        (self.root / CONTOSO).write_text("a: [", encoding="utf-8")
+        for code, out, _ in (self.imp(), self.cmp()):
+            self.assertEqual(code, 1)
+            self.assertIn("STATUS: error\nREASON: invalid YAML: ", out)
+
     def test_values_the_solution_lacks_are_kept(self):
         self.with_samples()
         path = self.root / CONTOSO

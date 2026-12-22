@@ -204,7 +204,6 @@ function validateResult(modelDir: string, changes: readonly FileChange[]): Repor
 // ------------------------------------------------------------------------- //
 function showDiff(before: string, after: string): void {
   for (const line of unifiedDiff(splitLines(before), splitLines(after), 2)) {
-    if (line.startsWith('---') || line.startsWith('+++')) continue;
     const colour = line.startsWith('+') ? green : line.startsWith('-') ? red : grey;
     print(`    ${colour(line)}`);
   }

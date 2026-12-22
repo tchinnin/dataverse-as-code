@@ -245,6 +245,46 @@ export const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    name: 'waits asked as a decimal, a past date or nonsense',
+    run: async (w) => {
+      for (const value of ['2.5', 'Wed, 21 Oct 2015 07:28:00 GMT', 'soon']) {
+        w.fail({ path: 'solutions', status: 429, headers: { 'Retry-After': value }, code: '0x80072322' });
+        await w.run(PLAN);
+      }
+    },
+  },
+  {
+    name: 'redirects',
+    run: async (w) => {
+      const to = (location: string): Fault => ({ path: 'solutions', status: 302, headers: { Location: location }, body: 'moved' });
+      w.fail(to(`${w.server.url}/api/data/v9.2/solutions?moved`));
+      await w.run(PLAN);
+      // Another host: the token is not sent there.
+      w.fail(to(w.server.url.replace('localhost', '127.0.0.1')));
+      await w.run(PLAN);
+      w.fail({ ...to(w.server.url), method: 'POST', path: 'GlobalOptionSetDefinitions' });
+      await w.run(APPLY);
+    },
+  },
+  {
+    name: 'files that cannot be read',
+    run: async (w) => {
+      await w.run('metadata validate absent');
+      await w.run(APPLY);
+      for (const text of ['', '{', '[]']) {
+        fs.mkdirSync(path.join(w.root, '.dv-metadata'), { recursive: true });
+        w.write('../../.dv-metadata/plan.json', text);
+        await w.run(APPLY);
+      }
+      w.write(ORDER, 'key: prfx_crm_Order\ncolumns: [a]\n');
+      await w.run('metadata validate <model>');
+      w.write(ORDER, 'key: [a\nb: c');
+      for (const command of ['validate', 'plan', 'doctor', 'erd']) await w.run(`metadata ${command} <model>`);
+      fs.writeFileSync(path.join(w.root, 'dataverse', 'metadata', ORDER), Buffer.from([0x6b, 0xff, 0xfe]));
+      await w.run('metadata validate <model>');
+    },
+  },
+  {
     name: 'errors of the Web API',
     run: async (w) => {
       w.fail({ path: 'EntityDefinitions', status: 403, code: '0x80040220' });
@@ -325,6 +365,16 @@ export const SCENARIOS: readonly Scenario[] = [
       w.server.state.languages = [1033, 1036];
       await w.planAndApply();
       await w.run('metadata doctor <model>');
+    },
+  },
+  {
+    name: 'language codes of 4 and 5 digits',
+    applied: true,
+    run: async (w) => {
+      w.server.state.languages = [1033, 10249];
+      w.edit(META, 'locale: en', 'locale: en\nlanguages: [1033, 10249]');
+      w.edit(ORDER, 'label: Amount\n', 'label: {1033: Net, 10249: Net (Belize)}\n');
+      await w.planAndApply();
     },
   },
   {

@@ -1,9 +1,10 @@
 /** Reads solutions unpacked in the repo (`pac solution unpack` XML layout). Never writes in them. */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { OperationError } from '../../core/errors.ts';
 import { decodeUtf8, isDir, isFile, listFiles, listNames, plainPath } from '../../core/files.ts';
 import {
-  compareText, dict, entries, equal, repr, setItem, sortBy, sortText, str, strip, toFloat, toInt,
+  PyError, compareText, dict, entries, equal, repr, setItem, sortBy, sortText, str, strip, toFloat, toInt,
 } from '../../core/python.ts';
 import type { Dict, Value } from '../../core/python.ts';
 import { readXml } from '../../core/xml.ts';
@@ -12,7 +13,16 @@ import { loadYaml } from '../../core/yaml/load.ts';
 import { CASCADE_ACTIONS, cascadeApiKey, cascadeValueFromApi } from '../cascade.ts';
 
 /** A solution the tool cannot read consistently. */
-export class SolutionError extends Error {}
+export class SolutionError extends OperationError {}
+
+function xmlRoot(file: string): XmlElement {
+  try {
+    return readXml(file);
+  } catch (error) {
+    if (error instanceof PyError && error.kind === 'ParseError') throw new SolutionError(error.message);
+    throw error;
+  }
+}
 
 export interface SolutionTable {
   entity: XmlElement;
@@ -62,7 +72,7 @@ export function readSolution(folder: string): Solution {
   const dir = plainPath(folder);
   const manifestFile = path.join(dir, 'Other', 'Solution.xml');
   if (!isFile(manifestFile)) throw new SolutionError(`${dir}: no Other/Solution.xml — not an unpacked solution`);
-  const root = readXml(manifestFile);
+  const root = xmlRoot(manifestFile);
   const manifest = root.find('SolutionManifest');
   const solution: Solution = {
     uniqueName: manifest?.findText('UniqueName') ?? null,
@@ -76,13 +86,13 @@ export function readSolution(folder: string): Solution {
   };
   const customizations = path.join(dir, 'Other', 'Customizations.xml');
   if (isFile(customizations)) {
-    solution.languages = [...readXml(customizations).iter('Language')]
+    solution.languages = [...xmlRoot(customizations).iter('Language')]
       .filter((l) => strip(l.text))
       .map((l) => Number(toInt(l.text)));
   }
-  for (const file of listFiles(path.join(dir, 'OptionSets'), '.xml')) readChoice(solution, readXml(file));
+  for (const file of listFiles(path.join(dir, 'OptionSets'), '.xml')) readChoice(solution, xmlRoot(file));
   for (const file of listFiles(path.join(dir, 'Other', 'Relationships'), '.xml')) {
-    for (const r of readXml(file).iter('EntityRelationship')) readRelationship(solution, r);
+    for (const r of xmlRoot(file).iter('EntityRelationship')) readRelationship(solution, r);
   }
   const entitiesDir = path.join(dir, 'Entities');
   for (const name of listNames(entitiesDir)) {
@@ -123,7 +133,7 @@ function readRelationship(solution: Solution, r: XmlElement): void {
 }
 
 function readTable(solution: Solution, folder: string, file: string): void {
-  const root = readXml(file);
+  const root = xmlRoot(file);
   const entity = root.find('EntityInfo/entity');
   if (!entity) {
     solution.noMetadata.push(strip(root.findText('Name') || folder));

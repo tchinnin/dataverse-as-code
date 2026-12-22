@@ -39,15 +39,14 @@ async function replaySolution(c: Extract<Case, { case: 'solution' }>, folder: st
   fs.rmSync(folder, { recursive: true, force: true });
   for (const [name, text] of Object.entries(c.files)) writeText(path.join(folder, name), text);
   const here = process.cwd();
-  const runs: (Output | 'stopped')[] = [];
+  const runs: Output[] = [];
+  // The detail of a syntax error comes from the XML parser.
+  const comparable = (text: string): string => text.replace(/(is not valid XML): .*/g, '$1');
   process.chdir(folder);
   try {
-    for (const [i, argv] of c.commands.entries()) {
+    for (const argv of c.commands) {
       const { code, out, err } = await dvac('metadata', ...argv);
-      const expected = c.runs[i];
-      // A crash of the Python tool is a message and exit code 1 here.
-      runs.push(expected && 'error' in expected && code === 1 && err.startsWith('ERROR: ')
-        ? 'stopped' : { code, out: out.replaceAll(folder, '<folder>'), err });
+      runs.push({ code, out: comparable(out.replaceAll(folder, '<folder>')), err });
     }
   } finally {
     process.chdir(here);
@@ -55,7 +54,7 @@ async function replaySolution(c: Extract<Case, { case: 'solution' }>, folder: st
   const after: Record<string, string> = {};
   for (const name of listTree(path.join(folder, 'model'))) after[`model/${name}`] = readText(path.join(folder, 'model', name));
   return [
-    [c.runs.map((r) => ('error' in r ? 'stopped' : { ...r.ok, out: asDvac(r.ok.out) })), c.after],
+    [c.runs.map((r) => ('error' in r ? r : { ...r.ok, out: comparable(asDvac(r.ok.out)) })), c.after],
     [runs, Object.fromEntries(Object.keys(c.after).map((k) => [k, after[k]]))],
   ];
 }

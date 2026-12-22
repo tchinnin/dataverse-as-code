@@ -818,7 +818,8 @@ class TestSharedBlock(unittest.TestCase):
               "env_inputs", "_env_source", "dev_environment", "az_path", "az_json", "_az_session", "az_token",
               "_debug", "Api", "check_solution",
               "DEPENDENCIES", "venv_dir", "venv_python", "ensure_deps", "token_account", "command_line",
-              "print_status", "print_error")
+              "print_status", "print_error", "error_text", "read_plan", "utf8_streams", "run_command",
+              "retry_after", "SameOriginRedirects")
     ALLOWED = {"dvac-plugins": "dvac-metadata", "DV_PLUGIN_DEBUG": "DV_METADATA_DEBUG"}
 
     def test_shared_code_is_identical(self):
@@ -865,6 +866,18 @@ class TestApiRetry(unittest.TestCase):
 
     def test_code_is_retried_by_default(self):
         self.assertEqual(self.call(()), (6, 5))
+
+
+class TestFailures(unittest.TestCase):
+    """A failure is a STATUS footer and exit code 1, never a traceback."""
+
+    def test_missing_plan_file(self):
+        import contextlib, io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = dv.main(["apply", str(SAMPLES), "--plan-file", str(SAMPLES / "absent.json")])
+        self.assertEqual(code, 1)
+        self.assertIn("STATUS: error\nREASON: no plan file at ", out.getvalue())
 
 
 class TestHook(unittest.TestCase):

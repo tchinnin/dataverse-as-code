@@ -9,16 +9,15 @@ import { writeOrCheck } from '../core/doc.ts';
 import { devEnvironment, findRepoRoot } from '../core/env.ts';
 import type { Environment } from '../core/env.ts';
 import { ApiError, GuardError, OperationError } from '../core/errors.ts';
-import { plainPath, readText, resolvePath, writeNativeText } from '../core/files.ts';
-import { dumps, loads } from '../core/json.ts';
+import { plainPath, resolvePath, writeNativeText } from '../core/files.ts';
+import { dumps } from '../core/json.ts';
 import { bold, commandLine, green, grey, print, printStatus, red, yellow } from '../core/output.ts';
 import { PyError, equal, get, lower, str } from '../core/python.ts';
-import type { Dict } from '../core/python.ts';
 import { Applier } from './apply.ts';
 import { renderErd } from './erd.ts';
 import { META_FILE, PLAN_DIR, findModelDir, loadModel, loadYamlFile, solutionName, usedLanguages } from './model.ts';
 import {
-  PLAN_VERSION, canonical, computePlan, planExitCode, planStatus, renderPlan, targetOf, validatedModel,
+  PLAN_VERSION, canonical, computePlan, planExitCode, planStatus, readPlan, renderPlan, targetOf, validatedModel,
 } from './plan.ts';
 import type { Connect } from './plan.ts';
 import { provisionedLanguages } from './server.ts';
@@ -69,14 +68,14 @@ export async function planCommand(args: Args, api: Connect = connect): Promise<n
 const REPLAN = 're-run plan, show the new plan to the user and get a new confirmation';
 
 export async function applyCommand(args: Args, open: Connect = connect): Promise<number> {
-  const saved = loads(readText(args.need('plan-file')));
+  const saved = readPlan(args.need('plan-file'));
   if (!equal(get(saved, 'plan_version'), PLAN_VERSION)) {
     printStatus('stale-plan', { reason: 'the plan file was written by another version of the tool', fix: REPLAN });
     return 1;
   }
   const input = { model: args.need('model'), flags: envFlags(args) };
   const { model, api, plan } = await computePlan({ ...input, api: open });
-  if (canonical(plan) !== canonical(saved as Dict)) {
+  if (canonical(plan) !== canonical(saved)) {
     printStatus('stale-plan', { reason: 'the model or the environment changed since the plan was computed', fix: REPLAN });
     return 1;
   }
@@ -320,7 +319,7 @@ export const metadata: Domain = {
         ],
       },
       run: (args) => importSolutions({ ...solutionOptions(args), write: args.flag('write'), diff: !args.flag('no-diff') }),
-      footer: false,
+      footer: true,
     },
     compare: {
       spec: {
@@ -328,7 +327,7 @@ export const metadata: Domain = {
         help: 'compare the model with one or more unpacked solutions (writes nothing)',
       },
       run: (args) => compareSolutions(solutionOptions(args)),
-      footer: false,
+      footer: true,
     },
   },
 };

@@ -61,7 +61,7 @@ export function readXml(path: string): XmlElement {
   const stack: XmlElement[] = [];
   const roots: XmlElement[] = [];
   const fail = (message: string): never => {
-    throw new PyError('ParseError', `${path}: ${message}`);
+    throw new PyError('ParseError', `${path} is not valid XML: ${message}`);
   };
   const name = (uri: string, local: string): string => (uri ? `{${uri}}${local}` : local);
   const text = (value: string): void => {

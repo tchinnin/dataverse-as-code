@@ -24,6 +24,8 @@ const NOT_PORTED: Record<string, string> = {
   test_venv_is_shared_by_tools_with_the_same_requirements: VENV,
   test_ensure_deps_does_nothing_when_installed: VENV,
   test_ensure_deps_creates_the_venv_then_reruns: VENV,
+  test_piped_output_is_utf8: 'Node.js always writes UTF-8',
+  test_token_follows_a_redirect_on_the_same_origin_only: 'covered by the "redirects" scenario of test/equivalence, on real connections',
 };
 
 const read = (file: string): string => fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n');

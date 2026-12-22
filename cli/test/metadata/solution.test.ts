@@ -106,6 +106,31 @@ describe('dvac-metadata-solution TestRoundTrip', () => {
 });
 
 describe('dvac-metadata-solution TestAlign', () => {
+  test('test_diff_shows_lines_that_look_like_a_header', async () => {
+    withSamples();
+    fs.writeFileSync(path.join(model, ORDER), `---\n${read(ORDER)}`);
+    editFile(solution, ORDER_XML, 'description="Amount" languagecode', 'description="Net" languagecode');
+    includes((await importInto()).out, '    ----\n');
+  });
+
+  test('test_invalid_xml_names_the_file', async () => {
+    withSamples();
+    fs.writeFileSync(path.join(solution, 'Other', 'Solution.xml'), '<a>');
+    for (const { code, out } of [await importInto(), await compare()]) {
+      assert.equal(code, 1);
+      assert.match(out, /STATUS: error\nREASON: .*Solution\.xml is not valid XML: /);
+    }
+  });
+
+  test('test_invalid_yaml_is_an_error_status', async () => {
+    withSamples();
+    fs.writeFileSync(path.join(model, ORDER), 'a: [');
+    for (const { code, out } of [await importInto(), await compare()]) {
+      assert.equal(code, 1);
+      includes(out, 'STATUS: error\nREASON: invalid YAML: ');
+    }
+  });
+
   test('test_changed_file_shows_diff_and_keeps_others', async () => {
     withSamples();
     editFile(solution, ORDER_XML, 'description="Amount" languagecode', 'description="Net Amount" languagecode');

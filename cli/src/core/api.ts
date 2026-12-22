@@ -7,7 +7,7 @@ import type { HttpSend } from './http.ts';
 import { dumps, loads } from './json.ts';
 import type { Json } from './json.ts';
 import { grey, print, printError } from './output.ts';
-import { PyError, elements, get, item, str, toFloat, toInt, truthy } from './python.ts';
+import { PyError, elements, get, item, str, strip, toFloat, truthy } from './python.ts';
 import type { Value } from './python.ts';
 
 export const API_VERSION = 'v9.2';
@@ -45,6 +45,14 @@ export const quoteQuery = (query: string): string =>
   query.replace(/[^\w.~\-=&$(),'/;]/gu, (ch) =>
     Array.from(new TextEncoder().encode(ch), (b) => `%${b.toString(16).toUpperCase().padStart(2, '0')}`).join(''),
   );
+
+/** Seconds asked by a Retry-After header, given in seconds or as a date. 0: nothing usable. */
+export function retryAfter(value: string | undefined): number {
+  const text = strip(value ?? '');
+  if (/^\d+(?:\.\d+)?$/.test(text)) return Math.ceil(Number(text));
+  const date = /^\w{3}, \d{1,2} \w{3} \d{4} [\d:]+ GMT$/.test(text) ? Date.parse(text) : NaN;
+  return Number.isNaN(date) ? 0 : Math.max(0, Math.ceil((date - Date.now()) / 1000));
+}
 
 export class Api {
   /** Adds "Consistency: Strong": reads bypass the metadata cache and see changes made just before. */
@@ -123,7 +131,7 @@ export class Api {
           TRANSIENT_CODES.includes(code ?? '') ||
           (text.includes('another') && (text.includes('customization') || text.includes('running'))));
       if (!transient || attempt === ATTEMPTS - 1) throw new ApiError(response.status, code, message, path);
-      const wait = Number(toInt(response.headers['retry-after'] || 0)) || 10 * (attempt + 1);
+      const wait = retryAfter(response.headers['retry-after']) || 10 * (attempt + 1);
       print(grey(`    … transient error ${code ?? response.status}, retrying in ${wait}s`));
       await this.sleep(wait);
     }

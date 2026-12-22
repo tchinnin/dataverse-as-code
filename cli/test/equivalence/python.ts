@@ -21,4 +21,5 @@ export function pythonCommand([domain, command = '', ...args]: string[]): string
 export const asDvac = (output: string): string =>
   output
     .replace(/(?:python3|python|\S*python\S*) \S*dv_metadata(?:_docs|_solution)?\.py /g, 'dvac metadata ')
-    .replace(/\bdv_metadata\.py validate\b/g, 'dvac metadata validate');
+    .replace(/\bdv_metadata\.py validate\b/g, 'dvac metadata validate')
+    .replaceAll('DV_METADATA_DEBUG=1', 'DVAC_DEBUG=1');

@@ -70,7 +70,7 @@ OPTIONAL_COLUMN = ("auditing", "searchable", "max_length", "min", "max", "precis
                    "primary_image")
 
 
-class ImportError_(Exception):
+class ImportError_(RuntimeError):
     """A solution the tool cannot read consistently."""
 
 
@@ -78,7 +78,10 @@ class ImportError_(Exception):
 # Reading the unpacked solution
 # --------------------------------------------------------------------------- #
 def xml_root(path: Path):
-    return ET.parse(path).getroot()
+    try:
+        return ET.parse(path).getroot()
+    except (ET.ParseError, LookupError, ValueError) as e:  # the last two: unknown encoding
+        raise ImportError_(f"{path} is not valid XML: {e}") from None
 
 
 def texts(parent, tag):
@@ -663,9 +666,8 @@ def report(changes, builder, model_dir, show_diff=True):
             pending += 1
             print(dvm.yellow(f"~ {name}"))
             if show_diff:
-                for line in difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=2):
-                    if line.startswith(("---", "+++")):
-                        continue
+                # The first two lines are the "---" and "+++" headers.
+                for line in list(difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=2))[2:]:
                     print("    " + (dvm.green(line) if line.startswith("+") else
                                     dvm.red(line) if line.startswith("-") else dvm.grey(line)))
         else:
@@ -949,7 +951,7 @@ def main(argv=None):
             p.add_argument("--no-diff", action="store_true", help="list the files without their diff")
     args = ap.parse_args(argv)
     dvm.ensure_deps(dvm.REQUIREMENTS)
-    return {"import": cmd_import, "compare": cmd_compare}[args.cmd](args)
+    return dvm.run_command({"import": cmd_import, "compare": cmd_compare}[args.cmd], args)
 
 
 if __name__ == "__main__":

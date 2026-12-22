@@ -124,7 +124,8 @@ export const send: HttpSend = async (request) => {
     const next = new URL(location, current.url);
     // The token is only ever sent to the environment it was asked for.
     if (next.origin !== new URL(current.url).origin) return response;
-    current = { ...current, url: next.href };
+    const { 'Content-Type': _type, ...headers } = current.headers;
+    current = { ...current, headers, url: next.href };
   }
   throw new NetworkError('<urlopen error too many redirects>');
 };

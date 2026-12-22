@@ -65,7 +65,7 @@ NEW_HEADER = ("# Imported from the unpacked solution by dv_security_solution.py 
               "# This file is the role's COMPLETE privilege set: a privilege it doesn't list is revoked by apply.\n")
 
 
-class ImportError_(Exception):
+class ImportError_(RuntimeError):
     """A solution the tool cannot read consistently."""
 
 
@@ -73,7 +73,10 @@ class ImportError_(Exception):
 # Reading the unpacked solution
 # --------------------------------------------------------------------------- #
 def xml_root(path: Path):
-    return ET.parse(path).getroot()
+    try:
+        return ET.parse(path).getroot()
+    except (ET.ParseError, LookupError, ValueError) as e:  # the last two: unknown encoding
+        raise ImportError_(f"{path} is not valid XML: {e}") from None
 
 
 def read_solution(sol_dir: Path):
@@ -408,9 +411,8 @@ def report(changes, kept, skipped, model_dir, show_diff=True):
             pending += 1
             print(dvs.yellow(f"~ {name}"))
             if show_diff:
-                for line in difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=2):
-                    if line.startswith(("---", "+++")):
-                        continue
+                # The first two lines are the "---" and "+++" headers.
+                for line in list(difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=2))[2:]:
                     print("    " + (dvs.green(line) if line.startswith("+") else
                                     dvs.red(line) if line.startswith("-") else dvs.grey(line)))
         else:
@@ -528,7 +530,7 @@ def main(argv=None):
             p.add_argument("--no-diff", action="store_true", help="list the files without their diff")
     args = ap.parse_args(argv)
     dvs.ensure_deps(dvs.REQUIREMENTS)
-    return {"import": cmd_import, "compare": cmd_compare}[args.cmd](args)
+    return dvs.run_command({"import": cmd_import, "compare": cmd_compare}[args.cmd], args)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,8 @@
 import pkg from '../package.json' with { type: 'json' };
 import { UsageExit, parseArgs, printHelp, usageError } from './core/args.ts';
 import type { Command, Domain } from './core/command.ts';
-import { isReported, print, printError, printFailure } from './core/output.ts';
+import { ExitError } from './core/errors.ts';
+import { errorText, print, printError, printFailure } from './core/output.ts';
 import { hookValidate, readStdin } from './hook.ts';
 import { metadata } from './metadata/commands.ts';
 
@@ -51,15 +52,10 @@ export async function main(argv: readonly string[]): Promise<number> {
     return await command.run(parseArgs(`${name} ${commandName ?? ''}`, command.spec, rest));
   } catch (error) {
     if (error instanceof UsageExit) return error.code;
-    if (command?.footer && error instanceof Error && isReported(error)) printFailure(error);
-    else printError(failureText(error));
+    if (!(error instanceof Error)) throw error;
+    if (process.env.DVAC_DEBUG) printError(error.stack ?? error.message);
+    if (command?.footer) printFailure(error);
+    else printError(error instanceof ExitError ? error.message : `ERROR: ${errorText(error)}`);
     return 1;
   }
-}
-
-/** `ERROR: …` messages as they are; the name of the error in front of an unexpected one. */
-function failureText(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-  if (isReported(error)) return error.message;
-  return process.env.DVAC_DEBUG ? (error.stack ?? error.message) : `ERROR: ${error.name}: ${error.message}`;
 }

@@ -73,14 +73,24 @@ const isPyError = (error: unknown, ...kinds: string[]): boolean => error instanc
 
 export function validateModel(modelDir: string): Report {
   const report = new Report();
+  try {
+    checkModel(modelDir, report);
+  } catch (error) {
+    // A value of the wrong type, already reported by the structural validation.
+    if (!report.errors.length || !isPyError(error, 'AttributeError', 'KeyError', 'TypeError', 'ValueError')) throw error;
+  }
+  return report;
+}
+
+function checkModel(modelDir: string, report: Report): void {
   const meta = loadYamlFile(path.join(modelDir, META_FILE));
   if (!isDict(meta)) {
     report.error(META_FILE, 'root must be a YAML mapping');
-    return report;
+    return;
   }
   structural(report, meta, 'meta', META_FILE);
   const [prefix, scope] = prefixes(meta);
-  if (!prefix) return report;
+  if (!prefix) return;
   if (!scope.startsWith(`${prefix}_`)) report.error(META_FILE, `publisher.scope must start with '${prefix}_'`);
   const base = modelLcid(meta);
   const languages = new Set(modelLanguages(meta));
@@ -338,7 +348,6 @@ export function validateModel(modelDir: string): Report {
       }
     }
   }
-  return report;
 }
 
 const includes = (names: readonly string[], v: Value): boolean => {

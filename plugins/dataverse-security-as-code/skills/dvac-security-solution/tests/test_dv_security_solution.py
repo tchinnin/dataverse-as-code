@@ -75,6 +75,28 @@ class Case(unittest.TestCase):
 
 
 class TestImport(Case):
+    def test_diff_shows_lines_that_look_like_a_header(self):
+        self.with_samples()
+        path = self.model / CLERK
+        path.write_text("---\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
+        self.edit(self.sol / CLERK_XML, 'name="prvReadprfx_crm_Order" level="Local"',
+                  'name="prvReadprfx_crm_Order" level="Global"')
+        self.assertIn("    ----\n", self.imp()[1])
+
+    def test_invalid_xml_names_the_file(self):
+        self.with_samples()
+        (self.sol / "Other" / "Solution.xml").write_text("<a>", encoding="utf-8")
+        for code, out, _ in (self.imp(), self.cmp()):
+            self.assertEqual(code, 1)
+            self.assertRegex(out, r"STATUS: error\nREASON: \S*Solution\.xml is not valid XML: ")
+
+    def test_invalid_yaml_is_an_error_status(self):
+        self.with_samples()
+        (self.model / CLERK).write_text("a: [", encoding="utf-8")
+        for code, out, _ in (self.imp(), self.cmp()):
+            self.assertEqual(code, 1)
+            self.assertIn("STATUS: error\nREASON: invalid YAML: ", out)
+
     def test_samples_already_match(self):
         self.with_samples()
         before = self.snapshot()

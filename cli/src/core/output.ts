@@ -1,6 +1,7 @@
 /** Terminal output: colours, and the fixed STATUS footer that agents copy as is. */
 import { ApiError, ExitError, GuardError, NetworkError, OperationError } from './errors.ts';
-import { splitWords, strip } from './python.ts';
+import { PyError, splitWords, strip } from './python.ts';
+import { YamlError } from './yaml/nodes.ts';
 
 export function print(text = ''): void {
   process.stdout.write(`${text}\n`);
@@ -45,14 +46,21 @@ export function printStatus(status: Status, footer: Footer = {}): void {
   print(lines.join('\n'));
 }
 
-/** Whether an error is one of the expected ones, whose message is enough. */
-export function isReported(error: Error): boolean {
-  return [GuardError, ApiError, NetworkError, OperationError, ExitError].some((type) => error instanceof type);
+/** What went wrong, in words: the message of an expected error, a description of any other. */
+export function errorText(error: Error): string {
+  if ([GuardError, ApiError, NetworkError, OperationError, ExitError].some((type) => error instanceof type)) return error.message;
+  if (error instanceof YamlError) return `invalid YAML: ${error.message}`;
+  if (error instanceof PyError && error.kind === 'UnicodeDecodeError') return 'a file is not UTF-8 text';
+  if ('syscall' in error) {
+    const { code, path } = error as NodeJS.ErrnoException;
+    if (path !== undefined) return code === 'ENOENT' ? `file not found: ${path}` : `cannot read or write ${path}`;
+  }
+  return `unexpected ${error.name}: ${error.message} → set DVAC_DEBUG=1 to see where it comes from, and report it as a bug of the tool`;
 }
 
 /** STATUS: error footer for a refusal or a failure; the fix follows the `→` of the message. */
 export function printFailure(error: Error): void {
-  let message = strip(error.message);
+  let message = strip(errorText(error));
   if (message.startsWith('ERROR: ')) message = message.slice(7);
   const arrow = message.indexOf('→');
   const reason = arrow < 0 ? message : message.slice(0, arrow);

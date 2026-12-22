@@ -1,6 +1,6 @@
 # Tests of the Python tools and their equivalent
 
-Written by `npm run test-map`. 143 Python tests, 140 ported, 3 without an equivalent.
+Written by `npm run test-map`. 156 Python tests, 151 ported, 5 without an equivalent.
 
 ## dvac-metadata
 
@@ -71,7 +71,8 @@ Written by `npm run test-map`. 143 Python tests, 140 ported, 3 without an equiva
 | TestLocalization | test_map_without_base_language_is_an_error | `metadata/localization.test.ts`, same name |
 | TestLocalization | test_undeclared_language_warns | `metadata/localization.test.ts`, same name |
 | TestLocalization | test_invalid_language_key_is_an_error | `metadata/localization.test.ts`, same name |
-| TestLocalization | test_choice_suffix_checks_base_language_only | `metadata/localization.test.ts`, same name |
+| TestLocalization | test_choice_label_map_is_valid | `metadata/localization.test.ts`, same name |
+| TestLocalization | test_plan_with_short_and_long_lcids_is_not_stale | `metadata/localization.test.ts`, same name |
 | TestLocalization | test_load_model_normalises_labels | `metadata/localization.test.ts`, same name |
 | TestLocalization | test_diff_compares_declared_languages_only | `metadata/localization.test.ts`, same name |
 | TestLocalization | test_payloads_write_every_language | `metadata/localization.test.ts`, same name |
@@ -97,6 +98,8 @@ Written by `npm run test-map`. 143 Python tests, 140 ported, 3 without an equiva
 | TestAzToken | test_falls_back_to_tenant_then_explains | `core/az.test.ts`, same name |
 | TestApiPerformance | test_not_found_is_not_retried | `core/api.test.ts`, same name |
 | TestApiPerformance | test_lock_contention_is_retried | `core/api.test.ts`, same name |
+| TestApiPerformance | test_retry_after_in_seconds_or_as_a_date | `core/api.test.ts`, same name |
+| TestApiPerformance | test_token_follows_a_redirect_on_the_same_origin_only | not ported: covered by the "redirects" scenario of test/equivalence, on real connections |
 | TestApiPerformance | test_solution_and_consistency_headers | `core/api.test.ts`, same name |
 | TestApiPerformance | test_missing_custom_table_costs_no_request | `core/api.test.ts`, same name |
 | TestHook | test_ignores_other_files | `hook.test.ts`, same name |
@@ -112,6 +115,12 @@ Written by `npm run test-map`. 143 Python tests, 140 ported, 3 without an equiva
 | TestRuntime | test_ensure_deps_does_nothing_when_installed | not ported: dvac has no Python environment to prepare: its libraries are in the published file |
 | TestRuntime | test_ensure_deps_creates_the_venv_then_reruns | not ported: dvac has no Python environment to prepare: its libraries are in the published file |
 | TestRuntime | test_plan_prints_the_footer_and_exits_0 | `core/output.test.ts`, same name |
+| TestFailures | test_invalid_yaml | `failures.test.ts`, same name |
+| TestFailures | test_missing_path | `failures.test.ts`, same name |
+| TestFailures | test_missing_or_invalid_plan_file | `failures.test.ts`, same name |
+| TestFailures | test_value_of_the_wrong_type_is_reported_by_the_schema | `failures.test.ts`, same name |
+| TestFailures | test_unexpected_error_and_lost_connection | `failures.test.ts`, same name |
+| TestFailures | test_piped_output_is_utf8 | not ported: Node.js always writes UTF-8 |
 | TestDoubleConfirmation | test_org_table_and_cascade_delete | `metadata/diff.test.ts`, same name |
 
 ## dvac-metadata-docs
@@ -128,6 +137,7 @@ Written by `npm run test-map`. 143 Python tests, 140 ported, 3 without an equiva
 | TestErd | test_tables_filter_and_no_columns | `metadata/erd.test.ts`, same name |
 | TestErd | test_language | `metadata/erd.test.ts`, same name |
 | TestErd | test_invalid_model_is_refused | `metadata/erd.test.ts`, same name |
+| TestOutput | test_invalid_yaml_is_a_message | `metadata/erd.test.ts`, same name |
 | TestOutput | test_write_then_check | `metadata/erd.test.ts`, same name |
 | TestOutput | test_check_needs_out_and_file | `metadata/erd.test.ts`, same name |
 
@@ -138,6 +148,9 @@ Written by `npm run test-map`. 143 Python tests, 140 ported, 3 without an equiva
 | TestRoundTrip | test_samples_already_match | `metadata/solution.test.ts`, same name |
 | TestRoundTrip | test_import_into_empty_model | `metadata/solution.test.ts`, same name |
 | TestRoundTrip | test_new_file_order_and_style | `metadata/solution.test.ts`, same name |
+| TestAlign | test_diff_shows_lines_that_look_like_a_header | `metadata/solution.test.ts`, same name |
+| TestAlign | test_invalid_xml_names_the_file | `metadata/solution.test.ts`, same name |
+| TestAlign | test_invalid_yaml_is_an_error_status | `metadata/solution.test.ts`, same name |
 | TestAlign | test_changed_file_shows_diff_and_keeps_others | `metadata/solution.test.ts`, same name |
 | TestAlign | test_model_only_entries_are_kept | `metadata/solution.test.ts`, same name |
 | TestAlign | test_existing_column_keeps_its_unmanaged_fields | `metadata/solution.test.ts`, same name |
