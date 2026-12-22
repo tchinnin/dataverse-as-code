@@ -355,7 +355,7 @@
    "dvac metadata doctor",
    "  ✓ Node.js",
    "  ✓ Azure CLI (az) on PATH",
-   "  ✓ dev guard: <root>/.env.dev → <url>",
+   "  ✓ environment: dev — <root>/.env.dev → <url>",
    "  ✓ az session: dev@contoso.com (tenant tenant-1)",
    "  ✓ access token for the dev environment",
    "  ✓ WhoAmI: user user-1",

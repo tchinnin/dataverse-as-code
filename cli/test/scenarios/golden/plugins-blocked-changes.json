@@ -4,7 +4,7 @@
   "code": 0,
   "out": [
    "Dataverse plug-in plan",
-   "  env      : <url> (<root>/.env.dev)",
+   "  env      : <url> (dev, <root>/.env.dev)",
    "  az user  : dev@contoso.com (tenant tenant-1)",
    "  package  : prfx_Contoso.Crm.Plugins → prfx_crm_Core (unmanaged)  src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml",
    "             src/Contoso.Crm.Plugins/bin/Release/prfx_Contoso.Crm.Plugins.1.0.0.nupkg  sha256 2fe54d051262",
@@ -81,6 +81,7 @@
     "  \"created\": \"\",",
     "  \"env_url\": \"<url>\",",
     "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"env_stage\": \"dev\",",
     "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
     "  \"units\": [",
     "    {",
@@ -404,7 +405,7 @@
   "code": 0,
   "out": [
    "Dataverse plug-in plan",
-   "  env      : <url> (<root>/.env.dev)",
+   "  env      : <url> (dev, <root>/.env.dev)",
    "  az user  : dev@contoso.com (tenant tenant-1)",
    "  package  : prfx_Contoso.Crm.Plugins → prfx_crm_Core (unmanaged)  src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml",
    "             src/Contoso.Crm.Plugins/bin/Release/prfx_Contoso.Crm.Plugins.1.0.1.nupkg  sha256 6411ec1e9c9e",
@@ -481,6 +482,7 @@
     "  \"created\": \"\",",
     "  \"env_url\": \"<url>\",",
     "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"env_stage\": \"dev\",",
     "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
     "  \"units\": [",
     "    {",
@@ -638,7 +640,7 @@
   "code": 1,
   "out": [
    "Dataverse plug-in plan",
-   "  env      : <url> (<root>/.env.dev)",
+   "  env      : <url> (dev, <root>/.env.dev)",
    "  az user  : dev@contoso.com (tenant tenant-1)",
    "  package  : prfx_Contoso.Crm.Plugins → prfx_crm_Core (unmanaged)  src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml",
    "             src/Contoso.Crm.Plugins/bin/Release/prfx_Contoso.Crm.Plugins.1.0.1.nupkg  sha256 6411ec1e9c9e",

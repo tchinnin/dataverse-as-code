@@ -1,5 +1,6 @@
 /** The rows of the data files: a base for every stage, and one overlay per stage. */
 import * as path from 'node:path';
+import { isStage } from '../core/env.ts';
 import { ExitError } from '../core/errors.ts';
 import { isDir, isFile, isInside, listFiles, listNames, resolvePath } from '../core/files.ts';
 import { dumps } from '../core/json.ts';
@@ -12,9 +13,6 @@ export const EXT = '.dv.data.yaml';
 const DATA_DIR = 'data';
 /** The delete_filter of a file that owns the whole table. */
 export const FILTER_ALL = 'all';
-const STAGE = /^[a-z][a-z0-9-]*$/;
-
-export const isStage = (name: string): boolean => STAGE.test(name);
 
 /** Column → value. */
 export type Row = Map<string, Value>;

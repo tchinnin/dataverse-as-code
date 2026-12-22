@@ -4,7 +4,7 @@
   "code": 0,
   "out": [
    "Dataverse metadata plan",
-   "  env      : <url> (<root>/.env.dev)",
+   "  env      : <url> (dev, <root>/.env.dev)",
    "  solution : prfx_crm_Core (unmanaged)",
    "  az user  : dev@contoso.com (tenant tenant-1)",
    "",
@@ -39,7 +39,7 @@
    "DOUBLE CONFIRMATION:",
    "  - create organization-owned table prfx_crm_Order (ownership is permanent)",
    "  - lookup prfx_crm_Order.prfx_CustomerId deletes child rows with the parent (cascade delete)",
-   "NEXT (only after the user confirms): dvac metadata apply <root>/dataverse/metadata --plan-file <root>/.dv-metadata/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac metadata apply <root>/dataverse/metadata --plan-file <root>/.dv-metadata/plan.json",
    ""
   ],
   "err": [
@@ -60,6 +60,7 @@
     "  \"created\": \"\",",
     "  \"env_url\": \"<url>\",",
     "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"env_stage\": \"dev\",",
     "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
     "  \"solution\": \"prfx_crm_Core\",",
     "  \"model_dir\": \"<root>/dataverse/metadata\",",

@@ -213,8 +213,15 @@ function errorOf(raw: string): [string | null, string] {
   return [code === null ? null : str(code), message === null ? 'None' : str(message)];
 }
 
-/** Server half of the guard: the solution exists and is unmanaged. Returns its id. */
+/** They exist, unmanaged, in every environment: they say nothing about where the work is done. */
+const BUILT_IN_SOLUTIONS: readonly string[] = ['default', 'active'];
+
+/** The guard of the customizations: they only change where their solution is unmanaged. Returns the id
+ * of the solution. */
 export async function checkSolution(api: Pick<Api, 'getAll' | 'url'>, solution: string): Promise<string> {
+  if (BUILT_IN_SOLUTIONS.includes(solution.toLowerCase())) {
+    throw new GuardError(`solution '${solution}' is built into every environment — name the solution of the project`);
+  }
   const rows = await api.getAll(
     `solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq '${solution}'`,
   );
@@ -226,8 +233,8 @@ export async function checkSolution(api: Pick<Api, 'getAll' | 'url'>, solution: 
   }
   if (truthy(get(row, 'ismanaged'))) {
     throw new GuardError(
-      `solution '${solution}' is MANAGED in ${api.url} — this is not a dev environment. ` +
-        'Changes are only allowed on an unmanaged dev solution.',
+      `solution '${solution}' is MANAGED in ${api.url} — refusing to run. ` +
+        'Customizations only change in the environment where their solution is unmanaged.',
     );
   }
   return str(item(row, 'solutionid'));

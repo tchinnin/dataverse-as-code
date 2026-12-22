@@ -2,6 +2,7 @@
 import { dumps } from '../core/json.ts';
 import type { Json } from '../core/json.ts';
 import { bold, green, grey, print, red, yellow } from '../core/output.ts';
+import { environmentLabel } from '../core/plan.ts';
 import type { Plan } from '../core/plan.ts';
 import { isDict, str } from '../core/python.ts';
 import type { Action, Blocked, Unmanaged } from './diff.ts';
@@ -18,7 +19,7 @@ export function formatValue(v: Json): string {
 
 export function renderPlan(plan: Plan<Action, Blocked, Unmanaged>): void {
   print(bold('Dataverse metadata plan'));
-  print(`  env      : ${plan.env_url} (${plan.env_source})`);
+  print(`  env      : ${environmentLabel(plan)}`);
   print(`  solution : ${plan.solution} (unmanaged)`);
   if (plan.az_account) print(`  az user  : ${plan.az_account}`);
   const { actions, blocked, unmanaged } = plan;

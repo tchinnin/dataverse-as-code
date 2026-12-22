@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Args } from '../core/args.ts';
 import { envFlags, repeatedEnvFlags } from '../core/command.ts';
-import { devEnvironment, findRepoRoot } from '../core/env.ts';
+import { targetEnvironment, findRepoRoot } from '../core/env.ts';
 import { ExitError } from '../core/errors.ts';
 import { plainPath, writeNativeText } from '../core/files.ts';
 import { findModelDir } from '../core/model.ts';
@@ -17,7 +17,7 @@ import { rolePrivileges, rootBusinessUnit } from './server.ts';
 import type { Held } from './server.ts';
 
 const HEADER =
-  '# Adopted from the dev environment by dvac security adopt.\n' +
+  '# Adopted from the environment by dvac security adopt.\n' +
   "# This file is the role's COMPLETE privilege set: a privilege it doesn't list is revoked by apply.\n";
 
 type OnTable = { table: string; verb: string };
@@ -57,7 +57,7 @@ export async function adoptCommand(args: Args, open: Connect): Promise<number> {
   if (fs.existsSync(out)) throw new ExitError(`ERROR: ${out} already exists → pass --out with another file name`);
 
   const flags = envFlags(args);
-  const env = devEnvironment(findRepoRoot(modelDir), flags);
+  const env = targetEnvironment(findRepoRoot(modelDir), flags);
   const api = open(env);
   const businessUnit = await rootBusinessUnit(api);
   const rows = await api.getAll(

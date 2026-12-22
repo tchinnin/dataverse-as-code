@@ -109,7 +109,7 @@
    "Written <root>/dataverse/security/roles/clerk.dv.security.yaml — 9 privilege(s).",
    "",
    "STATUS: written",
-   "NEXT (only after the user confirms): dvac security plan <root>/dataverse/security --env-url <url> --stage dev",
+   "NEXT (only after the user confirms): npx --no-install dvac security plan <root>/dataverse/security --env-url <url> --stage dev",
    ""
   ],
   "err": [
@@ -124,7 +124,7 @@
   ],
   "files": {
    "dataverse/security/roles/clerk.dv.security.yaml": [
-    "# Adopted from the dev environment by dvac security adopt.",
+    "# Adopted from the environment by dvac security adopt.",
     "# This file is the role's COMPLETE privilege set: a privilege it doesn't list is revoked by apply.",
     "name: Clerk",
     "description: 'Reads: \"all\"",
@@ -199,7 +199,7 @@
    "Written <root>/dataverse/security/roles/odd.dv.security.yaml — 1 privilege(s).",
    "",
    "STATUS: written",
-   "NEXT (only after the user confirms): dvac security plan <root>/dataverse/security --env-url <url> --stage dev",
+   "NEXT (only after the user confirms): npx --no-install dvac security plan <root>/dataverse/security --env-url <url> --stage dev",
    ""
   ],
   "err": [
@@ -215,7 +215,7 @@
   ],
   "files": {
    "dataverse/security/roles/odd.dv.security.yaml": [
-    "# Adopted from the dev environment by dvac security adopt.",
+    "# Adopted from the environment by dvac security adopt.",
     "# This file is the role's COMPLETE privilege set: a privilege it doesn't list is revoked by apply.",
     "name: Odd",
     "description: Creates and follows up the orders of their business unit.",

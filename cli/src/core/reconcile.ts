@@ -3,11 +3,11 @@ import * as path from 'node:path';
 import { Api, checkSolution } from './api.ts';
 import type { Args } from './args.ts';
 import { tokenAccount } from './az.ts';
-import { DEV_ENV_OPTIONS, envFlags, repeatedEnvFlags } from './command.ts';
+import { ENV_OPTIONS, MIN_CLI, envFlags, repeatedEnvFlags } from './command.ts';
 import type { Command } from './command.ts';
 import { checkAccess, startDoctor } from './doctor.ts';
 import type { CheckLine } from './doctor.ts';
-import { devEnvironment, findRepoRoot } from './env.ts';
+import { targetEnvironment, findRepoRoot } from './env.ts';
 import type { EnvFlags, Environment } from './env.ts';
 import { ApiError, GuardError, OperationError } from './errors.ts';
 import { plainPath, resolvePath, writeNativeText } from './files.ts';
@@ -70,7 +70,7 @@ export interface ModelArgument {
 type AnyPlan = PlanHeader & PlanDiff<Json, Json, Json>;
 type ActionOf<P extends AnyPlan> = P['actions'][number];
 
-/** A domain whose model describes components of one dev environment. */
+/** A domain whose model describes components of a solution. */
 export interface Tool<M, S, P extends AnyPlan> {
   /** `metadata`: name of the command. */
   domain: string;
@@ -78,8 +78,7 @@ export interface Tool<M, S, P extends AnyPlan> {
   planFolder: string;
   /** Environment variable that prints every call to the Web API. */
   debugVariable: string;
-  /** Version of the plan file, different from the one of the Python tool: a plan written by the
-   * one is stale for the other. */
+  /** Version of the plan file: a plan written with another one is stale. */
   planVersion: number;
   argument: ModelArgument;
   doctorHelp: string;
@@ -136,7 +135,7 @@ export function folderTool<M, S, A extends Json, B extends Json, U extends Json>
       name: 'model', help: `model dir (holds ${metaFile}) or a path below it`, doctorHelp: 'model dir (enables the solution check)',
       validateHelp: `model dir or a *.dv.${domain}.yaml file`,
     },
-    doctorHelp: 'check tooling, az session, dev guard and solution',
+    doctorHelp: 'check tooling, az session, environment and solution',
     open: (given) => {
       const { modelDir, model } = validatedModel(format, given);
       return { model, folder: modelDir, path: modelDir };
@@ -197,7 +196,7 @@ export async function computePlan<M, S, P extends AnyPlan>(
   tool: Tool<M, S, P>, input: PlanInput,
 ): Promise<PlanResult<M, S, P>> {
   const opened = tool.open(input.model);
-  const env = devEnvironment(findRepoRoot(opened.folder), input.flags);
+  const env = targetEnvironment(findRepoRoot(opened.folder), input.flags);
   const api = input.api(env);
   api.strong = input.strong ?? false;
   const state = await tool.read(api, opened.model);
@@ -206,6 +205,7 @@ export async function computePlan<M, S, P extends AnyPlan>(
     created: new Date().toISOString().replace(/\.\d+Z$/, '+00:00'),
     env_url: env.url,
     env_source: env.source,
+    env_stage: env.stage,
     az_account: tokenAccount(api.token()),
   };
   return { ...opened, api, state, plan: tool.plan(header, opened, state) };
@@ -345,20 +345,20 @@ export async function applyCommand<M, S, P extends AnyPlan>(
 export async function doctorCommand<M, S, P extends AnyPlan>(
   tool: Tool<M, S, P>, args: Args, open: Connect = connect(tool),
 ): Promise<number> {
-  const { line, exitCode } = startDoctor(tool.domain);
+  const { line, exitCode } = startDoctor(tool.domain, args.text('min-cli'));
   const checks = tool.doctor(args.text(tool.argument.name));
   checks.tools?.(line);
   let env: Environment;
   try {
-    env = devEnvironment(findRepoRoot(checks.folder ?? process.cwd()), envFlags(args));
-    line(true, `dev guard: ${env.source} → ${env.url}`);
+    env = targetEnvironment(findRepoRoot(checks.folder ?? process.cwd()), envFlags(args));
+    line(true, `environment: ${env.stage === null ? '' : `${env.stage} — `}${env.source} → ${env.url}`);
   } catch (error) {
     if (!(error instanceof GuardError)) throw error;
-    line(false, 'dev guard', error.message);
+    line(false, 'environment', error.message);
     return 1;
   }
   checks.session?.(env, line);
-  await checkAccess(env, 'dev', open, line, async (api) => {
+  await checkAccess(env, open, line, async (api) => {
     line(true, `WhoAmI: user ${str(get(await api.get('WhoAmI'), 'UserId'))}`);
     await checks.server?.(api, line);
   });
@@ -375,7 +375,7 @@ export function reconcileCommands<M, S, P extends AnyPlan>(
       spec: {
         help: tool.doctorHelp,
         positionals: [{ name, count: 'optional', help: doctorHelp }],
-        options: DEV_ENV_OPTIONS,
+        options: [...ENV_OPTIONS, MIN_CLI],
       },
       run: (args) => doctorCommand(tool, args),
       footer: true,
@@ -391,7 +391,7 @@ export function reconcileCommands<M, S, P extends AnyPlan>(
     },
     plan: {
       spec: {
-        help: 'read-only diff against the dev environment',
+        help: 'read-only diff against the environment',
         positionals: [{ name, count: 'one', help }],
         options: [
           { flag: '--out', type: 'text', help: `plan file (default <repo-root>/${tool.planFolder}/plan.json)` },
@@ -400,7 +400,7 @@ export function reconcileCommands<M, S, P extends AnyPlan>(
             flag: '--detailed-exitcode',
             help: 'CI: exit 2 when changes are pending, 1 when blocked (default: 0 once computed)',
           },
-          ...DEV_ENV_OPTIONS,
+          ...ENV_OPTIONS,
         ],
       },
       run: (args) => planCommand(tool, args),
@@ -412,7 +412,7 @@ export function reconcileCommands<M, S, P extends AnyPlan>(
         positionals: [{ name, count: 'one', help }],
         options: [
           { flag: '--plan-file', type: 'text', required: true, help: 'the plan file written by plan' },
-          ...DEV_ENV_OPTIONS,
+          ...ENV_OPTIONS,
         ],
       },
       run: (args) => applyCommand(tool, args),

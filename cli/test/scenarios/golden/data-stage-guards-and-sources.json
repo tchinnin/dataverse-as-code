@@ -288,7 +288,7 @@
    "STATUS: changes-pending",
    "PLAN FILE: <root>/.dv-data/dev/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): dvac data apply <root>/dataverse/data --stage dev --plan-file <root>/.dv-data/dev/plan.json --env-url <url>/ --tenant tenant-1",
+   "NEXT (only after the user confirms): npx --no-install dvac data apply <root>/dataverse/data --stage dev --plan-file <root>/.dv-data/dev/plan.json --env-url <url>/ --tenant tenant-1",
    ""
   ],
   "err": [

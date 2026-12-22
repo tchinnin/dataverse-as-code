@@ -1,6 +1,6 @@
 {
   "name": "@tchinnin/dataverse-as-code",
-  "version": "1.0.0-alpha.0",
+  "version": "1.0.0",
   "description": "Dataverse as code: metadata, security roles, plug-in registrations and data rows described in YAML and reconciled with an environment, plan → confirm → apply.",
   "license": "MIT",
   "author": "Théophile Chin-nin (https://github.com/tchinnin)",

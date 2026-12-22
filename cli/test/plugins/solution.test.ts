@@ -266,7 +266,7 @@ describe('dvac-plugins-solution TestCompare', () => {
     includes(out, `· ${step}.description = 'Sets the order number and the default status.'`);
     includes(out, 'STATUS: drift');
     includes(out, 'REASON: 2 difference(s)');
-    includes(out, 'NEXT (only after the user confirms): dvac plugins import ');
+    includes(out, 'NEXT (only after the user confirms): npx --no-install dvac plugins import ');
     excludes(out, '--write');
     assert.equal((await compare('--detailed-exitcode')).code, 2);
   });

@@ -30,7 +30,7 @@
    "DOUBLE CONFIRMATION:",
    "  - deactivate prfx_parameter[prfx_code=\"OLD1\"]",
    "  - deactivate prfx_parameter[prfx_code=\"OLD2\"]",
-   "NEXT (only after the user confirms): dvac data apply <root>/dataverse/data --stage dev --plan-file <root>/.dv-data/dev/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac data apply <root>/dataverse/data --stage dev --plan-file <root>/.dv-data/dev/plan.json",
    ""
   ],
   "err": [

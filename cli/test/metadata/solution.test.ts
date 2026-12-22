@@ -304,7 +304,7 @@ describe('dvac-metadata-solution TestCompare', () => {
     includes(out, 'STATUS: drift');
     includes(out, 'REASON: 3 difference(s)');
     includes(out, 'never edit the unpacked solution');
-    assert.match(out, /NEXT \(only after the user confirms\): dvac metadata import .*--model /);
+    assert.match(out, /NEXT \(only after the user confirms\): npx --no-install dvac metadata import .*--model /);
     excludes(out, '--write');
     assert.equal((await compare('--detailed-exitcode')).code, 2);
   });

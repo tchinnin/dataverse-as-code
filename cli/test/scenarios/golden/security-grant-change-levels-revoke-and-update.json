@@ -4,7 +4,7 @@
   "code": 2,
   "out": [
    "Dataverse security plan",
-   "  env      : <url> (<root>/.env.dev)",
+   "  env      : <url> (dev, <root>/.env.dev)",
    "  solution : prfx_crm_Core (unmanaged)",
    "  az user  : dev@contoso.com (tenant tenant-1)",
    "",
@@ -31,7 +31,7 @@
    "  - revoke Order Clerk: prvCreateprfx_crm_Order (was user)",
    "  - revoke Order Clerk: prvExportToExcel (was organization)",
    "  - revoke order MANAGER: prvBulkDelete (was organization)",
-   "NEXT (only after the user confirms): dvac security apply <root>/dataverse/security --plan-file <root>/.dv-security/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac security apply <root>/dataverse/security --plan-file <root>/.dv-security/plan.json",
    ""
   ],
   "err": [
@@ -57,6 +57,7 @@
     "  \"created\": \"\",",
     "  \"env_url\": \"<url>\",",
     "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"env_stage\": \"dev\",",
     "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
     "  \"solution\": \"prfx_crm_Core\",",
     "  \"model_dir\": \"<root>/dataverse/security\",",
@@ -318,7 +319,7 @@
   "code": 0,
   "out": [
    "Dataverse security plan",
-   "  env      : <url> (<root>/.env.dev)",
+   "  env      : <url> (dev, <root>/.env.dev)",
    "  solution : prfx_crm_Core (unmanaged)",
    "  az user  : dev@contoso.com (tenant tenant-1)",
    "",
@@ -354,6 +355,7 @@
     "  \"created\": \"\",",
     "  \"env_url\": \"<url>\",",
     "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"env_stage\": \"dev\",",
     "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
     "  \"solution\": \"prfx_crm_Core\",",
     "  \"model_dir\": \"<root>/dataverse/security\",",

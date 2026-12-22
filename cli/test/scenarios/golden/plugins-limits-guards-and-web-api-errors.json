@@ -5,7 +5,7 @@
   "out": [
    "    … transient error 0x80072322, retrying in 3s",
    "Dataverse plug-in plan",
-   "  env      : <url> (<root>/.env.dev)",
+   "  env      : <url> (dev, <root>/.env.dev)",
    "  az user  : dev@contoso.com (tenant tenant-1)",
    "  package  : prfx_Contoso.Crm.Plugins → prfx_crm_Core (unmanaged)  src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml",
    "             src/Contoso.Crm.Plugins/bin/Release/prfx_Contoso.Crm.Plugins.1.0.0.nupkg  sha256 7f2c3b8aee32",
@@ -37,7 +37,7 @@
    "  - create package prfx_Contoso.Crm.Plugins",
    "  - create assembly Legacy.Plugins",
    "  - create customapi prfx_crm_RecalculateOrder",
-   "NEXT (only after the user confirms): dvac plugins apply <root>/src --plan-file <root>/.dv-plugin/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac plugins apply <root>/src --plan-file <root>/.dv-plugin/plan.json",
    ""
   ],
   "err": [
@@ -62,6 +62,7 @@
     "  \"created\": \"\",",
     "  \"env_url\": \"<url>\",",
     "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"env_stage\": \"dev\",",
     "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
     "  \"units\": [",
     "    {",
@@ -317,7 +318,7 @@
   "code": 0,
   "out": [
    "Dataverse plug-in plan",
-   "  env      : <url> (<root>/.env.dev)",
+   "  env      : <url> (dev, <root>/.env.dev)",
    "  az user  : dev@contoso.com (tenant tenant-1)",
    "  package  : prfx_Contoso.Crm.Plugins → prfx_crm_Core (unmanaged)  src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml",
    "             src/Contoso.Crm.Plugins/bin/Release/prfx_Contoso.Crm.Plugins.1.0.0.nupkg  sha256 7f2c3b8aee32",
@@ -353,7 +354,7 @@
    "  - create package prfx_Contoso.Crm.Plugins",
    "  - create assembly Legacy.Plugins",
    "  - create customapi prfx_crm_RecalculateOrder",
-   "NEXT (only after the user confirms): dvac plugins apply <root>/src --plan-file <root>/.dv-plugin/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac plugins apply <root>/src --plan-file <root>/.dv-plugin/plan.json",
    ""
   ],
   "err": [
@@ -375,6 +376,7 @@
     "  \"created\": \"\",",
     "  \"env_url\": \"<url>\",",
     "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"env_stage\": \"dev\",",
     "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
     "  \"units\": [",
     "    {",
@@ -507,7 +509,7 @@
   "out": [
    "",
    "STATUS: error",
-   "REASON: the target must be declared as stage 'dev' (found 'uat' in command-line flags) — refusing to run",
+   "REASON: the uat URL from command-line flags is the same as in .env.dev — refusing to run",
    "FIX: change what the reason names, then re-run plan — never work around the guard",
    ""
   ],
@@ -524,7 +526,7 @@
   "out": [
    "",
    "STATUS: error",
-   "REASON: solution 'prfx_crm_Core' is MANAGED in <url> — this is not a dev environment. Changes are only allowed on an unmanaged dev solution.",
+   "REASON: solution 'prfx_crm_Core' is MANAGED in <url> — refusing to run. Customizations only change in the environment where their solution is unmanaged.",
    "FIX: change what the reason names, then re-run plan — never work around the guard",
    ""
   ],
@@ -546,7 +548,7 @@
    "  ✓ Node.js",
    "  ✓ Azure CLI (az) on PATH",
    "  ✓ PAC CLI (pac) on PATH",
-   "  ✓ dev guard: <root>/.env.dev → <url>",
+   "  ✓ environment: dev — <root>/.env.dev → <url>",
    "  ✓ pac auth profile",
    "      Type:   User",
    "      Cloud:  Public",
@@ -556,7 +558,7 @@
    "  ✓ access token for the dev environment",
    "  ✓ WhoAmI: user user-1",
    "  ✗ Dataverse access",
-   "      → solution 'prfx_crm_Core' is MANAGED in <url> — this is not a dev environment. Changes are only allowed on an unmanaged dev solution.",
+   "      → solution 'prfx_crm_Core' is MANAGED in <url> — refusing to run. Customizations only change in the environment where their solution is unmanaged.",
    "  ✓ Contoso.Crm.Plugins.dv.plugin.yaml: build output <root>/src/Contoso.Crm.Plugins/bin/Release/prfx_Contoso.Crm.Plugins.1.0.0.nupkg",
    "  ✓ Legacy.Plugins.dv.plugin.yaml: build output <root>/src/Legacy.Plugins/bin/Release/net48/Legacy.Plugins.dll",
    ""
@@ -599,7 +601,7 @@
    "  ✓ Node.js",
    "  ✓ Azure CLI (az) on PATH",
    "  ✓ PAC CLI (pac) on PATH",
-   "  ✓ dev guard: <root>/.env.dev → <url>",
+   "  ✓ environment: dev — <root>/.env.dev → <url>",
    "  ✓ pac auth profile",
    "      Type:   User",
    "      Cloud:  Public",

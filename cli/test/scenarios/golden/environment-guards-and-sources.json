@@ -1,20 +1,78 @@
 [
  {
   "command": "metadata plan <model> --env-url <url>",
-  "code": 1,
+  "code": 0,
   "out": [
+   "Dataverse metadata plan",
+   "  env      : <url> (command-line flags)",
+   "  solution : prfx_crm_Core (unmanaged)",
+   "  az user  : dev@contoso.com (tenant tenant-1)",
    "",
-   "STATUS: error",
-   "REASON: the target must be declared as stage 'dev' (found '' in command-line flags) — refusing to run",
-   "FIX: change what the reason names, then re-run plan — never work around the guard",
+   "Summary: 0 to create, 0 to update, 0 blocked, 0 unmanaged.",
+   "No changes — the environment matches the model.",
+   "",
+   "STATUS: no-changes",
+   "PLAN FILE: <root>/.dv-metadata/plan.json",
+   "DOUBLE CONFIRMATION: none",
    ""
   ],
   "err": [
    ""
   ],
   "waits": [],
-  "requests": [],
+  "requests": [
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/solutioncomponents?$select=objectid,componenttype&$filter=_solutionid_value%20eq%20sol-1%20and%20(componenttype%20eq%201%20or%20componenttype%20eq%209) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/GlobalOptionSetDefinitions?$select=Name,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/GlobalOptionSetDefinitions(00000000-0000-0000-0000-000000000001) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/GlobalOptionSetDefinitions(00000000-0000-0000-0000-000000000002) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/GlobalOptionSetDefinitions(00000000-0000-0000-0000-000000000003) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions?$select=LogicalName,MetadataId&$filter=IsCustomEntity%20eq%20true | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')?$select=MetadataId,LogicalName,DisplayName,DisplayCollectionName,Description,OwnershipType,IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType&$skiptoken=7 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName,MaxLength,FormatName | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.IntegerAttributeMetadata?$select=LogicalName,MinValue,MaxValue | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.DecimalAttributeMetadata?$select=LogicalName,MinValue,MaxValue,Precision | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName,DefaultValue&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName,DefaultFormValue&$expand=GlobalOptionSet($select=Name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName,DefaultFormValue&$expand=GlobalOptionSet($select=Name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.MemoAttributeMetadata?$select=LogicalName,MaxLength | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.DateTimeAttributeMetadata?$select=LogicalName,Format,DateTimeBehavior | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute,ReferencedEntity,CascadeConfiguration,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Keys?$select=SchemaName,LogicalName,KeyAttributes,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')?$select=MetadataId,LogicalName,DisplayName,DisplayCollectionName,Description,OwnershipType,IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType&$skiptoken=7 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName,MaxLength,FormatName | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName,Targets | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName,DefaultFormValue&$expand=GlobalOptionSet($select=Name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.DecimalAttributeMetadata?$select=LogicalName,MinValue,MaxValue,Precision,FormulaDefinition | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.DateTimeAttributeMetadata?$select=LogicalName,Format,DateTimeBehavior | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName,DefaultValue&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.FileAttributeMetadata?$select=LogicalName,MaxSizeInKB | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute,ReferencedEntity,CascadeConfiguration,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Keys?$select=SchemaName,LogicalName,KeyAttributes,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/RetrieveProvisionedLanguages() | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata"
+  ],
   "files": {
+   ".dv-metadata/plan.json": [
+    "{",
+    "  \"plan_version\": 3,",
+    "  \"created\": \"\",",
+    "  \"env_url\": \"<url>\",",
+    "  \"env_source\": \"command-line flags\",",
+    "  \"env_stage\": null,",
+    "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
+    "  \"solution\": \"prfx_crm_Core\",",
+    "  \"model_dir\": \"<root>/dataverse/metadata\",",
+    "  \"model_hash\": \"23dd0ccceb9b5b1e82e146235987de44b5c606fab3122a37bbc3c70b3d54381a\",",
+    "  \"actions\": [],",
+    "  \"blocked\": [],",
+    "  \"unmanaged\": [],",
+    "  \"double_confirmation\": []",
+    "}"
+   ],
    ".env.dev": [
     "ENVIRONMENT_STAGE=dev",
     "DATAVERSE_URL=<url>",
@@ -212,7 +270,7 @@
   "out": [
    "",
    "STATUS: error",
-   "REASON: the target must be declared as stage 'dev' (found 'uat' in command-line flags) — refusing to run",
+   "REASON: the uat URL from command-line flags is the same as in .env.dev — refusing to run",
    "FIX: change what the reason names, then re-run plan — never work around the guard",
    ""
   ],
@@ -245,7 +303,7 @@
   "code": 0,
   "out": [
    "Dataverse metadata plan",
-   "  env      : <url> (command-line flags)",
+   "  env      : <url> (dev, command-line flags)",
    "  solution : prfx_crm_Core (unmanaged)",
    "  az user  : dev@contoso.com (tenant tenant-1)",
    "",
@@ -257,7 +315,7 @@
    "STATUS: changes-pending",
    "PLAN FILE: <root>/.dv-metadata/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): dvac metadata apply <root>/dataverse/metadata --plan-file <root>/.dv-metadata/plan.json --env-url <url>/ --stage DEV --tenant tenant-1",
+   "NEXT (only after the user confirms): npx --no-install dvac metadata apply <root>/dataverse/metadata --plan-file <root>/.dv-metadata/plan.json --env-url <url>/ --stage DEV --tenant tenant-1",
    ""
   ],
   "err": [
@@ -306,6 +364,7 @@
     "  \"created\": \"\",",
     "  \"env_url\": \"<url>\",",
     "  \"env_source\": \"command-line flags\",",
+    "  \"env_stage\": \"dev\",",
     "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
     "  \"solution\": \"prfx_crm_Core\",",
     "  \"model_dir\": \"<root>/dataverse/metadata\",",
@@ -520,7 +579,7 @@
    "dvac metadata doctor",
    "  ✓ Node.js",
    "  ✓ Azure CLI (az) on PATH",
-   "  ✗ dev guard",
+   "  ✗ environment",
    "      → the dev URL from <root>/.env.dev is the same as in .env.prod — refusing to run",
    ""
   ],
@@ -553,23 +612,6 @@
    ],
    ".env.prod": null
   }
- },
- {
-  "command": "metadata plan <model>",
-  "code": 1,
-  "out": [
-   "",
-   "STATUS: error",
-   "REASON: the target must be declared as stage 'dev' (found '' in environment variables) — refusing to run",
-   "FIX: change what the reason names, then re-run plan — never work around the guard",
-   ""
-  ],
-  "err": [
-   ""
-  ],
-  "waits": [],
-  "requests": [],
-  "files": {}
  },
  {
   "command": "metadata plan <model>",
@@ -634,6 +676,83 @@
     "  \"created\": \"\",",
     "  \"env_url\": \"<url>\",",
     "  \"env_source\": \"environment variables\",",
+    "  \"env_stage\": null,",
+    "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
+    "  \"solution\": \"prfx_crm_Core\",",
+    "  \"model_dir\": \"<root>/dataverse/metadata\",",
+    "  \"model_hash\": \"f3870e7893a3fbd9a656345c3791abd6c02f193c4ca91feebd8e7c147369af6b\",",
+    "  \"actions\": [],",
+    "  \"blocked\": [],",
+    "  \"unmanaged\": [],",
+    "  \"double_confirmation\": []",
+    "}"
+   ]
+  }
+ },
+ {
+  "command": "metadata plan <model>",
+  "code": 0,
+  "out": [
+   "Dataverse metadata plan",
+   "  env      : <url> (dev, environment variables)",
+   "  solution : prfx_crm_Core (unmanaged)",
+   "  az user  : dev@contoso.com (tenant tenant-1)",
+   "",
+   "Summary: 0 to create, 0 to update, 0 blocked, 0 unmanaged.",
+   "No changes — the environment matches the model.",
+   "",
+   "STATUS: no-changes",
+   "PLAN FILE: <root>/.dv-metadata/plan.json",
+   "DOUBLE CONFIRMATION: none",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/solutioncomponents?$select=objectid,componenttype&$filter=_solutionid_value%20eq%20sol-1%20and%20(componenttype%20eq%201%20or%20componenttype%20eq%209) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/GlobalOptionSetDefinitions?$select=Name,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/GlobalOptionSetDefinitions(00000000-0000-0000-0000-000000000001) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/GlobalOptionSetDefinitions(00000000-0000-0000-0000-000000000002) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/GlobalOptionSetDefinitions(00000000-0000-0000-0000-000000000003) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions?$select=LogicalName,MetadataId&$filter=IsCustomEntity%20eq%20true | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')?$select=MetadataId,LogicalName,DisplayName,DisplayCollectionName,Description,OwnershipType,IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType&$skiptoken=7 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName,MaxLength,FormatName | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.IntegerAttributeMetadata?$select=LogicalName,MinValue,MaxValue | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.DecimalAttributeMetadata?$select=LogicalName,MinValue,MaxValue,Precision | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName,DefaultValue&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName,DefaultFormValue&$expand=GlobalOptionSet($select=Name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName,DefaultFormValue&$expand=GlobalOptionSet($select=Name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.MemoAttributeMetadata?$select=LogicalName,MaxLength | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.DateTimeAttributeMetadata?$select=LogicalName,Format,DateTimeBehavior | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute,ReferencedEntity,CascadeConfiguration,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Keys?$select=SchemaName,LogicalName,KeyAttributes,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')?$select=MetadataId,LogicalName,DisplayName,DisplayCollectionName,Description,OwnershipType,IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType&$skiptoken=7 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName,MaxLength,FormatName | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName,Targets | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName,DefaultFormValue&$expand=GlobalOptionSet($select=Name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.DecimalAttributeMetadata?$select=LogicalName,MinValue,MaxValue,Precision,FormulaDefinition | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.DateTimeAttributeMetadata?$select=LogicalName,Format,DateTimeBehavior | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName,DefaultValue&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.FileAttributeMetadata?$select=LogicalName,MaxSizeInKB | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute,ReferencedEntity,CascadeConfiguration,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Keys?$select=SchemaName,LogicalName,KeyAttributes,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/RetrieveProvisionedLanguages() | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata"
+  ],
+  "files": {
+   ".dv-metadata/plan.json": [
+    "{",
+    "  \"plan_version\": 3,",
+    "  \"created\": \"\",",
+    "  \"env_url\": \"<url>\",",
+    "  \"env_source\": \"environment variables\",",
+    "  \"env_stage\": \"dev\",",
     "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
     "  \"solution\": \"prfx_crm_Core\",",
     "  \"model_dir\": \"<root>/dataverse/metadata\",",
@@ -652,8 +771,8 @@
   "out": [
    "",
    "STATUS: error",
-   "REASON: no dev environment given",
-   "FIX: ask the user for the dev environment URL and tenant, then provide the dev environment with --env-url <url> --stage dev [--tenant <id>], or the DATAVERSE_URL / ENVIRONMENT_STAGE=dev / TENANT_ID environment variables, or a <repo-root>/.env.dev file with the same keys",
+   "REASON: no environment given for stage 'dev'",
+   "FIX: ask the user for the URL of that environment, then provide the target with --stage <stage> --env-url <url> [--tenant <id>], or the DATAVERSE_URL / ENVIRONMENT_STAGE / TENANT_ID environment variables, or a <repo-root>/.env.<stage> file with the same keys",
    ""
   ],
   "err": [
@@ -664,5 +783,141 @@
   "files": {
    ".env.dev": null
   }
+ },
+ {
+  "command": "metadata plan <model> --stage sandbox",
+  "code": 0,
+  "out": [
+   "Dataverse metadata plan",
+   "  env      : <url> (sandbox, <root>/.env.sandbox)",
+   "  solution : prfx_crm_Core (unmanaged)",
+   "  az user  : dev@contoso.com (tenant tenant-1)",
+   "",
+   "Summary: 0 to create, 0 to update, 0 blocked, 0 unmanaged.",
+   "No changes — the environment matches the model.",
+   "",
+   "STATUS: no-changes",
+   "PLAN FILE: <root>/.dv-metadata/plan.json",
+   "DOUBLE CONFIRMATION: none",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/solutioncomponents?$select=objectid,componenttype&$filter=_solutionid_value%20eq%20sol-1%20and%20(componenttype%20eq%201%20or%20componenttype%20eq%209) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/GlobalOptionSetDefinitions?$select=Name,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/GlobalOptionSetDefinitions(00000000-0000-0000-0000-000000000001) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/GlobalOptionSetDefinitions(00000000-0000-0000-0000-000000000002) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/GlobalOptionSetDefinitions(00000000-0000-0000-0000-000000000003) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions?$select=LogicalName,MetadataId&$filter=IsCustomEntity%20eq%20true | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')?$select=MetadataId,LogicalName,DisplayName,DisplayCollectionName,Description,OwnershipType,IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType&$skiptoken=7 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName,MaxLength,FormatName | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.IntegerAttributeMetadata?$select=LogicalName,MinValue,MaxValue | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.DecimalAttributeMetadata?$select=LogicalName,MinValue,MaxValue,Precision | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName,DefaultValue&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName,DefaultFormValue&$expand=GlobalOptionSet($select=Name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName,DefaultFormValue&$expand=GlobalOptionSet($select=Name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.MemoAttributeMetadata?$select=LogicalName,MaxLength | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.DateTimeAttributeMetadata?$select=LogicalName,Format,DateTimeBehavior | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute,ReferencedEntity,CascadeConfiguration,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Keys?$select=SchemaName,LogicalName,KeyAttributes,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')?$select=MetadataId,LogicalName,DisplayName,DisplayCollectionName,Description,OwnershipType,IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType&$skiptoken=7 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName,MaxLength,FormatName | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName,Targets | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName,DefaultFormValue&$expand=GlobalOptionSet($select=Name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.DecimalAttributeMetadata?$select=LogicalName,MinValue,MaxValue,Precision,FormulaDefinition | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.DateTimeAttributeMetadata?$select=LogicalName,Format,DateTimeBehavior | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName,DefaultValue&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.FileAttributeMetadata?$select=LogicalName,MaxSizeInKB | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute,ReferencedEntity,CascadeConfiguration,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Keys?$select=SchemaName,LogicalName,KeyAttributes,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/RetrieveProvisionedLanguages() | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata"
+  ],
+  "files": {
+   ".dv-metadata/plan.json": [
+    "{",
+    "  \"plan_version\": 3,",
+    "  \"created\": \"\",",
+    "  \"env_url\": \"<url>\",",
+    "  \"env_source\": \"<root>/.env.sandbox\",",
+    "  \"env_stage\": \"sandbox\",",
+    "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
+    "  \"solution\": \"prfx_crm_Core\",",
+    "  \"model_dir\": \"<root>/dataverse/metadata\",",
+    "  \"model_hash\": \"f3870e7893a3fbd9a656345c3791abd6c02f193c4ca91feebd8e7c147369af6b\",",
+    "  \"actions\": [],",
+    "  \"blocked\": [],",
+    "  \"unmanaged\": [],",
+    "  \"double_confirmation\": []",
+    "}"
+   ],
+   ".env.sandbox": [
+    "ENVIRONMENT_STAGE=sandbox",
+    "DATAVERSE_URL=<url>",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "metadata doctor <model> --stage sandbox --min-cli 1.0.0",
+  "code": 0,
+  "out": [
+   "dvac metadata doctor",
+   "  ✓ dvac 1.0.0 suits the skills (written for 1.0.0)",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "  ✓ environment: sandbox — <root>/.env.sandbox → <url>",
+   "  ✓ az session: dev@contoso.com (tenant tenant-1)",
+   "  ✓ access token for the sandbox environment",
+   "  ✓ WhoAmI: user user-1",
+   "  ✓ solution 'prfx_crm_Core' exists and is unmanaged",
+   "  ✓ languages provisioned: 1033",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/RetrieveProvisionedLanguages() | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata"
+  ],
+  "files": {}
+ },
+ {
+  "command": "metadata doctor <model> --stage sandbox --min-cli 99.0.0",
+  "code": 1,
+  "out": [
+   "dvac metadata doctor",
+   "  ✗ dvac 1.0.0 suits the skills (written for 99.0.0)",
+   "      → update the CLI in the package.json of the project to 99.0.0 or later",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "  ✓ environment: sandbox — <root>/.env.sandbox → <url>",
+   "  ✓ az session: dev@contoso.com (tenant tenant-1)",
+   "  ✓ access token for the sandbox environment",
+   "  ✓ WhoAmI: user user-1",
+   "  ✓ solution 'prfx_crm_Core' exists and is unmanaged",
+   "  ✓ languages provisioned: 1033",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/RetrieveProvisionedLanguages() | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata"
+  ],
+  "files": {}
  }
 ]

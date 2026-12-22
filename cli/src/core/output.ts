@@ -92,7 +92,7 @@ function windowsQuote(arg: string): string {
   return `"${arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`;
 }
 
-/** The exact command to type, for the NEXT line. */
+/** The exact command to type, for the NEXT line: the version the project pins, never a download. */
 export function commandLine(...args: string[]): string {
-  return ['dvac', ...args].map(process.platform === 'win32' ? windowsQuote : posixQuote).join(' ');
+  return ['npx', '--no-install', 'dvac', ...args].map(process.platform === 'win32' ? windowsQuote : posixQuote).join(' ');
 }

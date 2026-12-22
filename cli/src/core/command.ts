@@ -15,12 +15,15 @@ export interface Domain {
   commands: Record<string, Command>;
 }
 
-/** The environment options of the tools that only run against dev. */
-export const DEV_ENV_OPTIONS: readonly OptionSpec[] = [
-  { flag: '--env-url', type: 'text', help: 'Dataverse URL of the dev environment (overrides DATAVERSE_URL and .env.dev)' },
-  { flag: '--stage', type: 'text', help: "declared stage of that environment — must be 'dev'" },
+/** The environment options of the tools that work on a solution. */
+export const ENV_OPTIONS: readonly OptionSpec[] = [
+  { flag: '--env-url', type: 'text', help: 'Dataverse URL of the environment (overrides DATAVERSE_URL and .env.<stage>)' },
+  { flag: '--stage', type: 'text', help: 'stage of that environment: reads .env.<stage> (default .env.dev)' },
   { flag: '--tenant', type: 'text', help: 'Entra tenant id used for the az token' },
 ];
+
+/** Given by the skills, which are installed apart from the CLI. */
+export const MIN_CLI: OptionSpec = { flag: '--min-cli', type: 'text', help: 'version of dvac the caller was written for' };
 
 export const envFlags = (args: Args): EnvFlags => ({
   url: args.text('env-url'), stage: args.text('stage'), tenant: args.text('tenant'),

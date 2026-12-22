@@ -428,7 +428,7 @@
    "Written: 1 file(s). Next: plan.",
    "",
    "STATUS: written",
-   "NEXT (only after the user confirms): dvac plugins plan <root>/src",
+   "NEXT (only after the user confirms): npx --no-install dvac plugins plan <root>/src",
    ""
   ],
   "err": [
@@ -438,7 +438,7 @@
   "requests": [],
   "files": {
    "src/Legacy.Plugins/Legacy.Plugins.dv.plugin.yaml": [
-    "# yaml-language-server: $schema=<path to dvac-plugins>/references/schemas/plugin.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json",
     "# Imported from the unpacked solution — review it, then run validate and plan.",
     "version: '1.0'",
     "publisher:",
@@ -523,7 +523,7 @@
    "Written: 2 file(s). Next: plan.",
    "",
    "STATUS: written",
-   "NEXT (only after the user confirms): dvac plugins plan <root>",
+   "NEXT (only after the user confirms): npx --no-install dvac plugins plan <root>",
    ""
   ],
   "err": [
@@ -533,7 +533,7 @@
   "requests": [],
   "files": {
    "dataverse/plugins/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml": [
-    "# yaml-language-server: $schema=<path to dvac-plugins>/references/schemas/plugin.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json",
     "# Imported from the unpacked solution — review it, then run validate and plan.",
     "version: '1.0'",
     "publisher:",
@@ -588,7 +588,7 @@
     ""
    ],
    "dataverse/plugins/Legacy.Plugins/Legacy.Plugins.dv.plugin.yaml": [
-    "# yaml-language-server: $schema=<path to dvac-plugins>/references/schemas/plugin.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json",
     "# Imported from the unpacked solution — review it, then run validate and plan.",
     "version: '1.0'",
     "publisher:",

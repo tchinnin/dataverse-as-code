@@ -2,7 +2,7 @@
 import { checkSolution } from '../core/api.ts';
 import type { Args } from '../core/args.ts';
 import { envFlags } from '../core/command.ts';
-import { devEnvironment, findRepoRoot } from '../core/env.ts';
+import { targetEnvironment, findRepoRoot } from '../core/env.ts';
 import { ExitError } from '../core/errors.ts';
 import { plainPath, writeNativeText } from '../core/files.ts';
 import { green, print } from '../core/output.ts';
@@ -14,7 +14,7 @@ import { PARAM_SECTIONS, defaultMessageProperty, stepName } from './model.ts';
 import type { CustomApi, Image, Param, Section, Step, UnitKind } from './model.ts';
 import { readCustomApi, readUnit } from './server.ts';
 
-export const SCHEMA_LINE = '# yaml-language-server: $schema=<path to dvac-plugins>/references/schemas/plugin.schema.json\n';
+export const SCHEMA_LINE = '# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json\n';
 
 /** Steps and Custom APIs with every field, as the server and the unpacked solutions hold them. */
 export type FullStep = Required<Omit<Step, 'images'>> & { images: Map<string, Image> };
@@ -113,7 +113,7 @@ export function exportDocument({ kind, name, id, solution, prefix, steps, apis }
 }
 
 export async function exportCommand(args: Args, open: Connect): Promise<number> {
-  const env = devEnvironment(findRepoRoot(process.cwd()), envFlags(args));
+  const env = targetEnvironment(findRepoRoot(process.cwd()), envFlags(args));
   const api = open(env);
   const solution = args.need('solution');
   await checkSolution(api, solution);

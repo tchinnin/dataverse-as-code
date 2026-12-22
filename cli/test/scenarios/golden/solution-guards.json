@@ -5,7 +5,7 @@
   "out": [
    "",
    "STATUS: error",
-   "REASON: solution 'prfx_crm_Core' is MANAGED in <url> — this is not a dev environment. Changes are only allowed on an unmanaged dev solution.",
+   "REASON: solution 'prfx_crm_Core' is MANAGED in <url> — refusing to run. Customizations only change in the environment where their solution is unmanaged.",
    "FIX: change what the reason names, then re-run plan — never work around the guard",
    ""
   ],
@@ -215,12 +215,12 @@
    "dvac metadata doctor",
    "  ✓ Node.js",
    "  ✓ Azure CLI (az) on PATH",
-   "  ✓ dev guard: <root>/.env.dev → <url>",
+   "  ✓ environment: dev — <root>/.env.dev → <url>",
    "  ✓ az session: dev@contoso.com (tenant tenant-1)",
    "  ✓ access token for the dev environment",
    "  ✓ WhoAmI: user user-1",
    "  ✗ Dataverse access",
-   "      → solution 'prfx_crm_Core' is MANAGED in <url> — this is not a dev environment. Changes are only allowed on an unmanaged dev solution.",
+   "      → solution 'prfx_crm_Core' is MANAGED in <url> — refusing to run. Customizations only change in the environment where their solution is unmanaged.",
    ""
   ],
   "err": [

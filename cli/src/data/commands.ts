@@ -2,10 +2,10 @@
 import * as path from 'node:path';
 import type { Api } from '../core/api.ts';
 import type { Args, OptionSpec } from '../core/args.ts';
-import { envFlags } from '../core/command.ts';
+import { MIN_CLI, envFlags } from '../core/command.ts';
 import type { Domain } from '../core/command.ts';
 import { checkAccess, startDoctor } from '../core/doctor.ts';
-import { findRepoRoot } from '../core/env.ts';
+import { DEV, findRepoRoot } from '../core/env.ts';
 import type { EnvFlags } from '../core/env.ts';
 import { ExitError, GuardError } from '../core/errors.ts';
 import { isDir, plainPath, resolvePath, writeNativeText } from '../core/files.ts';
@@ -17,7 +17,7 @@ import { connect, printValidation } from '../core/reconcile.ts';
 import type { Connect } from '../core/reconcile.ts';
 import { Applier, ApplyFailure, BATCH_SIZE, RowFailure, UnknownOutcome, stepsOf } from './apply.ts';
 import { diff, doubleConfirmation } from './diff.ts';
-import { DEV, stageEnvironment } from './environment.ts';
+import { stageEnvironment } from './environment.ts';
 import type { StageEnvironment } from './environment.ts';
 import { compose, findDataRoot } from './model.ts';
 import type { Model } from './model.ts';
@@ -29,7 +29,6 @@ import { validatePath, validateRoot } from './validate.ts';
 
 const DOMAIN = 'data';
 const PLAN_FOLDER = '.dv-data';
-/** 1 was the last one of dv_data.py: a plan written by the one is stale for the other. */
 const PLAN_VERSION = 2;
 
 const open = connect({ domain: DOMAIN, debugVariable: 'DV_DATA_DEBUG' });
@@ -198,7 +197,7 @@ async function write(api: Api, plan: DataPlan, batchSize: number | undefined): P
 }
 
 async function doctorCommand(args: Args): Promise<number> {
-  const { line, exitCode } = startDoctor(DOMAIN);
+  const { line, exitCode } = startDoctor(DOMAIN, args.text('min-cli'));
   const given = args.text('data');
   const root = given ? findDataRoot(given) : null;
   let env: StageEnvironment;
@@ -210,7 +209,7 @@ async function doctorCommand(args: Args): Promise<number> {
     line(false, 'stage guard', error.message);
     return 1;
   }
-  await checkAccess(env, env.stage, open, line, async (api) => {
+  await checkAccess(env, open, line, async (api) => {
     const who = await api.get('WhoAmI');
     line(true, `WhoAmI: user ${str(get(who, 'UserId'))}, organization ${str(get(who, 'OrganizationId'))}`);
     if (root === null || !isDir(root)) return;
@@ -241,7 +240,7 @@ export const data: Domain = {
       spec: {
         help: 'check tooling, az session, stage guard, tables and keys',
         positionals: [{ name: 'data', count: 'optional', help: 'data dir (enables the table and key checks)' }],
-        options: TARGET_OPTIONS,
+        options: [...TARGET_OPTIONS, MIN_CLI],
       },
       run: doctorCommand,
       footer: true,

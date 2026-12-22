@@ -26,7 +26,7 @@ interface State {
 export const tool = folderTool<Model, State, Action, Blocked, Unmanaged>({
   domain: 'metadata',
   debugVariable: 'DV_METADATA_DEBUG',
-  planVersion: 3, // 2 was the last one of dv_metadata.py
+  planVersion: 3,
   metaFile: META_FILE,
   files: (dir) => [path.join(dir, META_FILE), path.join(dir, CHOICES_FILE), ...tableFiles(dir)],
   validate: validateModel,

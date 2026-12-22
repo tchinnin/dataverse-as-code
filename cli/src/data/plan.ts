@@ -1,7 +1,7 @@
 /** The plan of a stage: what it holds, how it is shown, and what the user types to apply it. */
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
-import { normaliseUrl } from '../core/env.ts';
+import { DEV, normaliseUrl } from '../core/env.ts';
 import { dumps } from '../core/json.ts';
 import type { Json } from '../core/json.ts';
 import { bold, green, grey, print, red, yellow } from '../core/output.ts';
@@ -9,10 +9,9 @@ import type { PlanHeader } from '../core/plan.ts';
 import { get, str, truthy } from '../core/python.ts';
 import type { Dict, Value } from '../core/python.ts';
 import type { Action, DataDiff, Op } from './diff.ts';
-import { DEV } from './environment.ts';
 import { baseFiles, overlayFiles, shownPath } from './model.ts';
 
-export type DataPlan = PlanHeader & DataDiff & {
+export type DataPlan = Omit<PlanHeader, 'env_stage'> & DataDiff & {
   stage: string;
   org_id: Value;
   org_name: Value;

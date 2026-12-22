@@ -346,6 +346,10 @@ const METADATA: readonly Scenario[] = [
       delete w.env.ENVIRONMENT_STAGE;
       fs.rmSync(path.join(w.root, '.env.dev'));
       await w.run(PLAN);
+      w.write('../../.env.sandbox', `ENVIRONMENT_STAGE=sandbox\nDATAVERSE_URL=${url}\n`);
+      await w.run(`${PLAN} --stage sandbox`);
+      await w.run('metadata doctor <model> --stage sandbox --min-cli 1.0.0');
+      await w.run('metadata doctor <model> --stage sandbox --min-cli 99.0.0');
     },
   },
   {

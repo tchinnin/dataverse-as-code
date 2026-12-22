@@ -2,6 +2,7 @@
 import { dumps } from '../core/json.ts';
 import type { Json } from '../core/json.ts';
 import { bold, green, grey, print, red, yellow } from '../core/output.ts';
+import { environmentLabel } from '../core/plan.ts';
 import type { Plan } from '../core/plan.ts';
 import type { Action, Blocked, Unmanaged } from './diff.ts';
 
@@ -37,7 +38,7 @@ function renderAction(a: Action): void {
 
 export function renderPlan(plan: Plan<Action, Blocked, Unmanaged>): void {
   print(bold('Dataverse security plan'));
-  print(`  env      : ${plan.env_url} (${plan.env_source})`);
+  print(`  env      : ${environmentLabel(plan)}`);
   print(`  solution : ${plan.solution} (unmanaged)`);
   if (plan.az_account) print(`  az user  : ${plan.az_account}`);
   const { actions, blocked, unmanaged } = plan;

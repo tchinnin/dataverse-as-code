@@ -3,7 +3,7 @@
   "command": "plugins export --solution prfx_crm_Core --package prfx_Contoso.Crm.Plugins",
   "code": 0,
   "out": [
-   "# yaml-language-server: $schema=<path to dvac-plugins>/references/schemas/plugin.schema.json",
+   "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json",
    "# Exported from <url> — review it, then run validate and plan.",
    "version: '1.0'",
    "publisher:",
@@ -237,7 +237,7 @@
   ],
   "files": {
    "out/legacy.dv.plugin.yaml": [
-    "# yaml-language-server: $schema=<path to dvac-plugins>/references/schemas/plugin.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json",
     "# Exported from <url> — review it, then run validate and plan.",
     "version: '1.0'",
     "publisher:",
@@ -292,7 +292,7 @@
   ],
   "files": {
    "legacy.dv.plugin.yaml": [
-    "# yaml-language-server: $schema=<path to dvac-plugins>/references/schemas/plugin.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json",
     "# Exported from <url> — review it, then run validate and plan.",
     "version: '1.0'",
     "publisher:",
@@ -349,7 +349,7 @@
   "command": "plugins export --solution prfx_crm_Core --package prfx_Contoso.Crm.Plugins --env-url <url> --stage dev",
   "code": 0,
   "out": [
-   "# yaml-language-server: $schema=<path to dvac-plugins>/references/schemas/plugin.schema.json",
+   "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json",
    "# Exported from <url> — review it, then run validate and plan.",
    "version: '1.0'",
    "publisher:",

@@ -99,7 +99,7 @@ export function diff(model: Model, server: ServerState): PlanDiff<Action, Blocke
       continue;
     }
     if (have.managed || !have.customizable) {
-      const reason = 'role is managed or not customizable — this tool only manages roles created in the dev environment';
+      const reason = 'role is managed or not customizable — this tool only manages roles that are unmanaged in the environment';
       blocked.push({ kind: 'role', role: name, name, reason });
       continue;
     }

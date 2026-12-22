@@ -19,13 +19,13 @@ describe('dvac-metadata TestRuntime', () => {
   test('test_footer_lists_status_plan_file_confirmations_and_next', async () => {
     const { out } = await capture(() => { printStatus('changes-pending', {
         planFile: '/r/.dv-metadata/plan.json', confirmations: ['create organization-owned table X'],
-        next: 'dvac metadata apply',
+        next: 'npx --no-install dvac metadata apply',
       }); },
     );
     assert.equal(
       out,
       '\nSTATUS: changes-pending\nPLAN FILE: /r/.dv-metadata/plan.json\nDOUBLE CONFIRMATION:\n' +
-        '  - create organization-owned table X\nNEXT (only after the user confirms): dvac metadata apply\n',
+        '  - create organization-owned table X\nNEXT (only after the user confirms): npx --no-install dvac metadata apply\n',
     );
   });
 
@@ -62,7 +62,7 @@ describe('dvac-metadata TestRuntime', () => {
   test('test_command_line_is_absolute_and_quoted', () => {
     assert.equal(
       commandLine('metadata', 'apply', '/a b/model'),
-      windows ? 'dvac metadata apply "/a b/model"' : "dvac metadata apply '/a b/model'",
+      windows ? 'npx --no-install dvac metadata apply "/a b/model"' : "npx --no-install dvac metadata apply '/a b/model'",
     );
   });
 
@@ -97,7 +97,7 @@ describe('dvac-metadata TestRuntime', () => {
     assert.ok(out.includes(`PLAN FILE: ${file}\n`));
     assert.match(
       out,
-      /NEXT \(only after the user confirms\): dvac metadata apply .* --plan-file .* --env-url https:\/\/a-dev\.crm4\.dynamics\.com --stage dev\n/,
+      /NEXT \(only after the user confirms\): npx --no-install dvac metadata apply .* --plan-file .* --env-url https:\/\/a-dev\.crm4\.dynamics\.com --stage dev\n/,
     );
     assert.ok(fs.existsSync(file));
     assert.equal((await plan('--detailed-exitcode')).code, 2);

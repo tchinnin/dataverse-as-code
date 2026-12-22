@@ -4,7 +4,7 @@
   "code": 0,
   "out": [
    "Dataverse plug-in plan",
-   "  env      : <url> (<root>/.env.dev)",
+   "  env      : <url> (dev, <root>/.env.dev)",
    "  az user  : dev@contoso.com (tenant tenant-1)",
    "  package  : prfx_Contoso.Crm.Plugins → prfx_crm_Core (unmanaged)  src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml",
    "             src/Contoso.Crm.Plugins/bin/Release/prfx_Contoso.Crm.Plugins.1.0.10.nupkg  sha256 864601926b0b",
@@ -29,7 +29,7 @@
    "STATUS: changes-pending",
    "PLAN FILE: <root>/.dv-plugin/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): dvac plugins apply <root>/src --plan-file <root>/.dv-plugin/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac plugins apply <root>/src --plan-file <root>/.dv-plugin/plan.json",
    ""
   ],
   "err": [
@@ -66,6 +66,7 @@
     "  \"created\": \"\",",
     "  \"env_url\": \"<url>\",",
     "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"env_stage\": \"dev\",",
     "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
     "  \"units\": [",
     "    {",
@@ -519,7 +520,7 @@
   "code": 0,
   "out": [
    "Dataverse plug-in plan",
-   "  env      : <url> (<root>/.env.dev)",
+   "  env      : <url> (dev, <root>/.env.dev)",
    "  az user  : dev@contoso.com (tenant tenant-1)",
    "  package  : prfx_Contoso.Crm.Plugins → prfx_crm_Core (unmanaged)  src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml",
    "             src/Contoso.Crm.Plugins/bin/Release/prfx_Contoso.Crm.Plugins.1.0.10.nupkg  sha256 864601926b0b",
@@ -568,6 +569,7 @@
     "  \"created\": \"\",",
     "  \"env_url\": \"<url>\",",
     "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"env_stage\": \"dev\",",
     "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
     "  \"units\": [",
     "    {",
@@ -607,7 +609,7 @@
   "code": 0,
   "out": [
    "Dataverse plug-in plan",
-   "  env      : <url> (<root>/.env.dev)",
+   "  env      : <url> (dev, <root>/.env.dev)",
    "  az user  : dev@contoso.com (tenant tenant-1)",
    "  package  : prfx_Contoso.Crm.Plugins → prfx_crm_Core (unmanaged)  src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml",
    "             src/Contoso.Crm.Plugins/bin/Release/prfx_Contoso.Crm.Plugins.1.1.0.nupkg  sha256 903afc1d3415",
@@ -622,7 +624,7 @@
    "STATUS: changes-pending",
    "PLAN FILE: <root>/.dv-plugin/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): dvac plugins apply <root>/src --plan-file <root>/.dv-plugin/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac plugins apply <root>/src --plan-file <root>/.dv-plugin/plan.json",
    ""
   ],
   "err": [
@@ -659,6 +661,7 @@
     "  \"created\": \"\",",
     "  \"env_url\": \"<url>\",",
     "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"env_stage\": \"dev\",",
     "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
     "  \"units\": [",
     "    {",
@@ -720,7 +723,7 @@
    "1/1 change(s) applied.",
    "Post-apply check FAILED — the environment still differs from the model after apply (read with Consistency: Strong). Remaining differences:",
    "Dataverse plug-in plan",
-   "  env      : <url> (<root>/.env.dev)",
+   "  env      : <url> (dev, <root>/.env.dev)",
    "  az user  : dev@contoso.com (tenant tenant-1)",
    "  package  : prfx_Contoso.Crm.Plugins → prfx_crm_Core (unmanaged)  src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml",
    "             src/Contoso.Crm.Plugins/bin/Release/prfx_Contoso.Crm.Plugins.1.1.0.nupkg  sha256 903afc1d3415",
@@ -798,7 +801,7 @@
   "code": 0,
   "out": [
    "Dataverse plug-in plan",
-   "  env      : <url> (<root>/.env.dev)",
+   "  env      : <url> (dev, <root>/.env.dev)",
    "  az user  : dev@contoso.com (tenant tenant-1)",
    "  package  : prfx_Contoso.Crm.Plugins → prfx_crm_Core (unmanaged)  src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml",
    "             src/Contoso.Crm.Plugins/bin/Release/prfx_Contoso.Crm.Plugins.1.1.0.nupkg  sha256 903afc1d3415",
@@ -853,6 +856,7 @@
     "  \"created\": \"\",",
     "  \"env_url\": \"<url>\",",
     "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"env_stage\": \"dev\",",
     "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
     "  \"units\": [",
     "    {",

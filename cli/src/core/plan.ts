@@ -22,6 +22,7 @@ export type PlanHeader = {
   created: string;
   env_url: string;
   env_source: string;
+  env_stage: string | null;
   az_account: string;
 };
 
@@ -32,6 +33,10 @@ export type Plan<A, B, U> = PlanHeader & PlanDiff<A, B, U> & {
   model_hash: string;
   double_confirmation: string[];
 };
+
+/** Where a plan was computed, as shown to the user. */
+export const environmentLabel = ({ env_url: url, env_stage: stage, env_source: source }: PlanHeader): string =>
+  `${url} (${stage === null ? '' : `${stage}, `}${source})`;
 
 /** What must not have changed between the plan and the apply. `target`: the field that says what
  * the plan is about. */
