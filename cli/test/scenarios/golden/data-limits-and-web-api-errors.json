@@ -75,6 +75,7 @@
     "  \"stage\": \"dev\",",
     "  \"env_url\": \"<url>\",",
     "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"typed_confirmation\": false,",
     "  \"org_id\": \"org-1\",",
     "  \"org_name\": null,",
     "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",

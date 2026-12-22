@@ -49,7 +49,7 @@ DOUBLE CONFIRMATION: none      # or one "  - <item>" line per item to confirm tw
 NEXT (only after the user confirms): npx --no-install dvac plugins apply /repo/dataverse/plugins/Contoso.Crm.Plugins --plan-file /repo/.dv-plugin/plan.json
 ```
 
-- `NEXT` is the exact command to run after the user confirms, with absolute paths and the environment flags of the `plan` run.
+- `NEXT` is the exact command to run after the user confirms, with paths relative to the folder where `plan` ran (the repo root) and the environment flags of the `plan` run.
 - On `STATUS: error` (or `stale-plan`, `blocked`), `REASON:` and `FIX:` replace `NEXT`. `FIX` names the next action — often a question for the user (environment URL, tenant). Before relaying an `az login`, check `az account list` for an existing session in the tenant (see `prerequisites.md`).
 - `--json` prints the plan as JSON instead, for CI.
 

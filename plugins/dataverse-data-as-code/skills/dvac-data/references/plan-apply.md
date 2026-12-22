@@ -58,7 +58,7 @@ DOUBLE CONFIRMATION: none      # or one "  - <item>" line per item to confirm tw
 NEXT (only after the user confirms): npx --no-install dvac data apply /repo/dataverse/data --plan-file /repo/.dv-data/<stage>/plan.json
 ```
 
-- `NEXT` is the exact command to run after the user confirms, with absolute paths and the environment flags of the `plan` run. Outside dev it ends with `--confirm-url <URL TYPED BY THE USER>` (and `--confirm-deletes <COUNT TYPED BY THE USER>` when rows are deleted): only the user types those values.
+- `NEXT` is the exact command to run after the user confirms, with paths relative to the folder where `plan` ran (the repo root) and the environment flags of the `plan` run. Outside dev it ends with `--confirm-url <URL TYPED BY THE USER>` (and `--confirm-deletes <COUNT TYPED BY THE USER>` when rows are deleted): only the user types those values.
 - On `STATUS: error` (or `stale-plan`, `blocked`), `REASON:` and `FIX:` replace `NEXT`. `FIX` names the next action — often a question for the user (environment URL, tenant). Before relaying an `az login`, check `az account list` for an existing session in the tenant (see `prerequisites.md`).
 - `--json` prints the plan as JSON instead, for CI.
 
@@ -130,6 +130,8 @@ A blocked item is never run. The plan exits with `1`, and `apply` refuses any pl
 `apply` recomputes the plan and compares its stage, environment URL, organization id, actions, blocked items and bypass list with the saved file. If anything differs (the model, a server row, a registered step, the target), it aborts. Run `plan` again, have the user confirm again, and apply the new file.
 
 ## Confirmation outside dev
+
+Dev is the environment whose URL the project's `.env.dev` declares. Any other target is confirmed, whatever its stage is called: `--stage dev --env-url <another URL>` asks for the typed URL too, and so does a project without `.env.dev`.
 
 When the stage is not `dev`, `apply` also requires:
 

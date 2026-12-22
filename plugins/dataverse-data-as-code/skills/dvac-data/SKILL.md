@@ -92,7 +92,7 @@ Never run `apply` without a plan the user has just seen, and never edit the `NEX
 ## Safety model
 
 - **Every stage, guarded.** The tool refuses to run unless the source declares the requested stage, the URL differs from every other `.env.<stage>` file, and the plan's organization id matches at apply. There is no flag to override the guard.
-- **Typed confirmation outside dev.** `apply` refuses a non-dev stage unless `--confirm-url` equals the environment URL and, when the plan deletes rows, `--confirm-deletes` equals their count. Both values come from the user, never from the agent.
+- **Typed confirmation outside dev.** `apply` refuses a non-dev stage unless `--confirm-url` equals the environment URL and, when the plan deletes rows, `--confirm-deletes` equals their count. Both values come from the user, never from the agent. Dev means the URL of the project's `.env.dev`: a stage named `dev` with any other URL (`--env-url`, environment variables) is confirmed the same way.
 - **No GUIDs, no write-back.** Rows are identified by an Active alternate key; the model files are never written by the tool.
 - **Never destructive by default.** `deletion: none` is the default. `deactivate` sets rows inactive (and reactivates rows that come back). `delete` deletes rows and is listed in the plan with its cascades; it needs a double confirmation. Both act only on rows inside `delete_filter` that are not in the files.
 - **Bypass with consent.** `bypass: [sync, async, flows]` skips custom plug-ins and classic workflows (needs `prvBypassCustomBusinessLogic`) and Power Automate flows. The plan lists what will not run.

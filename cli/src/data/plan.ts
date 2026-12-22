@@ -13,6 +13,8 @@ import { baseFiles, overlayFiles, shownPath } from './model.ts';
 
 export type DataPlan = Omit<PlanHeader, 'env_stage'> & DataDiff & {
   stage: string;
+  /** Apply asks the user to type the URL: the target isn't the dev environment of the project. */
+  typed_confirmation: boolean;
   org_id: Value;
   org_name: Value;
   data_dir: string;
@@ -36,15 +38,25 @@ export function canonical(plan: DataPlan | Dict): string {
 
 export const countOf = (actions: readonly { op: Op }[], op: Op): number => actions.filter((a) => a.op === op).length;
 
-/** Outside dev, the user types the URL of the environment, and the number of deletes. */
+type Confirmed = { stage: string; env_url: string; typed_confirmation?: boolean; actions: readonly { op: Op }[] };
+
+/** Whether apply asks the user to type the URL: always, unless the target is known to be dev. */
+export const needsTyping = ({ stage, typed_confirmation: typed }: Pick<Confirmed, 'stage' | 'typed_confirmation'>): boolean =>
+  typed ?? stage !== DEV;
+
+/** Why the target isn't taken for the dev environment. */
+const notDev = (stage: string): string =>
+  stage === DEV ? "this URL is not the one of the project's .env.dev" : `stage '${stage}' is not dev`;
+
+/** Outside the known dev environment, the user types the URL of the environment, and the number of deletes. */
 export function confirmationError(
-  { stage, env_url: url, actions }: { stage: string; env_url: string; actions: readonly { op: Op }[] },
-  confirmUrl: string | undefined, confirmDeletes: number | undefined,
+  plan: Confirmed, confirmUrl: string | undefined, confirmDeletes: number | undefined,
 ): string | null {
-  if (stage === DEV) return null;
+  const { stage, env_url: url, actions } = plan;
+  if (!needsTyping(plan)) return null;
   const deletes = countOf(actions, 'delete');
   if (normaliseUrl(confirmUrl) !== url) {
-    return `stage '${stage}' is not dev — apply needs the environment URL typed by the user. ` +
+    return `${notDev(stage)} — apply needs the environment URL typed by the user. ` +
       `Show them ${url}, ask them to type it, and pass exactly what they typed: --confirm-url <URL typed by the user>` +
       `${deletes ? ' --confirm-deletes <count typed by the user>' : ''}. Never fill it in yourself.`;
   }
@@ -116,8 +128,9 @@ export function renderPlan(plan: DataPlan): void {
   );
   if (blocked.length) return;
   if (!actions.length) print(green('No changes — the environment matches the model.'));
-  else if (stage !== DEV) {
+  else if (needsTyping(plan)) {
     const deletes = count('delete') ? `, and --confirm-deletes ${count('delete')} typed by the user` : '';
-    print(yellow(`Stage '${stage}' is not dev: apply needs --confirm-url with the URL typed by the user${deletes}.`));
+    const reason = notDev(stage);
+    print(yellow(`${reason.charAt(0).toUpperCase()}${reason.slice(1)}: apply needs --confirm-url with the URL typed by the user${deletes}.`));
   }
 }

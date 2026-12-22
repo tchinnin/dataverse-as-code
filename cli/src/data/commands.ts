@@ -5,7 +5,7 @@ import type { Args, OptionSpec } from '../core/args.ts';
 import { MIN_CLI, envFlags } from '../core/command.ts';
 import type { Domain } from '../core/command.ts';
 import { checkAccess, startDoctor } from '../core/doctor.ts';
-import { DEV, findRepoRoot } from '../core/env.ts';
+import { findRepoRoot } from '../core/env.ts';
 import type { EnvFlags } from '../core/env.ts';
 import { ExitError, GuardError } from '../core/errors.ts';
 import { isDir, plainPath, resolvePath } from '../core/files.ts';
@@ -17,11 +17,11 @@ import { connect, printValidation } from '../core/reconcile.ts';
 import type { Connect } from '../core/reconcile.ts';
 import { Applier, ApplyFailure, BATCH_SIZE, RowFailure, UnknownOutcome, stepsOf } from './apply.ts';
 import { diff, doubleConfirmation } from './diff.ts';
-import { stageEnvironment } from './environment.ts';
+import { isKnownDev, stageEnvironment } from './environment.ts';
 import type { StageEnvironment } from './environment.ts';
 import { compose, findDataRoot } from './model.ts';
 import type { Model } from './model.ts';
-import { canonical, confirmationError, countOf, hashModel, renderPlan } from './plan.ts';
+import { canonical, confirmationError, countOf, hashModel, needsTyping, renderPlan } from './plan.ts';
 import type { DataPlan } from './plan.ts';
 import { BYPASS_PRIVILEGE, hasBypassPrivilege, readServer, readTable, skipsCustomLogic, tableError } from './server.ts';
 import type { ServerState } from './server.ts';
@@ -46,7 +46,8 @@ function openModel(given: string, stage: string): { root: string; model: Model }
 }
 
 async function computePlan(given: string, flags: EnvFlags, connectTo: Connect): Promise<{ api: Api; plan: DataPlan }> {
-  const env = stageEnvironment(findRepoRoot(given), flags);
+  const repoRoot = findRepoRoot(given);
+  const env = stageEnvironment(repoRoot, flags);
   const { root, model } = openModel(given, env.stage);
   const api = connectTo(env);
   const who = await api.get('WhoAmI');
@@ -59,6 +60,7 @@ async function computePlan(given: string, flags: EnvFlags, connectTo: Connect): 
     stage: env.stage,
     env_url: env.url,
     env_source: env.source,
+    typed_confirmation: !isKnownDev(repoRoot, env),
     org_id: item(who, 'OrganizationId'),
     org_name: organization === null ? null : get(organization, 'name'),
     az_account: api.account(),
@@ -75,13 +77,14 @@ async function computePlan(given: string, flags: EnvFlags, connectTo: Connect): 
 
 /** Outside dev, the values that only the user types stay placeholders. */
 export function nextCommand(
-  given: string, { stage, actions }: Pick<DataPlan, 'stage' | 'actions'>, planFile: string, { url, tenant }: EnvFlags,
+  given: string, plan: Pick<DataPlan, 'stage' | 'actions'> & { typed_confirmation?: boolean }, planFile: string, { url, tenant }: EnvFlags,
 ): string {
+  const { stage, actions } = plan;
   const command = commandLine(
     DOMAIN, 'apply', resolvePath(given), '--stage', stage, '--plan-file', planFile,
     ...(url ? ['--env-url', url] : []), ...(tenant ? ['--tenant', tenant] : []),
   );
-  if (stage === DEV) return command;
+  if (!needsTyping(plan)) return command;
   return `${command} --confirm-url <URL TYPED BY THE USER>` +
     (countOf(actions, 'delete') ? ' --confirm-deletes <COUNT TYPED BY THE USER>' : '');
 }
