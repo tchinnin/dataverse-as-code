@@ -9,7 +9,7 @@ let model: SampleModel;
 beforeEach((t) => {
   model = new SampleModel(t as TestContext);
 });
-const run = (...options: string[]) => dvac('metadata', 'erd', model.dir, ...options);
+const run = (...options: string[]) => dvac('metadata', 'doc', model.dir, ...options);
 async function erd(...options: string[]): Promise<string> {
   const { code, out, err } = await run(...options);
   assert.equal(code, 0, err);
@@ -19,7 +19,7 @@ const includes = (text: string, part: string): void => { assert.ok(text.includes
 
 describe('dvac-metadata-docs TestErd', () => {
   test('test_example_is_up_to_date', async () => {
-    const { code, err } = await dvac('metadata', 'erd', SAMPLES, '--out', ERD_EXAMPLE, '--check');
+    const { code, err } = await dvac('metadata', 'doc', SAMPLES, '--out', ERD_EXAMPLE, '--check');
     assert.equal(code, 0, err);
   });
 

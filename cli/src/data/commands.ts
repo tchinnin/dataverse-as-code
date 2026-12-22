@@ -11,7 +11,7 @@ import { ExitError, GuardError } from '../core/errors.ts';
 import { isDir, plainPath, resolvePath } from '../core/files.ts';
 import { dumps } from '../core/json.ts';
 import { bold, commandLine, green, print, printError, printStatus, red } from '../core/output.ts';
-import { planExitCode, planStatus, readPlan, writePlan } from '../core/plan.ts';
+import { PLAN_ROOT, planExitCode, planStatus, readPlan, writePlan } from '../core/plan.ts';
 import { equal, get, item, str } from '../core/python.ts';
 import { connect, printValidation } from '../core/reconcile.ts';
 import type { Connect } from '../core/reconcile.ts';
@@ -28,10 +28,10 @@ import type { ServerState } from './server.ts';
 import { validatePath, validateRoot } from './validate.ts';
 
 const DOMAIN = 'data';
-const PLAN_FOLDER = '.dv-data';
+const PLAN_FOLDER = `${PLAN_ROOT}/data`;
 const PLAN_VERSION = 2;
 
-const open = connect({ domain: DOMAIN, debugVariable: 'DV_DATA_DEBUG' });
+const open = connect({ domain: DOMAIN, debugVariable: 'DVAC_DEBUG' });
 
 /** The valid model of a stage, with its folder. */
 function openModel(given: string, stage: string): { root: string; model: Model } {
@@ -90,13 +90,13 @@ export function nextCommand(
 }
 
 async function planCommand(args: Args): Promise<number> {
-  const given = args.need('data');
+  const given = args.need('path');
   const flags = envFlags(args);
   const { plan } = await computePlan(given, flags, open);
   const chosen = args.text('out');
-  const planFolder = path.join(findRepoRoot(given), PLAN_FOLDER);
-  const out = chosen ? plainPath(chosen) : path.join(planFolder, plan.stage, 'plan.json');
-  writePlan(out, dumps(plan, { indent: 2 }), chosen ? null : planFolder);
+  const projectRoot = findRepoRoot(given);
+  const out = chosen ? plainPath(chosen) : path.join(projectRoot, PLAN_FOLDER, plan.stage, 'plan.json');
+  writePlan(out, dumps(plan, { indent: 2 }), chosen ? null : path.join(projectRoot, PLAN_ROOT));
   if (args.flag('json')) print(dumps({ ...plan, plan_file: out }, { indent: 2 }));
   else {
     renderPlan(plan);
@@ -115,7 +115,7 @@ async function planCommand(args: Args): Promise<number> {
 const REPLAN = 're-run plan, show the new plan to the user and get a new confirmation';
 
 async function applyCommand(args: Args): Promise<number> {
-  const given = args.need('data');
+  const given = args.need('path');
   const stage = args.need('stage');
   const saved = readPlan(args.need('plan-file'));
   if (!equal(get(saved, 'plan_version'), PLAN_VERSION)) {
@@ -202,7 +202,7 @@ async function write(api: Api, plan: DataPlan, batchSize: number | undefined): P
 
 async function doctorCommand(args: Args): Promise<number> {
   const { line, exitCode } = startDoctor(DOMAIN, args.text('min-cli'));
-  const given = args.text('data');
+  const given = args.text('path');
   const root = given ? findDataRoot(given) : null;
   let env: StageEnvironment;
   try {
@@ -246,7 +246,7 @@ export const data: Domain = {
     doctor: {
       spec: {
         help: 'check tooling, az session, stage guard, tables and keys',
-        positionals: [{ name: 'data', count: 'optional', help: 'data dir (enables the table and key checks)' }],
+        positionals: [{ name: 'path', count: 'optional', help: 'data dir (enables the table and key checks)' }],
         options: [...TARGET_OPTIONS, MIN_CLI],
       },
       run: doctorCommand,
@@ -266,7 +266,7 @@ export const data: Domain = {
     plan: {
       spec: {
         help: "read-only diff against the stage's environment",
-        positionals: [{ name: 'data', count: 'one', help: 'data dir' }],
+        positionals: [{ name: 'path', count: 'one', help: 'data dir' }],
         options: [
           { flag: '--out', type: 'text', help: `plan file (default <repo-root>/${PLAN_FOLDER}/<stage>/plan.json)` },
           { flag: '--json', help: 'machine-readable output' },
@@ -283,7 +283,7 @@ export const data: Domain = {
     apply: {
       spec: {
         help: 'execute a saved plan (aborts if stale)',
-        positionals: [{ name: 'data', count: 'one', help: 'data dir' }],
+        positionals: [{ name: 'path', count: 'one', help: 'data dir' }],
         options: [
           { flag: '--plan-file', type: 'text', required: true, help: 'the plan file written by plan' },
           { flag: '--confirm-url', type: 'text', help: 'outside dev: the environment URL, typed by the user' },

@@ -35,8 +35,8 @@ describe('command line', () => {
       [['metadata', 'apply', 'x'], 'the following arguments are required: --plan-file'],
       [['metadata', 'plan', 'x', '--force'], 'unrecognized arguments: --force'],
       [['metadata', 'plan', 'x', '--out'], 'argument --out: expected one argument'],
-      [['metadata', 'erd', 'x', '--format', 'pdf'], "invalid choice: 'pdf'"],
-      [['metadata', 'erd', 'x', '--lang', 'fr'], "invalid int value: 'fr'"],
+      [['metadata', 'doc', 'x', '--format', 'pdf'], "invalid choice: 'pdf'"],
+      [['metadata', 'doc', 'x', '--lang', 'fr'], "invalid int value: 'fr'"],
     ];
     for (const [argv, message] of cases) {
       const { code, err } = await dvac(...argv);

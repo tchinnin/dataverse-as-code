@@ -202,7 +202,7 @@ const METADATA: readonly Scenario[] = [
       await w.run(PLAN);
       w.server.column('prfx_crm_order', 'prfx_amount').DisplayName.LocalizedLabels[0].Label = 'Changed by hand';
       await w.run(APPLY);
-      w.write('../../.dv-metadata/plan.json', '{"plan_version": 1}');
+      w.write('../../.dvac/metadata/plan.json', '{"plan_version": 1}');
       await w.run(APPLY);
     },
   },
@@ -286,14 +286,14 @@ const METADATA: readonly Scenario[] = [
       await w.run('metadata validate absent');
       await w.run(APPLY);
       for (const text of ['', '{', '[]']) {
-        fs.mkdirSync(path.join(w.root, '.dv-metadata'), { recursive: true });
-        w.write('../../.dv-metadata/plan.json', text);
+        fs.mkdirSync(path.join(w.root, '.dvac/metadata'), { recursive: true });
+        w.write('../../.dvac/metadata/plan.json', text);
         await w.run(APPLY);
       }
       w.write(ORDER, 'key: prfx_crm_Order\ncolumns: [a]\n');
       await w.run('metadata validate <model>');
       w.write(ORDER, 'key: [a\nb: c');
-      for (const command of ['validate', 'plan', 'doctor', 'erd']) await w.run(`metadata ${command} <model>`);
+      for (const command of ['validate', 'plan', 'doctor', 'doc']) await w.run(`metadata ${command} <model>`);
       fs.writeFileSync(path.join(w.root, 'dataverse', 'metadata', ORDER), Buffer.from([0x6b, 0xff, 0xfe]));
       await w.run('metadata validate <model>');
     },
@@ -412,23 +412,23 @@ const METADATA: readonly Scenario[] = [
       w.edit(ORDER, 'type: decimal', 'type: text');
       await w.run('metadata validate <model>');
       await w.run(PLAN);
-      await w.run('metadata erd <model>');
+      await w.run('metadata doc <model>');
       await w.run('metadata validate .');
       await w.run('metadata plan .');
-      await w.run('metadata erd .');
+      await w.run('metadata doc .');
     },
   },
   {
     name: 'diagram',
     run: async (w) => {
-      await w.run('metadata erd <model>');
-      await w.run('metadata erd <model> --out docs/model.md');
-      await w.run('metadata erd <model> --out docs/model.md --check');
+      await w.run('metadata doc <model>');
+      await w.run('metadata doc <model> --out docs/model.md');
+      await w.run('metadata doc <model> --out docs/model.md --check');
       w.edit(ORDER, 'label: Amount\n', 'label: Net\n');
-      await w.run('metadata erd <model> --out docs/model.md --check');
-      await w.run('metadata erd <model> --check');
-      await w.run('metadata erd <model> --format mermaid --no-columns --tables prfx_crm_order,nope');
-      await w.run('metadata erd <model> --format=mermaid --no-col --tables prfx_crm_order --lang 1036');
+      await w.run('metadata doc <model> --out docs/model.md --check');
+      await w.run('metadata doc <model> --check');
+      await w.run('metadata doc <model> --format mermaid --no-columns --tables prfx_crm_order,nope');
+      await w.run('metadata doc <model> --format=mermaid --no-col --tables prfx_crm_order --lang 1036');
     },
   },
   {
@@ -539,9 +539,9 @@ const SECURITY: readonly Omit<Scenario, 'domain'>[] = [
       await w.run(ROLES('plan'));
       w.server.role('Order Clerk').Privileges.pop();
       await w.run(APPLY_ROLES);
-      w.write('../../.dv-security/plan.json', '{"plan_version": 0}');
+      w.write('../../.dvac/security/plan.json', '{"plan_version": 0}');
       await w.run(APPLY_ROLES);
-      fs.rmSync(path.join(w.root, '.dv-security'), { recursive: true });
+      fs.rmSync(path.join(w.root, '.dvac/security'), { recursive: true });
       await w.run(APPLY_ROLES);
     },
   },
@@ -583,8 +583,8 @@ const SECURITY: readonly Omit<Scenario, 'domain'>[] = [
     name: 'adopt',
     applied: true,
     run: async (w) => {
-      await w.run(`${ROLES('adopt')} order-clerk`);
-      await w.run(`${ROLES('adopt')} Clerk`);
+      await w.run(`${ROLES('export')} order-clerk`);
+      await w.run(`${ROLES('export')} Clerk`);
       const { server } = w;
       const role = server.role('Order Clerk');
       const held = { PrivilegeId: 'p-unknown', Depth: 'Deep' };
@@ -595,12 +595,12 @@ const SECURITY: readonly Omit<Scenario, 'domain'>[] = [
         { ...role, roleid: 'a5', name: 'Odd', Privileges: [held] },
       );
       for (const [name, file] of [['clerk', 'roles/clerk'], ['Twin', ''], ['Odd', '']] as const) {
-        await w.run(`${ROLES('adopt')} ${name} --env-url <url> --stage dev`);
+        await w.run(`${ROLES('export')} ${name} --env-url <url> --stage dev`);
         if (file) withoutComments(w, `${file}.dv.security.yaml`);
       }
-      await w.run(`${ROLES('adopt')} Clerk`);
-      await w.run(`${ROLES('adopt')} Odd --out <model>/${CLERK}`);
-      await w.run('security adopt . Odd');
+      await w.run(`${ROLES('export')} Clerk`);
+      await w.run(`${ROLES('export')} Odd --out <model>/${CLERK}`);
+      await w.run('security export . Odd');
       await w.run(ROLES('plan'));
     },
   },
@@ -629,8 +629,8 @@ const SECURITY: readonly Omit<Scenario, 'domain'>[] = [
       await w.run('hook validate', event('roles/absent.dv.security.yaml'));
       w.edit(CLERK, 'read: business_unit', 'read: everyone');
       await w.run('hook validate', event(CLERK));
-      for (const command of ['validate', 'plan', 'doctor', 'doc', 'adopt']) {
-        await w.run(command === 'adopt' ? `${ROLES(command)} x` : ROLES(command));
+      for (const command of ['validate', 'plan', 'doctor', 'doc', 'export']) {
+        await w.run(command === 'export' ? `${ROLES(command)} x` : ROLES(command));
       }
       await w.run(`security validate <model>/${MANAGER}`);
       w.write(CLERK, 'name: [a\nb: c');

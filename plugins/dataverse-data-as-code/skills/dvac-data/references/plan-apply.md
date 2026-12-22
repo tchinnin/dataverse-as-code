@@ -43,7 +43,7 @@ Stage 'prod' is not dev: apply needs --confirm-url with the URL typed by the use
 
 - Rows are shown as `table[key=value]`. References are shown as `table[col=value]`, with `(created by this plan)` when the referenced row is created by the same apply.
 - `⚠` lines are warnings: a row outside `delete_filter`, or a privilege that couldn't be checked. They don't block.
-- The plan file goes to `<repo-root>/.dv-data/<stage>/plan.json` (or `--out`).
+- The plan file goes to `<repo-root>/.dvac/data/<stage>/plan.json` (or `--out`).
 
 Exit code: `0` no change, `2` changes pending, `1` error or blocked items.
 
@@ -53,9 +53,9 @@ Every `plan` and `apply` ends with a fixed footer, in plain text, for agents to 
 
 ```
 STATUS: changes-pending        # no-changes | blocked | error | applied | stale-plan | refused
-PLAN FILE: /repo/.dv-data/<stage>/plan.json
+PLAN FILE: /repo/.dvac/data/<stage>/plan.json
 DOUBLE CONFIRMATION: none      # or one "  - <item>" line per item to confirm twice
-NEXT (only after the user confirms): npx --no-install dvac data apply /repo/dataverse/data --plan-file /repo/.dv-data/<stage>/plan.json
+NEXT (only after the user confirms): npx --no-install dvac data apply /repo/dataverse/data --plan-file /repo/.dvac/data/<stage>/plan.json
 ```
 
 - `NEXT` is the exact command to run after the user confirms, with paths relative to the folder where `plan` ran (the repo root) and the environment flags of the `plan` run. Outside dev it ends with `--confirm-url <URL TYPED BY THE USER>` (and `--confirm-deletes <COUNT TYPED BY THE USER>` when rows are deleted): only the user types those values.

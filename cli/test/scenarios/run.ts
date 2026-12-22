@@ -159,7 +159,7 @@ async function removeDir(folder: string): Promise<void> {
 }
 
 const PLAN_FOLDERS: Record<DomainName, string> = {
-  metadata: '.dv-metadata', security: '.dv-security', plugins: '.dv-plugin', data: path.join('.dv-data', 'dev'),
+  metadata: '.dvac/metadata', security: '.dvac/security', plugins: '.dvac/plugins', data: path.join('.dvac/data', 'dev'),
 };
 /** The data tool always asks for its stage. */
 const stageOf = (domain: DomainName): string => (domain === 'data' ? ' --stage dev' : '');

@@ -21,9 +21,9 @@
    "Summary: 0 to create, 2 to update, 1 to push, 0 to delete, 0 blocked, 0 unmanaged.",
    "",
    "STATUS: changes-pending",
-   "PLAN FILE: <root>/.dv-plugin/plan.json",
+   "PLAN FILE: <root>/.dvac/plugins/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): npx --no-install dvac plugins apply src --plan-file .dv-plugin/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac plugins apply src --plan-file .dvac/plugins/plan.json",
    ""
   ],
   "err": [
@@ -54,12 +54,12 @@
    "GET | /api/data/v9.2/customapis?$select=customapiid,uniquename&$filter=(_plugintypeid_value%20eq%2000000000-0000-0000-0000-000000000036) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins"
   ],
   "files": {
-   ".dv-plugin/.gitignore": [
+   ".dvac/.gitignore": [
     "# Plan files of dvac: local, never committed.",
     "*",
     ""
    ],
-   ".dv-plugin/plan.json": [
+   ".dvac/plugins/plan.json": [
     "{",
     "  \"plan_version\": 3,",
     "  \"created\": \"\",",
@@ -465,9 +465,9 @@
    "Summary: 0 to create, 0 to update, 1 to push, 0 to delete, 0 blocked, 0 unmanaged.",
    "",
    "STATUS: changes-pending",
-   "PLAN FILE: <root>/.dv-plugin/plan.json",
+   "PLAN FILE: <root>/.dvac/plugins/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): npx --no-install dvac plugins apply src --plan-file .dv-plugin/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac plugins apply src --plan-file .dvac/plugins/plan.json",
    ""
   ],
   "err": [
@@ -498,7 +498,7 @@
    "GET | /api/data/v9.2/customapis?$select=customapiid,uniquename&$filter=(_plugintypeid_value%20eq%2000000000-0000-0000-0000-000000000036) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins"
   ],
   "files": {
-   ".dv-plugin/plan.json": [
+   ".dvac/plugins/plan.json": [
     "{",
     "  \"plan_version\": 3,",
     "  \"created\": \"\",",

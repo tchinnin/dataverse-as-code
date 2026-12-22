@@ -36,9 +36,9 @@
    "Summary: 23 to create, 0 to update, 0 blocked, 0 unmanaged.",
    "",
    "STATUS: changes-pending",
-   "PLAN FILE: <root>/.dv-metadata/plan.json",
+   "PLAN FILE: <root>/.dvac/metadata/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): npx --no-install dvac metadata apply dataverse/metadata --plan-file .dv-metadata/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac metadata apply dataverse/metadata --plan-file .dvac/metadata/plan.json",
    ""
   ],
   "err": [
@@ -56,12 +56,12 @@
    "GET | /api/data/v9.2/RetrieveProvisionedLanguages() | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata"
   ],
   "files": {
-   ".dv-metadata/.gitignore": [
+   ".dvac/.gitignore": [
     "# Plan files of dvac: local, never committed.",
     "*",
     ""
    ],
-   ".dv-metadata/plan.json": [
+   ".dvac/metadata/plan.json": [
     "{",
     "  \"plan_version\": 3,",
     "  \"created\": \"\",",
@@ -463,9 +463,9 @@
    "Summary: 23 to create, 0 to update, 0 blocked, 0 unmanaged.",
    "",
    "STATUS: changes-pending",
-   "PLAN FILE: <root>/.dv-metadata/plan.json",
+   "PLAN FILE: <root>/.dvac/metadata/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): npx --no-install dvac metadata apply dataverse/metadata --plan-file .dv-metadata/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac metadata apply dataverse/metadata --plan-file .dvac/metadata/plan.json",
    ""
   ],
   "err": [
@@ -521,9 +521,9 @@
    "Summary: 23 to create, 0 to update, 0 blocked, 0 unmanaged.",
    "",
    "STATUS: changes-pending",
-   "PLAN FILE: <root>/.dv-metadata/plan.json",
+   "PLAN FILE: <root>/.dvac/metadata/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): npx --no-install dvac metadata apply dataverse/metadata --plan-file .dv-metadata/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac metadata apply dataverse/metadata --plan-file .dvac/metadata/plan.json",
    ""
   ],
   "err": [

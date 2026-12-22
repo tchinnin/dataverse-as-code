@@ -66,7 +66,7 @@ Apply the conventions already in your context (the project's instructions, loade
 ```
 <repo-root>/
 ├── .env.dev / .env.uat / .env.prod      # optional — one way to describe each stage
-├── .dv-data/<stage>/plan.json           # plan files (gitignored)
+├── .dvac/data/<stage>/plan.json           # plan files (gitignored)
 └── dataverse/
     └── data/                            # SOURCE OF TRUTH — data as code
         ├── <table>.dv.data.yaml         # base: rows for every stage

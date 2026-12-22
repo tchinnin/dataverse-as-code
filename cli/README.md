@@ -9,15 +9,15 @@ npx --no-install dvac metadata plan dataverse/metadata
 
 The [README of the repository](https://github.com/tchinnin/dataverse-as-code#installation) has the other ways to install it, pipelines, and the plugins for coding agents.
 
-Needs Node.js 22 or later, and the Azure CLI (`az login`) for `doctor`, `plan`, `apply`, `adopt` and `export`. `dvac plugins apply` also needs the Power Platform CLI (`pac`) to send a new build. `dist/dvac.mjs` holds everything else: it has no runtime dependency.
+Needs Node.js 22 or later, and the Azure CLI (`az login`) for `doctor`, `plan`, `apply`, `export`. `dvac plugins apply` also needs the Power Platform CLI (`pac`) to send a new build. `dist/dvac.mjs` holds everything else: it has no runtime dependency.
 
 | Command | |
 |---|---|
 | `dvac metadata doctor \| validate \| plan \| apply` | model → environment |
-| `dvac metadata erd` | diagram of the model |
+| `dvac metadata doc` | diagram of the model |
 | `dvac metadata import \| compare` | unpacked solution ↔ model |
 | `dvac security doctor \| validate \| plan \| apply` | roles → environment |
-| `dvac security adopt` | role file of an existing role |
+| `dvac security export` | role file of an existing role |
 | `dvac security doc` | documentation of the roles |
 | `dvac security import \| compare` | unpacked solution ↔ role files |
 | `dvac plugins doctor \| validate \| plan \| apply` | plug-in registrations → environment |

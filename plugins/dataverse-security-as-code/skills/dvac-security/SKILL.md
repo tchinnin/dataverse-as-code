@@ -25,7 +25,7 @@ Every step is one command; your only job is the YAML.
   npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
   ```
 
-1. Edit the role files under `dataverse/security/roles/` ([format](references/format.md)). To bring an existing role into the model, run `npx --no-install dvac security adopt dataverse/security "<role name>"` first — it writes the role's complete privilege set. Never write an existing role from memory.
+1. Edit the role files under `dataverse/security/roles/` ([format](references/format.md)). To bring an existing role into the model, run `npx --no-install dvac security export dataverse/security "<role name>"` first — it writes the role's complete privilege set. Never write an existing role from memory.
 2. Run `npx --no-install dvac security plan dataverse/security`, adding `--stage <stage>` for another environment than `.env.dev`, or `--env-url <url> [--tenant <id>]` when the user gave a URL.
 3. Show the output to the user **unchanged**, then act on its `STATUS:` line:
 
@@ -66,7 +66,7 @@ Apply the conventions already in your context (the project's instructions, loade
 <repo-root>/
 ├── .env.<stage>                           # optional — URL and tenant of each environment
 ├── solutions.yaml                         # optional — the project's solutions, for agents and pipelines
-├── .dv-security/                          # plan files (gitignored)
+├── .dvac/security/                          # plan files (gitignored)
 └── dataverse/
     └── security/                          # SOURCE OF TRUTH — security roles as code
         ├── _meta.dv.security.yaml         # format version, solution
@@ -125,7 +125,7 @@ A role holding only the project's table privileges is often not enough to open a
 |---|---|
 | Editing roles in the maker portal, or with ad-hoc scripts | Describe the role in `dataverse/security/roles/` and run plan → apply |
 | Running `apply` without showing the plan, or reusing an old plan | Plan, show it, get confirmation (twice for revokes), then apply that plan file |
-| Listing only the privileges to add to an existing role, or writing it from memory | Run `adopt` first: it writes the complete set, so the plan starts empty |
+| Listing only the privileges to add to an existing role, or writing it from memory | Run `export` first: it writes the complete set, so the plan starts empty |
 | Pointing the tool at UAT/prod | Their solution is managed, so the tool refuses; promote through the ALM pipeline |
 | Deleting roles reported as unmanaged | Add them to the model, or remove them manually after a deliberate decision |
 | Editing the CLI in `node_modules/`, or running another version of it | Edit only the model files; update the version pinned in `package.json`; propose tooling changes upstream |

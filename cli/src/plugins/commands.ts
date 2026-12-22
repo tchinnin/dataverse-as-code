@@ -106,8 +106,8 @@ function doctorChecks(given: string | undefined): DoctorChecks {
 
 export const tool: Tool<Unit[], ServerState, PluginPlan> = {
   domain: 'plugins',
-  planFolder: '.dv-plugin',
-  debugVariable: 'DV_PLUGIN_DEBUG',
+  planFolder: '.dvac/plugins',
+  debugVariable: 'DVAC_DEBUG',
   planVersion: 3,
   argument: {
     name: 'path', help: `a *${EXT} file, or a folder searched recursively`,
@@ -152,10 +152,10 @@ export const tool: Tool<Unit[], ServerState, PluginPlan> = {
 
 const solutionTool: SolutionTool = {
   domain: tool.domain,
-  options: [{ flag: '--root', type: 'text', help: `folder searched for *${EXT} files (default: the repo root)` }],
+  options: [{ flag: '--model', type: 'text', help: `folder searched for *${EXT} files (default: the repo root)` }],
   importOptions: [{
     flag: '--projects-dir', type: 'text',
-    help: 'for a new file whose project has no .csproj yet: create it in <dir>/<Project>/ (relative to --root). ' +
+    help: 'for a new file whose project has no .csproj yet: create it in <dir>/<Project>/ (relative to --model). ' +
       'Default: next to <Project>.csproj',
   }],
   runAgain: false,
@@ -171,13 +171,13 @@ const solutionTool: SolutionTool = {
   },
   open: (args) => {
     const solutions = args.list('solutions');
-    const given = args.text('root');
+    const given = args.text('model');
     const root = given ? resolvePath(given) : findRepoRoot(process.cwd());
     const projectsDir = args.text('projects-dir');
     return {
       solutions,
       base: root,
-      options: ['--root', root, ...(projectsDir ? ['--projects-dir', projectsDir] : [])],
+      options: ['--model', root, ...(projectsDir ? ['--projects-dir', projectsDir] : [])],
       targets: (changes) => [
         ...(projectsDir ? [path.isAbsolute(projectsDir) ? projectsDir : path.join(root, projectsDir)] : []),
         ...changes.filter((c) => c.before !== c.after).map((c) => c.file),

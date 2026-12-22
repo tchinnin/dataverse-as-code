@@ -125,7 +125,7 @@ steps:
 
 ### 3. Plan
 
-The metadata plan is a read-only diff against the environment, saved to `.dv-metadata/plan.json`:
+The metadata plan is a read-only diff against the environment, saved to `.dvac/metadata/plan.json`:
 
 ```
 $ npx --no-install dvac metadata plan dataverse/metadata
@@ -143,14 +143,14 @@ Dataverse metadata plan
 Summary: 5 to create, 0 to update, 0 blocked, 0 unmanaged.
 
 STATUS: changes-pending
-PLAN FILE: /repo/.dv-metadata/plan.json
+PLAN FILE: /repo/.dvac/metadata/plan.json
 DOUBLE CONFIRMATION: none
-NEXT (only after the user confirms): npx --no-install dvac metadata apply /repo/dataverse/metadata --plan-file /repo/.dv-metadata/plan.json
+NEXT (only after the user confirms): npx --no-install dvac metadata apply /repo/dataverse/metadata --plan-file /repo/.dvac/metadata/plan.json
 ```
 
 Every `plan` ends with this footer. The agent shows the output to you as is, asks for your confirmation (twice for each `DOUBLE CONFIRMATION` line) and then runs the `NEXT` line — no interpretation, no rebuilt command.
 
-The plug-in plan compares the build output and the registrations, saved to `.dv-plugin/plan.json`:
+The plug-in plan compares the build output and the registrations, saved to `.dvac/plugins/plan.json`:
 
 ```
 $ npx --no-install dvac plugins plan dataverse/plugins/Contoso.Crm.Plugins
@@ -168,10 +168,10 @@ Dataverse plug-in plan
 Summary: 4 to create, 0 to update, 0 to push, 0 to delete, 0 blocked, 0 unmanaged.
 
 STATUS: changes-pending
-PLAN FILE: /repo/.dv-plugin/plan.json
+PLAN FILE: /repo/.dvac/plugins/plan.json
 DOUBLE CONFIRMATION:
   - create package prfx_Contoso.Crm.Plugins
-NEXT (only after the user confirms): npx --no-install dvac plugins apply /repo/dataverse/plugins/Contoso.Crm.Plugins --plan-file /repo/.dv-plugin/plan.json
+NEXT (only after the user confirms): npx --no-install dvac plugins apply /repo/dataverse/plugins/Contoso.Crm.Plugins --plan-file /repo/.dvac/plugins/plan.json
 ```
 
 A plan can also show `~ update` (changed in place), `↑ push` (new package content), `- delete` (a step or image removed from the model — asks for a second confirmation), `!` blocked changes that Dataverse cannot make in place, and `?` unmanaged components that are reported but never deleted. See each skill's `references/plan-apply.md`.
@@ -181,7 +181,7 @@ A plan can also show `~ update` (changed in place), `↑ push` (new package cont
 Once you have confirmed the plan, `apply` runs exactly that plan — it aborts if the model or the server changed since — then plans again and expects no difference:
 
 ```
-$ npx --no-install dvac metadata apply dataverse/metadata --plan-file .dv-metadata/plan.json
+$ npx --no-install dvac metadata apply dataverse/metadata --plan-file .dvac/metadata/plan.json
 Applying 5 change(s) to https://contoso-dev.crm4.dynamics.com (prfx_crm_Core)
   ✓ create choice  prfx_crm_choice_OrderStatus
   ✓ create table   prfx_crm_Order
@@ -197,7 +197,7 @@ STATUS: applied
 ```
 
 ```
-$ npx --no-install dvac plugins apply dataverse/plugins/Contoso.Crm.Plugins --plan-file .dv-plugin/plan.json
+$ npx --no-install dvac plugins apply dataverse/plugins/Contoso.Crm.Plugins --plan-file .dvac/plugins/plan.json
 Applying 4 change(s) to https://contoso-dev.crm4.dynamics.com
   ✓ create package    prfx_Contoso.Crm.Plugins
   ✓ create step       Contoso.Crm.Plugins.OrderPreCreate: Create of prfx_crm_order
@@ -264,7 +264,7 @@ steps:
       node-version: 22
   - run: npm ci
   - run: npx --no-install dvac metadata validate dataverse/metadata
-  - run: npx --no-install dvac metadata erd dataverse/metadata --out docs/dataverse/dvac-erd.md --check
+  - run: npx --no-install dvac metadata doc dataverse/metadata --out docs/dataverse/dvac-erd.md --check
 ```
 
 With GitHub Packages, the job needs `permissions: {contents: read, packages: read}`, and the token of the workflow is enough for a public package:

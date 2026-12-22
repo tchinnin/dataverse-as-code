@@ -52,7 +52,7 @@ This skill is convention-neutral: it writes and compares the role names and priv
 
 ## Connection
 
-None. The tool reads the unpacked solution and the role files only. To read a role straight from the environment instead, `dvac security adopt` (skill `dvac-security`) does it.
+None. The tool reads the unpacked solution and the role files only. To read a role straight from the environment instead, `dvac security export` (skill `dvac-security`) does it.
 
 ## Repository layout
 
@@ -124,13 +124,13 @@ A table privilege is named `prv<Verb><table>`, but some system tables use anothe
 | Choosing on your own which side of a `drift` is right | Show the sections and let the user decide |
 | Running `--write` without showing the diff to the user | Run without `--write`, review, then write |
 | Deleting a privilege because the import lists it as kept | Check the server first; a removed privilege is revoked by the next `apply` |
-| Moving `privileges:` entries under `tables:` by guessing the table | Use `dvac security adopt` or `plan`, which read the privilege metadata |
+| Moving `privileges:` entries under `tables:` by guessing the table | Use `dvac security export` or `plan`, which read the privilege metadata |
 | Importing a managed solution exported from UAT or prod | Import the unmanaged solution, exported where it is developed |
 
 ## Skill boundaries
 
 - Plan and apply the roles → `dvac-security`
-- A role read from the environment → `dvac security adopt` (skill `dvac-security`)
+- A role read from the environment → `dvac security export` (skill `dvac-security`)
 - Tables, columns and Choices from the same solution → `dvac-metadata-solution` (plugin `dataverse-metadata-as-code`)
 - Plug-in registrations from the same solution → `dvac-plugins-solution` (plugin `dataverse-plugins-as-code`)
 - Exporting and unpacking solutions → `dataverse:dv-solution`

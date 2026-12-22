@@ -17,7 +17,7 @@ import { findModelDir, hashFiles, loadYamlFile, validatedModel } from './model.t
 import type { ModelFormat } from './model.ts';
 import { bold, commandLine, green, print, printStatus, red, yellow } from './output.ts';
 import { yamlNotes } from './yaml/load.ts';
-import { canonical, planExitCode, planStatus, readPlan, writePlan } from './plan.ts';
+import { PLAN_ROOT, canonical, planExitCode, planStatus, readPlan, writePlan } from './plan.ts';
 import type { Plan, PlanDiff, PlanHeader } from './plan.ts';
 import { PyError, equal, get, str } from './python.ts';
 import type { Value } from './python.ts';
@@ -131,9 +131,9 @@ export function folderTool<M, S, A extends Json, B extends Json, U extends Json>
   const { domain, metaFile } = format;
   return {
     ...format,
-    planFolder: `.dv-${domain}`,
+    planFolder: `${PLAN_ROOT}/${domain}`,
     argument: {
-      name: 'model', help: `model dir (holds ${metaFile}) or a path below it`, doctorHelp: 'model dir (enables the solution check)',
+      name: 'path', help: `model dir (holds ${metaFile}) or a path below it`, doctorHelp: 'model dir (enables the solution check)',
       validateHelp: `model dir or a *.dv.${domain}.yaml file`,
     },
     doctorHelp: 'check tooling, az session, environment and solution',
@@ -230,10 +230,11 @@ export async function planCommand<M, S, P extends AnyPlan>(
 ): Promise<number> {
   const flags = envFlags(args);
   const { folder, path: target, plan } = await computePlan(tool, { model: args.need(tool.argument.name), flags, api: open });
-  const planFolder = path.join(findRepoRoot(folder), tool.planFolder);
+  const repoRoot = findRepoRoot(folder);
+  const planFolder = path.join(repoRoot, tool.planFolder);
   const chosen = args.text('out');
   const out = chosen ? plainPath(chosen) : path.join(planFolder, 'plan.json');
-  writePlan(out, dumps(plan, { indent: 2, defaultStr: true }), chosen ? null : planFolder);
+  writePlan(out, dumps(plan, { indent: 2, defaultStr: true }), chosen ? null : path.join(repoRoot, PLAN_ROOT));
   if (args.flag('json')) {
     print(dumps({ ...plan, plan_file: out }, { indent: 2, defaultStr: true }));
   } else {

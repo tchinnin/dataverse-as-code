@@ -74,7 +74,7 @@ Apply the conventions already in your context (the project's instructions, loade
 <repo-root>/
 ├── .env.<stage>                          # optional — URL and tenant of each environment
 ├── solutions.yaml                        # optional — the project's solutions, for agents and pipelines
-├── .dv-plugin/                           # plan files (gitignored)
+├── .dvac/plugins/                           # plan files (gitignored)
 └── …/<PluginName>/                       # the plug-in project, anywhere in the repo
         ├── <PluginName>.csproj
         └── <PluginName>.dv.plugin.yaml   # REGISTRATIONS AS CODE — package, steps, images, Custom APIs

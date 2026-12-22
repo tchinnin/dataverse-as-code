@@ -1,4 +1,4 @@
-/** `adopt`: writes the role file of an existing role. Read-only on the server. */
+/** `dvac security export`: writes the role file of an existing role. Read-only on the server. */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Args } from '../core/args.ts';
@@ -17,7 +17,7 @@ import { rolePrivileges, rootBusinessUnit } from './server.ts';
 import type { Held } from './server.ts';
 
 const HEADER =
-  '# Adopted from the environment by dvac security adopt.\n' +
+  '# Adopted from the environment by dvac security export.\n' +
   "# This file is the role's COMPLETE privilege set: a privilege it doesn't list is revoked by apply.\n";
 
 type OnTable = { table: string; verb: string };
@@ -42,8 +42,8 @@ function adoptDocument(role: Dict, held: ReadonlyMap<string, Held>, onTable: Rea
   return HEADER + dumpYaml(doc);
 }
 
-export async function adoptCommand(args: Args, open: Connect): Promise<number> {
-  const [given, name] = [args.need('model'), args.need('name')];
+export async function exportCommand(args: Args, open: Connect): Promise<number> {
+  const [given, name] = [args.need('path'), args.need('name')];
   const modelDir = findModelDir(given, META_FILE);
   if (modelDir === null) {
     throw new ExitError(

@@ -108,7 +108,7 @@ describe('output', () => {
 describe('plan files', () => {
   test('the folder of the tool ignores itself; a chosen file is left alone', (t) => {
     const root = tempDir(t);
-    const folder = path.join(root, '.dv-metadata');
+    const folder = path.join(root, '.dvac/metadata');
     writePlan(path.join(folder, 'plan.json'), '{}', folder);
     assert.match(fs.readFileSync(path.join(folder, '.gitignore'), 'utf8'), /^\*$/m);
     writePlan(path.join(root, 'out', 'plan.json'), '{}', null);

@@ -5,7 +5,7 @@ import type { Scenario, World } from './scenarios.ts';
 
 const PLAN = 'data plan <model> --stage dev';
 const APPLY = 'data apply <model> --stage dev --plan-file <plan>';
-const PROD_PLAN = '.dv-data/prod/plan.json';
+const PROD_PLAN = '.dvac/data/prod/plan.json';
 const APPLY_PROD = `data apply <model> --stage prod --plan-file ${PROD_PLAN}`;
 const REGION = 'prfx_region.dv.data.yaml';
 const PARAMETER = 'prfx_parameter.dv.data.yaml';
@@ -317,10 +317,10 @@ export const DATA_SCENARIOS: readonly Omit<Scenario, 'domain'>[] = [
       w.fail({ method: 'PATCH', path: 'prfx_regions', ignore: true });
       await w.run(APPLY);
       for (const text of ['{"plan_version": 0}', '{', '[]']) {
-        w.write('../../.dv-data/dev/plan.json', text);
+        w.write('../../.dvac/data/dev/plan.json', text);
         await w.run(APPLY);
       }
-      fs.rmSync(path.join(w.root, '.dv-data'), { recursive: true });
+      fs.rmSync(path.join(w.root, '.dvac/data'), { recursive: true });
       await w.run(APPLY);
     },
   },

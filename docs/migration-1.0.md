@@ -16,7 +16,7 @@ It applies to the plugins `dataverse-metadata-as-code` 5.0.0, `dataverse-plugins
 3. **Regenerate the committed documents.** Their first line now names `dvac`, so `--check` fails until you do. Use your own paths and options:
 
    ```sh
-   npx --no-install dvac metadata erd dataverse/metadata --out docs/dataverse/data-model.md
+   npx --no-install dvac metadata doc dataverse/metadata --out docs/dataverse/data-model.md
    npx --no-install dvac security doc dataverse/security --out docs/dataverse/security-roles.md
    npx --no-install dvac plugins doc . --out docs/dataverse/plugins.md
    ```
@@ -33,7 +33,7 @@ Python and the cached environment in `~/.cache/dataverse-as-code` (`%LOCALAPPDAT
 | Before | Now |
 |---|---|
 | `python3 …/dv_metadata.py <command>` | `npx --no-install dvac metadata <command>` |
-| `python3 …/dv_metadata_docs.py erd` | `npx --no-install dvac metadata erd` |
+| `python3 …/dv_metadata_docs.py erd` | `npx --no-install dvac metadata doc` |
 | `python3 …/dv_metadata_solution.py import`, `compare` | `npx --no-install dvac metadata import`, `compare` |
 | `python3 …/dv_security.py <command>` | `npx --no-install dvac security <command>` |
 | `python3 …/dv_security_docs.py doc` | `npx --no-install dvac security doc` |

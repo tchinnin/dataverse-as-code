@@ -419,7 +419,7 @@
   "files": {}
  },
  {
-  "command": "plugins import solutions/prfx_crm_Core --root src --write",
+  "command": "plugins import solutions/prfx_crm_Core --model src --write",
   "code": 0,
   "out": [
    "= Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml",

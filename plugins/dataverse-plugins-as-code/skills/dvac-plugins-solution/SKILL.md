@@ -25,8 +25,8 @@ Every step is one command.
   npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
   ```
 
-- **Compare**: `npx --no-install dvac plugins compare <unpacked-dir>... [--root <dir>]`. It writes nothing.
-- **Import**: `npx --no-install dvac plugins import <unpacked-dir>... [--root <dir>] [--projects-dir <dir>]`. It writes nothing without `--write`.
+- **Compare**: `npx --no-install dvac plugins compare <unpacked-dir>... [--model <dir>]`. It writes nothing.
+- **Import**: `npx --no-install dvac plugins import <unpacked-dir>... [--model <dir>] [--projects-dir <dir>]`. It writes nothing without `--write`.
 
 Show the output to the user **unchanged**, then act on its `STATUS:` line:
 
@@ -68,7 +68,7 @@ None. The tool reads the unpacked solution and the plug-in files only. To read r
     └── <PluginName>.dv.plugin.yaml            # import output — existing file, or created next to the .csproj
 ```
 
-An existing file is found wherever it is below `--root` (default: the repo root), except inside an unpacked solution (such a file is ignored). A new file goes next to `<Project>.csproj` — the format's only location rule — found below `--root`; `<Project>` is the package name without the publisher prefix, or the assembly name. When no such `.csproj` exists (the project isn't in the repo yet), the import stops with `STATUS: error`; `--projects-dir <folder>` then creates the file in `<folder>/<Project>/`.
+An existing file is found wherever it is below `--model` (default: the repo root), except inside an unpacked solution (such a file is ignored). A new file goes next to `<Project>.csproj` — the format's only location rule — found below `--model`; `<Project>` is the package name without the publisher prefix, or the assembly name. When no such `.csproj` exists (the project isn't in the repo yet), the import stops with `STATUS: error`; `--projects-dir <folder>` then creates the file in `<folder>/<Project>/`.
 
 ## What this skill adds
 

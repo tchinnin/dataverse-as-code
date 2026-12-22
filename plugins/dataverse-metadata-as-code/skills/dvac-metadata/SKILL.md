@@ -68,7 +68,7 @@ Apply the conventions already in your context (the project's instructions, loade
 <repo-root>/
 ├── .env.<stage>                          # optional — URL and tenant of each environment
 ├── solutions.yaml                        # optional — the project's solutions, for agents and pipelines
-├── .dv-metadata/                         # plan files (gitignored)
+├── .dvac/metadata/                         # plan files (gitignored)
 └── dataverse/
     └── metadata/                         # SOURCE OF TRUTH — metadata as code
         ├── _meta.dv.metadata.yaml        # publisher prefix, solution, locale

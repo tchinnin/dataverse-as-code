@@ -1,4 +1,4 @@
-/** `dvac metadata`: doctor, validate, plan, apply, erd, import, compare. */
+/** `dvac metadata`: doctor, validate, plan, apply, doc, import, compare. */
 import * as path from 'node:path';
 import type { Domain } from '../core/command.ts';
 import { writeOrCheck } from '../core/doc.ts';
@@ -25,7 +25,7 @@ interface State {
 
 export const tool = folderTool<Model, State, Action, Blocked, Unmanaged>({
   domain: 'metadata',
-  debugVariable: 'DV_METADATA_DEBUG',
+  debugVariable: 'DVAC_DEBUG',
   planVersion: 3,
   metaFile: META_FILE,
   files: (dir) => [path.join(dir, META_FILE), path.join(dir, CHOICES_FILE), ...tableFiles(dir)],
@@ -81,10 +81,10 @@ export const metadata: Domain = {
   help: 'tables, columns, Choices, lookups and keys (*.dv.metadata.yaml)',
   commands: {
     ...reconcileCommands(tool, validatePath),
-    erd: {
+    doc: {
       spec: {
         help: 'Mermaid entity relationship diagram of the model',
-        positionals: [{ name: 'model', count: 'one', help: `model dir (holds ${META_FILE}) or a path below it` }],
+        positionals: [{ name: 'path', count: 'one', help: `model dir (holds ${META_FILE}) or a path below it` }],
         options: [
           { flag: '--out', type: 'text', help: 'write to this file instead of stdout' },
           { flag: '--check', help: 'compare with --out instead of writing (CI)' },
@@ -99,7 +99,7 @@ export const metadata: Domain = {
       },
       run: (args) => {
         const hint = 'run dvac metadata validate and fix it first';
-        const { model } = validatedModel(tool, args.need('model'), hint, (text) => text);
+        const { model } = validatedModel(tool, args.need('path'), hint, (text) => text);
         const content = renderErd(model, {
           format: args.text('format') === 'mermaid' ? 'mermaid' : 'markdown',
           tables: splitNames(args.text('tables')),

@@ -25,4 +25,4 @@ You turn a request into YAML and a plan, away from the main conversation. The `d
 - The plan is your only read of the environment: no `doctor`, no other query, no script.
 - Follow the conventions of your prompt; don't search for others. When something is missing, return a question instead of guessing.
 - Never edit `.env.*` files, `solutions.yaml`, `package.json` or the CLI. When the CLI isn't found, return the install command of the skill.
-- Never write an existing role from memory: run `npx --no-install dvac security adopt` first, as the skill says.
+- Never write an existing role from memory: run `npx --no-install dvac security export` first, as the skill says.

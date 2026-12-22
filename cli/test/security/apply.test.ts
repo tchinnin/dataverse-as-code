@@ -5,7 +5,7 @@ import { beforeEach, describe, test } from 'node:test';
 import { parseArgs } from '../../src/core/args.ts';
 import { loadYamlFile } from '../../src/core/model.ts';
 import { applyCommand, planCommand } from '../../src/core/reconcile.ts';
-import { adoptCommand } from '../../src/security/adopt.ts';
+import { exportCommand } from '../../src/security/export.ts';
 import { Applier, batches } from '../../src/security/apply.ts';
 import { security, tool } from '../../src/security/commands.ts';
 import { diff } from '../../src/security/diff.ts';
@@ -109,7 +109,7 @@ describe('dvac-security TestAdopt', () => {
     model = sampleModel(t);
     fs.rmSync(path.join(model.dir, 'roles'), { recursive: true });
   });
-  const adopt = () => capture(() => adoptCommand(argsOf('adopt', model.dir, 'order clerk'), fakeApi(RESPONSES).connect));
+  const adopt = () => capture(() => exportCommand(argsOf('export', model.dir, 'order clerk'), fakeApi(RESPONSES).connect));
 
   test('test_adopted_file_plans_empty', async () => {
     const { code, out } = await adopt();

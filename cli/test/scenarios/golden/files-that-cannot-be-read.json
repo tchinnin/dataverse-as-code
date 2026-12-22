@@ -212,7 +212,7 @@
   "out": [
    "",
    "STATUS: error",
-   "REASON: no plan file at <root>/.dv-metadata/plan.json",
+   "REASON: no plan file at <root>/.dvac/metadata/plan.json",
    "FIX: run plan first",
    ""
   ],
@@ -229,7 +229,7 @@
   "out": [
    "",
    "STATUS: error",
-   "REASON: <root>/.dv-metadata/plan.json is not a plan file",
+   "REASON: <root>/.dvac/metadata/plan.json is not a plan file",
    "FIX: run plan again",
    ""
   ],
@@ -239,7 +239,7 @@
   "waits": [],
   "requests": [],
   "files": {
-   ".dv-metadata/plan.json": [
+   ".dvac/metadata/plan.json": [
     ""
    ]
   }
@@ -250,7 +250,7 @@
   "out": [
    "",
    "STATUS: error",
-   "REASON: <root>/.dv-metadata/plan.json is not a plan file",
+   "REASON: <root>/.dvac/metadata/plan.json is not a plan file",
    "FIX: run plan again",
    ""
   ],
@@ -260,7 +260,7 @@
   "waits": [],
   "requests": [],
   "files": {
-   ".dv-metadata/plan.json": [
+   ".dvac/metadata/plan.json": [
     "{"
    ]
   }
@@ -271,7 +271,7 @@
   "out": [
    "",
    "STATUS: error",
-   "REASON: <root>/.dv-metadata/plan.json is not a plan file",
+   "REASON: <root>/.dvac/metadata/plan.json is not a plan file",
    "FIX: run plan again",
    ""
   ],
@@ -281,7 +281,7 @@
   "waits": [],
   "requests": [],
   "files": {
-   ".dv-metadata/plan.json": [
+   ".dvac/metadata/plan.json": [
     "[]"
    ]
   }
@@ -377,7 +377,7 @@
   "files": {}
  },
  {
-  "command": "metadata erd <model>",
+  "command": "metadata doc <model>",
   "code": 1,
   "out": [
    ""

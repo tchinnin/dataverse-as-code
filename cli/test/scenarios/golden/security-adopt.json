@@ -1,6 +1,6 @@
 [
  {
-  "command": "security adopt <model> order-clerk",
+  "command": "security export <model> order-clerk",
   "code": 1,
   "out": [
    "",
@@ -83,7 +83,7 @@
   }
  },
  {
-  "command": "security adopt <model> Clerk",
+  "command": "security export <model> Clerk",
   "code": 1,
   "out": [
    "",
@@ -103,7 +103,7 @@
   "files": {}
  },
  {
-  "command": "security adopt <model> clerk --env-url <url> --stage dev",
+  "command": "security export <model> clerk --env-url <url> --stage dev",
   "code": 0,
   "out": [
    "Written <root>/dataverse/security/roles/clerk.dv.security.yaml — 9 privilege(s).",
@@ -124,7 +124,7 @@
   ],
   "files": {
    "dataverse/security/roles/clerk.dv.security.yaml": [
-    "# Adopted from the environment by dvac security adopt.",
+    "# Adopted from the environment by dvac security export.",
     "# This file is the role's COMPLETE privilege set: a privilege it doesn't list is revoked by apply.",
     "name: Clerk",
     "description: 'Reads: \"all\"",
@@ -150,7 +150,7 @@
   }
  },
  {
-  "command": "security adopt <model> Twin --env-url <url> --stage dev",
+  "command": "security export <model> Twin --env-url <url> --stage dev",
   "code": 1,
   "out": [
    "",
@@ -193,7 +193,7 @@
   }
  },
  {
-  "command": "security adopt <model> Odd --env-url <url> --stage dev",
+  "command": "security export <model> Odd --env-url <url> --stage dev",
   "code": 0,
   "out": [
    "Written <root>/dataverse/security/roles/odd.dv.security.yaml — 1 privilege(s).",
@@ -215,7 +215,7 @@
   ],
   "files": {
    "dataverse/security/roles/odd.dv.security.yaml": [
-    "# Adopted from the environment by dvac security adopt.",
+    "# Adopted from the environment by dvac security export.",
     "# This file is the role's COMPLETE privilege set: a privilege it doesn't list is revoked by apply.",
     "name: Odd",
     "description: Creates and follows up the orders of their business unit.",
@@ -227,7 +227,7 @@
   }
  },
  {
-  "command": "security adopt <model> Clerk",
+  "command": "security export <model> Clerk",
   "code": 1,
   "out": [
    "",
@@ -244,7 +244,7 @@
   "files": {}
  },
  {
-  "command": "security adopt <model> Odd --out <model>/roles/order-clerk.dv.security.yaml",
+  "command": "security export <model> Odd --out <model>/roles/order-clerk.dv.security.yaml",
   "code": 1,
   "out": [
    "",
@@ -261,7 +261,7 @@
   "files": {}
  },
  {
-  "command": "security adopt . Odd",
+  "command": "security export . Odd",
   "code": 1,
   "out": [
    "",

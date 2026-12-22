@@ -10,7 +10,7 @@
 | `validate <dir\|file>` | no | Structural (JSON Schema) + semantic checks (unique role names, duplicates) |
 | `plan <model-dir> [--json]` | read | Diff → `+ create` / `~ update` / `+ grant` / `~ depth` / `- revoke` / `! blocked` / `? unmanaged` |
 | `apply <model-dir> --plan-file <f>` | write | Runs exactly the saved plan. Aborts if the plan is stale. Never deletes a role. |
-| `adopt <model-dir> "<role name>" [--out <file>]` | read | Writes the role file of an existing role of the root business unit, with its complete privilege set. Refuses to overwrite a file or to describe a role twice. |
+| `export <model-dir> "<role name>" [--out <file>]` | read | Writes the role file of an existing role of the root business unit, with its complete privilege set. Refuses to overwrite a file or to describe a role twice. |
 
 
 ## Plan output
@@ -49,9 +49,9 @@ Every `plan` and `apply` ends with a fixed footer, in plain text, for agents to 
 
 ```
 STATUS: changes-pending        # no-changes | blocked | error | applied | stale-plan
-PLAN FILE: /repo/.dv-security/plan.json
+PLAN FILE: /repo/.dvac/security/plan.json
 DOUBLE CONFIRMATION: none      # or one "  - <item>" line per item to confirm twice
-NEXT (only after the user confirms): npx --no-install dvac security apply /repo/dataverse/security --plan-file /repo/.dv-security/plan.json
+NEXT (only after the user confirms): npx --no-install dvac security apply /repo/dataverse/security --plan-file /repo/.dvac/security/plan.json
 ```
 
 - `NEXT` is the exact command to run after the user confirms, with paths relative to the folder where `plan` ran (the repo root) and the environment flags of the `plan` run.
@@ -93,7 +93,7 @@ Roles that are components of the solution but that no role file describes. The t
 
 - Runs the actions in order: role creations → role updates → grants and level changes → revokes.
 - Stops at the **first failure**. Fix the cause, re-plan, and apply again; the next plan contains only what's left.
-- Retries transient errors (HTTP 429, lock contention). Set `DV_SECURITY_DEBUG=1` to print every Web API call with its duration.
+- Retries transient errors (HTTP 429, lock contention). Set `DVAC_DEBUG=1` to print every Web API call with its duration.
 - After a successful run it computes the plan again with `Consistency: Strong` and expects it to be empty.
 
 ## Exit codes
