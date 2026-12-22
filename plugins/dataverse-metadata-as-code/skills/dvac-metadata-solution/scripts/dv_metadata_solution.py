@@ -714,6 +714,15 @@ def cmd_import(args):
     except ImportError_ as e:
         dvm.print_status("error", reason=str(e), fix="fix what the reason names, then run the import again")
         return 1
+    except (AttributeError, KeyError, TypeError, ValueError):
+        # A value of the wrong type in the model: the validation says which one.
+        errors = dvm.validate_model(model_dir).errors if (model_dir / dvm.META_FILE).is_file() else []
+        if not errors:
+            raise
+        dvm.print_status("error", reason=f"the model is invalid ({len(errors)} error(s): {errors[0]}) — "
+                                         "run validate with dvac-metadata",
+                         fix="fix what the reason names, then run the import again")
+        return 1
     if refuse_inside_solution([c[0] for c in changes], args.solutions):
         return 1
     pending = report(changes, builder, model_dir, show_diff=not args.no_diff)

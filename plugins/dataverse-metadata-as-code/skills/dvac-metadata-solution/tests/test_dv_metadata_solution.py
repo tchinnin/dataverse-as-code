@@ -134,6 +134,14 @@ class TestAlign(ImportCase):
         _, out, _ = self.imp()
         self.assertIn("    ----\n", out)
 
+    def test_value_of_the_wrong_type_is_a_model_error(self):
+        self.with_samples()
+        (self.model / "tables" / "prfx_crm_Order.dv.metadata.yaml").write_text(
+            "key: prfx_crm_Order\ncolumns: {prfx_Amount: 3}\n", encoding="utf-8")
+        code, out, _ = self.imp()
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"STATUS: error\nREASON: the model is invalid \(\d+ error\(s\): ")
+
     def test_invalid_xml_names_the_file(self):
         self.with_samples()
         (self.sol / "Other" / "Solution.xml").write_text("<a>", encoding="utf-8")

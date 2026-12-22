@@ -591,6 +591,15 @@ def cmd_import(args):
     except ImportError_ as e:
         dvp.print_error(e)
         return 1
+    except (AttributeError, KeyError, TypeError, ValueError):
+        # A value of the wrong type in the model: the validation says which one.
+        errors = dvp.validate_path(root).errors
+        if not errors:
+            raise
+        dvp.print_status("error", reason=f"the model is invalid ({len(errors)} error(s): {errors[0]}) — "
+                                         "run validate with dvac-plugins",
+                         fix="fix what the reason names, then run the import again")
+        return 1
     if refuse_inside_solution([c[0] for c in changes if c[1] != c[2]], args.solutions):
         return 1
     pending = report(changes, al, root, show_diff=not args.no_diff)

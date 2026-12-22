@@ -83,6 +83,13 @@ class TestImport(Case):
                   'name="prvReadprfx_crm_Order" level="Global"')
         self.assertIn("    ----\n", self.imp()[1])
 
+    def test_value_of_the_wrong_type_is_a_model_error(self):
+        self.with_samples()
+        (self.model / CLERK).write_text("name: Order Clerk\ntables: 3\n", encoding="utf-8")
+        code, out, _ = self.imp()
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"STATUS: error\nREASON: the model is invalid \(\d+ error\(s\): ")
+
     def test_invalid_xml_names_the_file(self):
         self.with_samples()
         (self.sol / "Other" / "Solution.xml").write_text("<a>", encoding="utf-8")

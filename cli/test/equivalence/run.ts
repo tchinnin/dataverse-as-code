@@ -110,6 +110,20 @@ function summary({ command, code, out, err, waits, requests }: Step): string {
   return `    ${command} → ${code}, ${requests.length} requests, ${waits.length - 1} waits ${said}`;
 }
 
+/** Windows keeps a folder busy for a moment after the end of the processes that ran in it, and
+ * rmSync blocks this process, which may be what they wait for. */
+async function removeDir(folder: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      fs.rmSync(folder, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EBUSY' || attempt === 100) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+}
+
 /** Everything that can be observed of a scenario, step by step. */
 async function observe(
   { work, server }: Worker, version: Version, scenario: Pick<Scenario, 'run'>, state: FakeDataverse['state'] | null,
@@ -118,7 +132,7 @@ async function observe(
   const root = path.join(work, 'project');
   const model = path.join(root, 'dataverse', 'metadata');
   const waits = path.join(work, 'waits.log');
-  fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+  await removeDir(root);
   copyDir(SAMPLES, model);
   fs.mkdirSync(path.join(root, '.git'));
   server.reset(state);

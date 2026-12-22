@@ -113,6 +113,14 @@ describe('dvac-metadata-solution TestAlign', () => {
     includes((await importInto()).out, '    ----\n');
   });
 
+  test('test_value_of_the_wrong_type_is_a_model_error', async () => {
+    withSamples();
+    fs.writeFileSync(path.join(model, ORDER), 'key: prfx_crm_Order\ncolumns: {prfx_Amount: 3}\n');
+    const { code, out } = await importInto();
+    assert.equal(code, 1);
+    assert.match(out, /STATUS: error\nREASON: the model is invalid \(\d+ error\(s\): /);
+  });
+
   test('test_invalid_xml_names_the_file', async () => {
     withSamples();
     fs.writeFileSync(path.join(solution, 'Other', 'Solution.xml'), '<a>');

@@ -1,6 +1,6 @@
 # Tests of the Python tools and their equivalent
 
-Written by `npm run test-map`. 156 Python tests, 151 ported, 5 without an equivalent.
+Written by `npm run test-map`. 157 Python tests, 152 ported, 5 without an equivalent.
 
 ## dvac-metadata
 
@@ -149,6 +149,7 @@ Written by `npm run test-map`. 156 Python tests, 151 ported, 5 without an equiva
 | TestRoundTrip | test_import_into_empty_model | `metadata/solution.test.ts`, same name |
 | TestRoundTrip | test_new_file_order_and_style | `metadata/solution.test.ts`, same name |
 | TestAlign | test_diff_shows_lines_that_look_like_a_header | `metadata/solution.test.ts`, same name |
+| TestAlign | test_value_of_the_wrong_type_is_a_model_error | `metadata/solution.test.ts`, same name |
 | TestAlign | test_invalid_xml_names_the_file | `metadata/solution.test.ts`, same name |
 | TestAlign | test_invalid_yaml_is_an_error_status | `metadata/solution.test.ts`, same name |
 | TestAlign | test_changed_file_shows_diff_and_keeps_others | `metadata/solution.test.ts`, same name |

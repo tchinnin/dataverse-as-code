@@ -6,7 +6,7 @@ import { unifiedDiff } from '../../core/difflib.ts';
 import { isDir, isFile, isInside, plainPath, readText, resolvePath, writeText } from '../../core/files.ts';
 import { bold, commandLine, green, grey, print, printError, printStatus, red, yellow } from '../../core/output.ts';
 import {
-  deepCopy, dict, entries, equal, get, has, isDict, item, lower, sortBy, sortText, splitLines, str, strip,
+  PyError, deepCopy, dict, entries, equal, get, has, isDict, item, lower, sortBy, sortText, splitLines, str, strip,
   truthy,
 } from '../../core/python.ts';
 import type { Dict, Value } from '../../core/python.ts';
@@ -268,8 +268,16 @@ export function importSolutions(options: ImportOptions): number {
   try {
     built = build(options, modelDir);
   } catch (error) {
-    if (!(error instanceof SolutionError)) throw error;
-    printStatus('error', { reason: error.message, fix: 'fix what the reason names, then run the import again' });
+    let reason = error instanceof SolutionError ? error.message : null;
+    if (error instanceof PyError && ['AttributeError', 'KeyError', 'TypeError', 'ValueError'].includes(error.kind)) {
+      // A value of the wrong type in the model: the validation says which one.
+      const errors = isFile(path.join(modelDir, META_FILE)) ? validateModel(modelDir).errors : [];
+      if (errors.length) {
+        reason = `the model is invalid (${errors.length} error(s): ${errors[0] ?? ''}) — run validate with dvac-metadata`;
+      }
+    }
+    if (reason === null) throw error;
+    printStatus('error', { reason, fix: 'fix what the reason names, then run the import again' });
     return 1;
   }
   const { changes } = built;
