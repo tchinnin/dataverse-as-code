@@ -1,4 +1,4 @@
-# Pushing the tag v<version> publishes the package to GitHub Packages, then creates the GitHub release.
+# Pushing the tag v<version> publishes the package to npmjs.org, then creates the GitHub release.
 name: Release
 
 on:
@@ -7,7 +7,7 @@ on:
 
 permissions:
   contents: write
-  packages: write
+  id-token: write # trusted publishing to npmjs.org: no token is stored
 
 concurrency:
   group: release
@@ -38,8 +38,8 @@ jobs:
           fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
-          registry-url: https://npm.pkg.github.com
+          node-version: 24 # trusted publishing needs npm 11.5.1 or later
+          registry-url: https://registry.npmjs.org
       - name: The tag matches the version of the package
         run: |
           version=$(node -p "require('./package.json').version")
@@ -61,15 +61,13 @@ jobs:
           npm pack --ignore-scripts --pack-destination release
           cp dist/dvac.mjs release/
           cd release && sha256sum *.tgz dvac.mjs | tee SHA256SUMS
-      - name: Publish to GitHub Packages
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish to npmjs.org
         run: |
           if npm view "@tchinnin/dataverse-as-code@$VERSION" version 2>/dev/null | grep -qx "$VERSION"; then
             echo "Already published: this is a re-run."
           else
             case "$VERSION" in *-*) channel=next ;; *) channel=latest ;; esac
-            npm publish ./release/*.tgz --tag "$channel"
+            npm publish ./release/*.tgz --tag "$channel" --access public
           fi
       - name: Create the GitHub release
         env:

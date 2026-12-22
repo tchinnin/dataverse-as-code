@@ -34,7 +34,7 @@ function hook(file: string): { status: number | null; stdout: string; stderr: st
 }
 
 const [pack] = JSON.parse(await sh(`npm pack --json --ignore-scripts --pack-destination "${temporary}"`, CLI)) as
-  { filename: string; version: string; files: { path: string }[] }[];
+  { name: string; filename: string; version: string; files: { path: string }[] }[];
 if (!pack) throw new Error('npm pack returned nothing');
 console.log(`${pack.filename}: ${pack.files.map((f) => f.path).join(', ')}`);
 if (!pack.files.some((f) => f.path === 'LICENSE')) throw new Error('the package has no LICENSE');
@@ -51,9 +51,9 @@ try {
   if (!without.stdout.includes('systemMessage')) throw new Error('the hook says nothing without the CLI');
 
   const skill = fs.readFileSync(path.join(skillOf('metadata'), 'SKILL.md'), 'utf8');
-  const [install, url = ''] = /npm install .*?(https:\S+)/.exec(skill) ?? [];
+  const [install, url = ''] = /npm install .*?(@tchinnin\/dataverse-as-code@\S+)/.exec(skill) ?? [];
   if (install === undefined) throw new Error('the skill gives no install command');
-  expect(url.split('/').at(-1), pack.filename, 'package in the install command of the skill');
+  expect(url, `${pack.name}@${pack.version}`, 'package in the install command of the skill');
   await new Promise((resolve) => { release.on('listening', resolve); if (release.listening) resolve(null); });
   const { port } = release.address() as AddressInfo;
   await sh(install.replace(url, `http://127.0.0.1:${port}/${pack.filename}`));

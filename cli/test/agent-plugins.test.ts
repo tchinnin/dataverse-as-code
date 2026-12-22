@@ -35,8 +35,8 @@ describe('agent plugins', () => {
     for (const file of files.filter((f) => f.endsWith('SKILL.md'))) {
       const [, needed = ''] = /dvac CLI (\S+) or later/.exec(frontOf(file).compatibility ?? '') ?? [];
       assert.equal(versionGap(needed), null, short(file));
-      const [, tag = '', version = ''] = /releases\/download\/v([^/]+)\/tchinnin-dataverse-as-code-(\S+)\.tgz/.exec(read(file)) ?? [];
-      assert.equal(tag, version, short(file));
+      const [, version = ''] = /npm install [^\n]*@tchinnin\/dataverse-as-code@(\d[\w.-]*)/.exec(read(file)) ?? [];
+      assert.notEqual(version, '', short(file));
       assert.equal(versionGap(needed, version), null, short(file));
       for (const [, min] of read(file).matchAll(/--min-cli (\d\S*?)`/g)) assert.equal(min, needed, short(file));
     }

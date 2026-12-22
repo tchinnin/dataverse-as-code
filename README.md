@@ -7,7 +7,7 @@ Dataverse **as code**: declarative YAML models, committed with the project, reco
 - **`dvac`**, a Node.js command: `validate`, `plan`, `apply`, `doctor`, documentation, import from unpacked solutions. Each run ends with a fixed `STATUS` / `NEXT` footer. It works the same for you, a pipeline or an agent.
 - **Four plugins** for coding agents. Your agent only writes the YAML: planning and applying are commands it runs as printed, after your confirmation. The skills follow the open `SKILL.md` format and need neither hooks nor sub-agents. Claude Code and GitHub Copilot are tested; other agents should work, without guarantee.
 
-Customizations (metadata, plug-ins, security roles) only change where their solution is **unmanaged**: `dvac` asks the server and refuses a managed or unknown solution. A component that a managed solution installed is never changed either: the change is blocked, or refused for a plug-in package. The other environments receive them through the managed solution and your ALM pipeline. Data is not part of a solution, so the data commands target a named stage — dev, UAT or prod — and, outside dev, apply only after the user has typed the environment URL.
+Customizations (metadata, plug-ins, security roles) only change where their solution is **unmanaged**: `dvac` asks the server and refuses a managed or unknown solution. They never go to UAT or production with `dvac`: the stages `uat` and `prod`, and the URLs of `.env.uat` and `.env.prod`, are refused. A component that a managed solution installed is never changed either: the change is blocked, or refused for a plug-in package. The other environments receive them through the managed solution and your ALM pipeline. Data is not part of a solution, so the data commands target a named stage — dev, UAT or prod — and, outside dev, apply only after the user has typed the environment URL.
 
 ## Your conventions, not ours
 
@@ -220,30 +220,18 @@ Two things to install: the `dvac` command in the project, and the plugins in you
 
 The project pins one version in a `package.json` at its root, **even when it has no JavaScript**: you, your agent and your pipelines then run the same one. Commit `package.json` and `package-lock.json`, and add `node_modules/` to `.gitignore`. Then, everywhere: `npm ci`, and `npx --no-install dvac …` from the root of the repo. `--no-install` makes sure that npm never downloads another version.
 
-There are three ways to get it. They give the same program.
+There are two ways to get it. They give the same program.
 
-**1. The package of a release, by URL** — no account, no token. Recommended:
+**1. The npm package**, from npmjs.org — no account, no token. Recommended:
 
 ```sh
-npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
 npx --no-install dvac --version
 ```
 
-It creates `package.json` when there is none. `package-lock.json` records the hash of the file, which `npm ci` checks.
+It creates `package.json` when there is none. `package-lock.json` records the hash of the package, which `npm ci` checks. Each version is published by the release workflow of this repository, with a provenance statement: `npm audit signatures` verifies it. The same `.tgz` is attached to the GitHub release.
 
-**2. GitHub Packages** — updates with the usual npm commands. GitHub asks for a token even for a public package: a classic personal access token with the `read:packages` scope only. The registry goes in the repo, the token never does:
-
-```ini
-# <repo-root>/.npmrc — committed
-@tchinnin:registry=https://npm.pkg.github.com
-```
-
-```sh
-npm config set --location=user //npm.pkg.github.com/:_authToken <token>   # in your own ~/.npmrc
-npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
-```
-
-**3. A single file**, `dvac.mjs`, run with Node.js — for a pipeline or a machine without npm. The skills don't use it, and the `NEXT` lines it prints assume the npm package:
+**2. A single file**, `dvac.mjs`, run with Node.js — for a pipeline or a machine without npm. The skills don't use it, and the `NEXT` lines it prints assume the npm package:
 
 ```sh
 curl -fsSLO https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/dvac.mjs
@@ -254,7 +242,7 @@ node dvac.mjs metadata validate dataverse/metadata
 
 ### In a pipeline
 
-GitHub Actions, with the package installed by URL (the versions come from `package-lock.json`):
+GitHub Actions (the versions come from `package-lock.json`):
 
 ```yaml
 steps:
@@ -267,20 +255,7 @@ steps:
   - run: npx --no-install dvac metadata doc dataverse/metadata --out docs/dataverse/dvac-erd.md --check
 ```
 
-With GitHub Packages, the job needs `permissions: {contents: read, packages: read}`, and the token of the workflow is enough for a public package:
-
-```yaml
-  - uses: actions/setup-node@v7
-    with:
-      node-version: 22
-      registry-url: https://npm.pkg.github.com
-      scope: '@tchinnin'
-  - run: npm ci
-    env:
-      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-```
-
-Azure Pipelines, by URL:
+Azure Pipelines:
 
 ```yaml
 steps:
@@ -289,16 +264,6 @@ steps:
       version: 22.x
   - script: npm ci
   - script: npx --no-install dvac metadata validate dataverse/metadata
-```
-
-With GitHub Packages, put the token in a secret variable (here `GitHubPackagesToken`) and replace the `npm ci` step:
-
-```yaml
-  - bash: |
-      npm config set --location=user //npm.pkg.github.com/:_authToken "$TOKEN"
-      npm ci
-    env:
-      TOKEN: $(GitHubPackagesToken)
 ```
 
 With the single file, in either: the four commands above in place of `npm ci`, then `node dvac.mjs …`.

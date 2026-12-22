@@ -22,7 +22,7 @@ Every step is one command; your only job is the YAML.
 - otherwise → add `node_modules/` to `.gitignore`, then run this from the repo root and commit `package.json` and `package-lock.json`, even when the project has no JavaScript:
 
   ```sh
-  npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+  npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
   ```
 
 1. Edit the YAML under `dataverse/data/` ([format](references/format.md)).

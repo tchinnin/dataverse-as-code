@@ -22,7 +22,7 @@ Every step is one command; your only job is the YAML.
 - otherwise → add `node_modules/` to `.gitignore`, then run this from the repo root and commit `package.json` and `package-lock.json`, even when the project has no JavaScript:
 
   ```sh
-  npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+  npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
   ```
 
 1. Edit the role files under `dataverse/security/roles/` ([format](references/format.md)). To bring an existing role into the model, run `npx --no-install dvac security export dataverse/security "<role name>"` first — it writes the role's complete privilege set. Never write an existing role from memory.
@@ -103,7 +103,7 @@ privileges:                       # other privileges, by name
 
 ## Safety model
 
-- **Only where the solution is unmanaged, enforced by the tool.** The server is asked for the model's solution: unmanaged → go; managed, unknown, or a built-in one (`Default`, `Active`) → refused. The tool never creates a solution. It also refuses an environment whose URL is declared by two `.env.<stage>` files. There is no flag to override the guard. Roles reach UAT and prod only inside the managed solution.
+- **Only where the solution is unmanaged, enforced by the tool.** The server is asked for the model's solution: unmanaged → go; managed, unknown, or a built-in one (`Default`, `Active`) → refused. The tool never creates a solution. It also refuses an environment whose URL is declared by two `.env.<stage>` files. The stages `uat` and `prod` are refused, and so is the URL of `.env.uat` or `.env.prod` under any other name: `plan` included. There is no flag to override the guard. Roles reach UAT and prod only inside the managed solution.
 - **Revokes need double confirmation.** `- revoke` is the only reducing change the tool can make. The plan lists each one under `double_confirmation`.
 - **Never deletes a role.** Roles of the solution that the model doesn't describe are `? unmanaged`, reported only. Managed or non-customizable roles are `! blocked`: the tool only manages roles that are unmanaged in the environment.
 

@@ -3,7 +3,7 @@
 The Dataverse as Code tools as one command, `dvac`. It reconciles YAML models — metadata, security roles, plug-in registrations, data rows — with an environment: plan → confirm → apply.
 
 ```sh
-npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
 npx --no-install dvac metadata plan dataverse/metadata
 ```
 
@@ -42,6 +42,11 @@ Needs Node.js 22 or later, and the Azure CLI (`az login`) for `doctor`, `plan`, 
 ## Release
 
 1. Set the version in `package.json` (`npm version <version> --no-git-tag-version`). When the skills need it, raise the version they ask for and the install command they give (`grep -rn "dvac CLI" plugins`).
-2. Merge, then push the tag `v<version>`. The `Release` workflow checks that both match, runs every check, publishes the package to GitHub Packages, and creates the GitHub release with the `.tgz`, `dvac.mjs` and `SHA256SUMS`.
+2. Merge, then push the tag `v<version>`. The `Release` workflow checks that both match, runs every check, publishes the package to npmjs.org with a provenance statement (trusted publishing, no token), and creates the GitHub release with the `.tgz`, `dvac.mjs` and `SHA256SUMS`.
 
-After the first publication only: in the settings of the package on GitHub, change its visibility to public.
+Once, before the first tag (trusted publishing can only be set on a package that exists):
+
+1. On npmjs.com, sign in with the account that owns the `@tchinnin` scope (a user or an organization named `tchinnin`), with two-factor authentication on.
+2. Publish the first version by hand from a clean checkout of the release commit: `cd cli && npm ci && npm publish --access public`.
+3. On the package page: *Settings* → *Trusted Publisher* → GitHub Actions, with user `tchinnin`, repository `dataverse-as-code`, workflow `release.yml`. Then, in *Publishing access*, require two-factor authentication and disallow tokens.
+4. Push the tag: the workflow finds the version already published, skips `npm publish` and creates the GitHub release. Every later version is published by the workflow.

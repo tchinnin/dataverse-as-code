@@ -9,7 +9,7 @@ It applies to the plugins `dataverse-metadata-as-code` 5.0.0, `dataverse-plugins
 1. **Install the command** at the root of the repo, with `node_modules/` in `.gitignore`, and commit `package.json` and `package-lock.json`. The other ways are in the [README](../README.md#installation).
 
    ```sh
-   npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+   npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
    ```
 
 2. **Update the plugins** in your agent.
@@ -51,6 +51,9 @@ The options are the same. `doctor` has a new one, `--min-cli <version>`: it says
 - **Metadata, security and plug-ins no longer ask for the stage `dev`.** They ask the server for the solution of the model: unmanaged → go, managed or unknown → refused. The solutions that exist everywhere (`Default`, `Active`) are refused too.
 - `--stage <stage>` now chooses the file `.env.<stage>`; the default is `.env.dev`. `--env-url` works without `--stage`.
 - An environment whose URL is also in another `.env.<stage>` file is refused as soon as the target declares a stage, whatever the stages. Only `.env.uat` and `.env.prod` were checked before.
+- Metadata, security and plug-ins refuse the stages `uat` and `prod`, and the URL of `.env.uat` or `.env.prod` under any other name.
+- For data, dev is the URL of `.env.dev`: any other target asks for the typed URL.
+- Renamed: `security adopt` → `security export`, `metadata erd` → `metadata doc`, `--root` → `--model` (plug-ins `import` and `compare`), plan files → `.dvac/<domain>/plan.json`, debug variable → `DVAC_DEBUG`.
 - **Data doesn't change**: the stage is always asked for, and the URL is typed outside dev.
 - `.env.<stage>` may hold an `ENVIRONMENT_ID`, and the repo a `solutions.yaml`. Both are for agents and pipelines; the command reads neither. See the [README](../README.md#environments-and-solutions).
 

@@ -11,13 +11,13 @@
 Node.js ≥ 22. The CLI is pinned in the `package.json` at the root of the project, even when the project has no JavaScript, so everyone and every pipeline runs the same version. From the repo root:
 
 ```sh
-npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
 npx --no-install dvac --version
 ```
 
 - `package.json` and `package-lock.json` are created when they don't exist: commit both. `node_modules/` goes in `.gitignore`.
 - On another machine, or after a `git pull` that changes the version: `npm ci`.
-- The other ways to install it (GitHub Packages, single file) are in the [README](https://github.com/tchinnin/dataverse-as-code#installation).
+- The other ways to install it (single file, package of a release) are in the [README](https://github.com/tchinnin/dataverse-as-code#installation).
 
 ## 2. Azure CLI session (Web API)
 
