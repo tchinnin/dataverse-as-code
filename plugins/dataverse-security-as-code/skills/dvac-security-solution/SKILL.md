@@ -4,7 +4,6 @@ description: "Use when adopting the security roles of an existing Dataverse solu
 license: MIT
 compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+.
 user-invocable: true
-model: sonnet
 allowed-tools: Read, Write, Edit, Grep
 argument-hint: "import|compare <unpacked solution folder>... [--write]"
 metadata:

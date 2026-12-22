@@ -150,7 +150,6 @@ description: "Use when <trigger>. <What it does, if the trigger doesn't say it.>
 license: MIT
 compatibility: Requires the dvac CLI <version> or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+, the Azure CLI.
 user-invocable: true
-model: sonnet
 allowed-tools: Read, Write, Edit, Grep, WebSearch
 argument-hint: "<change request>"
 metadata:
@@ -158,6 +157,8 @@ metadata:
   version: "1.0.0"
 ---
 ```
+
+A skill sets no `model`: it runs in the user's conversation, with the model they chose. The planner agents may set one, since their task is bounded.
 
 `allowed-tools` never lists `Bash`: where an agent reads this field as a pre-approval, it would let every shell command run without a prompt, `apply` included. Users allow the read-only commands themselves (see the README).
 

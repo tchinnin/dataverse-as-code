@@ -4,7 +4,6 @@ description: "Use when creating or changing Dataverse security roles or their pr
 license: MIT
 compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+, the Azure CLI.
 user-invocable: true
-model: sonnet
 allowed-tools: Read, Write, Edit, Grep, WebSearch
 argument-hint: "<security role change request>"
 metadata:

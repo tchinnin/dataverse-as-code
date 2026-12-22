@@ -4,7 +4,6 @@ description: "Use when the user wants an ERD or diagram of the Dataverse schema,
 license: MIT
 compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+.
 user-invocable: true
-model: sonnet
 allowed-tools: Read, Write, Grep
 argument-hint: "[model dir] [--out <file>]"
 metadata:
