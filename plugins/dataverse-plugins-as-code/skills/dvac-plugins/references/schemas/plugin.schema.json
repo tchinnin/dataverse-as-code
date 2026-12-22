@@ -80,7 +80,7 @@
     "custom_apis": {
       "type": "object",
       "description": "Custom APIs keyed by unique name (publisher-prefixed, immutable).",
-      "propertyNames": {"pattern": "^[A-Za-z][A-Za-z0-9_]*$"},
+      "propertyNames": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$"},
       "additionalProperties": {"$ref": "#/definitions/customApi"}
     }
   },
@@ -200,12 +200,12 @@
         "execute_privilege": {"type": "string", "description": "Name of the privilege required to call the API."},
         "request": {
           "type": "object",
-          "propertyNames": {"pattern": "^[A-Za-z][A-Za-z0-9_]*$"},
+          "propertyNames": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$"},
           "additionalProperties": {"$ref": "#/definitions/requestParameter"}
         },
         "response": {
           "type": "object",
-          "propertyNames": {"pattern": "^[A-Za-z][A-Za-z0-9_]*$"},
+          "propertyNames": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$"},
           "additionalProperties": {"$ref": "#/definitions/responseProperty"}
         }
       }

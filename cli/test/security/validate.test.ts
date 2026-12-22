@@ -45,6 +45,12 @@ describe('dvac-security TestValidate', () => {
     includes(errors(), 'ExportToExcel');
   });
 
+  test('test_names_must_be_text', () => {
+    model.edit(CLERK, '  prvExportToExcel: organization', '  prvExportToExcel: organization\n  null: user\n  12: user');
+    model.edit(CLERK, '  account:', '  7:\n    read: user\n  account:');
+    for (const name of ['None', '12', '7']) includes(errors(), `${name} is not of type 'string'`);
+  });
+
   test('test_privilege_listed_twice_with_other_case', () => {
     model.edit(CLERK, '  prvExportToExcel: organization', '  prvExportToExcel: organization\n  prvexporttoexcel: organization');
     includes(errors(), 'listed twice');

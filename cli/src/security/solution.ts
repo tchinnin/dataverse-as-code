@@ -52,7 +52,7 @@ interface Solution extends SolutionContent {
 function readSolution(folder: string): Solution {
   const dir = plainPath(folder);
   const solution: Solution = {
-    uniqueName: solutionManifest(dir).find('SolutionManifest')?.findText('UniqueName') ?? null,
+    uniqueName: solutionManifest(dir).manifest.findText('UniqueName'),
     tables: new Set(), roles: new Map(), skipped: [],
   };
   const entities = path.join(dir, 'Entities');

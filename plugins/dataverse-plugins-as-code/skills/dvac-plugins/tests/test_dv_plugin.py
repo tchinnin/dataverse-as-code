@@ -128,6 +128,10 @@ class TestValidate(unittest.TestCase):
     def test_samples_are_valid(self):
         self.assertEqual(dv.validate_path(SAMPLES).errors, [])
 
+    def test_custom_api_name_must_be_text(self):
+        self.edit("custom_apis:\n", "custom_apis:\n  12: {display_name: A}\n")
+        self.assertIn("12 is not of type 'string'", self.errors())
+
     def test_assembly_is_not_discouraged(self):
         self.assertNotIn("prefer", self.warnings())
 

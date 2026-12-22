@@ -114,6 +114,8 @@ def read_solution(sol_dir: Path):
         raise ImportError_(f"{sol_dir}: no Other/Solution.xml — not an unpacked solution")
     root = xml_root(sol_xml)
     manifest = root.find("SolutionManifest")
+    if manifest is None:
+        raise ImportError_(f"{sol_dir}: no <SolutionManifest> in Other/Solution.xml — not an unpacked solution")
     sol = {"dir": sol_dir, "unique_name": manifest.findtext("UniqueName"),
            "prefix": (manifest.findtext("Publisher/CustomizationPrefix") or "").lower(),
            "lcid": _int(root.get("languagecode")) or 1033, "languages": [],

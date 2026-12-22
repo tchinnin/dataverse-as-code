@@ -103,6 +103,14 @@ class TestValidate(unittest.TestCase):
         self.edit("roles/order-clerk.dv.security.yaml", "prvExportToExcel", "ExportToExcel")
         self.assertIn("ExportToExcel", self.errors())
 
+    def test_names_must_be_text(self):
+        self.edit("roles/order-clerk.dv.security.yaml", "  prvExportToExcel: organization",
+                  "  prvExportToExcel: organization\n  null: user\n  12: user")
+        self.edit("roles/order-clerk.dv.security.yaml", "  account:", "  7:\n    read: user\n  account:")
+        errors = self.errors()
+        for name in ("None", "12", "7"):
+            self.assertIn(f"{name} is not of type 'string'", errors)
+
     def test_privilege_listed_twice_with_other_case(self):
         self.edit("roles/order-clerk.dv.security.yaml", "  prvExportToExcel: organization",
                   "  prvExportToExcel: organization\n  prvexporttoexcel: organization")
@@ -376,7 +384,7 @@ class TestDevGuard(unittest.TestCase):
 
     def test_managed_solution_is_refused(self):
         api = FakeApi({"solutions": [{"solutionid": "s1", "uniquename": "x", "ismanaged": True}]})
-        with self.assertRaisesRegex(dv.GuardError, "MANAGED"):
+        with self.assertRaisesRegex(dv.GuardError, r"MANAGED.* Changes are only allowed"):
             dv.check_solution(api, "x")
 
 

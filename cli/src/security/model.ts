@@ -80,8 +80,8 @@ export interface Declared {
   level: string;
 }
 
-/** Every privilege a role file grants. `none` is skipped. The validation accepts a name that is not a
- * text, as the Python tool does: the commands that use it stop here. */
+/** Every privilege a role file grants. `none` is skipped. A name that is not a text stops here: the
+ * solution commands also read models that are not valid. */
 export function declaredPrivileges(spec: Value): Declared[] {
   const byKey = (v: Value): [Value, Value][] => sortBy(entries(v), ([k]) => (lower(k), str(k)));
   const out: Declared[] = [];

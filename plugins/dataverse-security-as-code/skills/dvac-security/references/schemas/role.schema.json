@@ -32,7 +32,7 @@
     "tables": {
       "type": "object",
       "description": "Table privileges, keyed by table logical name. A verb left out has no access.",
-      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+      "propertyNames": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
@@ -51,7 +51,7 @@
     "privileges": {
       "type": "object",
       "description": "Other privileges (miscellaneous, privacy-related…), keyed by privilege name.",
-      "propertyNames": { "pattern": "^prv[A-Za-z0-9_]+$" },
+      "propertyNames": { "type": "string", "pattern": "^prv[A-Za-z0-9_]+$" },
       "additionalProperties": { "$ref": "#/definitions/level" }
     }
   }

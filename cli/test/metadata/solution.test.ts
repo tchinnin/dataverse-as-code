@@ -117,6 +117,15 @@ describe('dvac-metadata-solution TestAlign', () => {
     }
   });
 
+  test('test_solution_without_manifest_is_refused', async () => {
+    withSamples();
+    fs.writeFileSync(path.join(solution, 'Other', 'Solution.xml'), '<ImportExportXml />');
+    for (const { code, out } of [await importInto(), await compare()]) {
+      assert.equal(code, 1);
+      includes(out, 'no <SolutionManifest> in Other/Solution.xml — not an unpacked solution');
+    }
+  });
+
   test('test_invalid_yaml_is_an_error_status', async () => {
     withSamples();
     fs.writeFileSync(path.join(model, ORDER), 'a: [');

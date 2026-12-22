@@ -109,7 +109,7 @@ describe('dvac-security TestDevGuard', () => {
 
   test('test_managed_solution_is_refused', async () => {
     const { api } = fakeApi({ solutions: [{ solutionid: 's1', uniquename: 'x', ismanaged: true }] });
-    await assert.rejects(() => checkSolution(api, 'x'), (error) => error instanceof GuardError && error.message.includes('MANAGED'));
+    await assert.rejects(() => checkSolution(api, 'x'), (error) => error instanceof GuardError && /MANAGED.* Changes are only allowed/.test(error.message));
   });
 });
 

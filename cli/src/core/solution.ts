@@ -26,11 +26,14 @@ export function xmlRoot(file: string): XmlElement {
   }
 }
 
-/** The root of Other/Solution.xml, which every unpacked solution has. */
-export function solutionManifest(dir: string): XmlElement {
+/** The root and the manifest of Other/Solution.xml, which every unpacked solution has. */
+export function solutionManifest(dir: string): { root: XmlElement; manifest: XmlElement } {
   const file = path.join(dir, 'Other', 'Solution.xml');
   if (!isFile(file)) throw new SolutionError(`${dir}: no Other/Solution.xml — not an unpacked solution`);
-  return xmlRoot(file);
+  const root = xmlRoot(file);
+  const manifest = root.find('SolutionManifest');
+  if (!manifest) throw new SolutionError(`${dir}: no <SolutionManifest> in Other/Solution.xml — not an unpacked solution`);
+  return { root, manifest };
 }
 
 export interface SolutionOptions {

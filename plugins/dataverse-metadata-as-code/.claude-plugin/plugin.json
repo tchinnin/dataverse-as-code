@@ -1,6 +1,6 @@
 {
   "name": "dataverse-metadata-as-code",
-  "version": "4.1.1",
+  "version": "4.1.2",
   "description": "Dataverse schema as code: .dv.metadata.yaml model (global Choices, tables, columns, lookups, alternate keys), Terraform-style plan/apply to the dev environment (never destructive), planner agent, validation hook, an offline Mermaid ERD generator and import and compare with unpacked solutions (read only).",
   "author": {
     "name": "Théophile Chin-nin",

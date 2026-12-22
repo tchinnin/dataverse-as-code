@@ -57,11 +57,10 @@ export function numberOf(v: string | null): Value {
 
 export function readSolution(folder: string): Solution {
   const dir = plainPath(folder);
-  const root = solutionManifest(dir);
-  const manifest = root.find('SolutionManifest');
+  const { root, manifest } = solutionManifest(dir);
   const solution: Solution = {
-    uniqueName: manifest?.findText('UniqueName') ?? null,
-    prefix: (manifest?.findText('Publisher/CustomizationPrefix') ?? '').toLowerCase(),
+    uniqueName: manifest.findText('UniqueName'),
+    prefix: (manifest.findText('Publisher/CustomizationPrefix') ?? '').toLowerCase(),
     lcid: integerOf(root.get('languagecode')) || 1033,
     languages: [],
     choices: new Map(),

@@ -1,6 +1,6 @@
 # Tests of the Python tools and their equivalent
 
-Written by `npm run test-map`. 231 Python tests, 225 ported, 6 without an equivalent.
+Written by `npm run test-map`. 234 Python tests, 228 ported, 6 without an equivalent.
 
 ## dvac-metadata
 
@@ -151,6 +151,7 @@ Written by `npm run test-map`. 231 Python tests, 225 ported, 6 without an equiva
 | TestAlign | test_diff_shows_lines_that_look_like_a_header | `metadata/solution.test.ts`, same name |
 | TestAlign | test_value_of_the_wrong_type_is_a_model_error | `metadata/solution.test.ts`, same name |
 | TestAlign | test_invalid_xml_names_the_file | `metadata/solution.test.ts`, same name |
+| TestAlign | test_solution_without_manifest_is_refused | `metadata/solution.test.ts`, same name |
 | TestAlign | test_invalid_yaml_is_an_error_status | `metadata/solution.test.ts`, same name |
 | TestAlign | test_changed_file_shows_diff_and_keeps_others | `metadata/solution.test.ts`, same name |
 | TestAlign | test_model_only_entries_are_kept | `metadata/solution.test.ts`, same name |
@@ -184,6 +185,7 @@ Written by `npm run test-map`. 231 Python tests, 225 ported, 6 without an equiva
 | TestValidate | test_unknown_verb | `security/validate.test.ts`, same name |
 | TestValidate | test_table_key_must_be_a_logical_name | `security/validate.test.ts`, same name |
 | TestValidate | test_privilege_name_pattern | `security/validate.test.ts`, same name |
+| TestValidate | test_names_must_be_text | `security/validate.test.ts`, same name |
 | TestValidate | test_privilege_listed_twice_with_other_case | `security/validate.test.ts`, same name |
 | TestValidate | test_name_with_spaces_around | `security/validate.test.ts`, same name |
 | TestValidate | test_role_file_outside_roles_dir | `security/validate.test.ts`, same name |
@@ -245,6 +247,7 @@ Written by `npm run test-map`. 231 Python tests, 225 ported, 6 without an equiva
 | TestImport | test_diff_shows_lines_that_look_like_a_header | `security/solution.test.ts`, same name |
 | TestImport | test_value_of_the_wrong_type_is_a_model_error | `security/solution.test.ts`, same name |
 | TestImport | test_invalid_xml_names_the_file | `security/solution.test.ts`, same name |
+| TestImport | test_solution_without_manifest_is_refused | `security/solution.test.ts`, same name |
 | TestImport | test_invalid_yaml_is_an_error_status | `security/solution.test.ts`, same name |
 | TestImport | test_samples_already_match | `security/solution.test.ts`, same name |
 | TestImport | test_import_into_empty_model | `security/solution.test.ts`, same name |

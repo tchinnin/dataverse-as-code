@@ -97,6 +97,13 @@ class TestImport(Case):
             self.assertEqual(code, 1)
             self.assertRegex(out, r"STATUS: error\nREASON: \S*Solution\.xml is not valid XML: ")
 
+    def test_solution_without_manifest_is_refused(self):
+        self.with_samples()
+        (self.sol / "Other" / "Solution.xml").write_text("<ImportExportXml />", encoding="utf-8")
+        for code, out, _ in (self.imp(), self.cmp()):
+            self.assertEqual(code, 1)
+            self.assertIn("no <SolutionManifest> in Other/Solution.xml — not an unpacked solution", out)
+
     def test_invalid_yaml_is_an_error_status(self):
         self.with_samples()
         (self.model / CLERK).write_text("a: [", encoding="utf-8")
