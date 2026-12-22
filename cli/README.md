@@ -44,9 +44,18 @@ Needs Node.js 22 or later, and the Azure CLI (`az login`) for `doctor`, `plan`, 
 1. Set the version in `package.json` (`npm version <version> --no-git-tag-version`). When the skills need it, raise the version they ask for and the install command they give (`grep -rn "dvac CLI" plugins`).
 2. Merge, then push the tag `v<version>`. The `Release` workflow checks that both match, runs every check, publishes the package to npmjs.org with a provenance statement (trusted publishing, no token), and creates the GitHub release with the `.tgz`, `dvac.mjs` and `SHA256SUMS`.
 
-Once, before the first tag (trusted publishing can only be set on a package that exists):
+Once, before the first tag. Trusted publishing can only be set on a package that exists, so the name is first taken with a placeholder version; `1.0.0` itself is then published by the workflow, with its provenance statement:
 
 1. On npmjs.com, sign in with the account that owns the `@tchinnin` scope (a user or an organization named `tchinnin`), with two-factor authentication on.
-2. Publish the first version by hand from a clean checkout of the release commit: `cd cli && npm ci && npm publish --access public`.
+2. From a clean checkout of `main`, publish the placeholder, outside the `latest` tag so nobody installs it, then discard the local change:
+
+   ```sh
+   cd cli && npm ci
+   npm version 0.0.0 --no-git-tag-version
+   npm publish --access public --tag placeholder
+   git checkout -- package.json package-lock.json
+   npm deprecate @tchinnin/dataverse-as-code@0.0.0 "placeholder: install 1.0.0 or later"
+   ```
+
 3. On the package page: *Settings* → *Trusted Publisher* → GitHub Actions, with user `tchinnin`, repository `dataverse-as-code`, workflow `release.yml`. Then, in *Publishing access*, require two-factor authentication and disallow tokens.
-4. Push the tag: the workflow finds the version already published, skips `npm publish` and creates the GitHub release. Every later version is published by the workflow.
+4. Push the tag `v1.0.0`: the workflow publishes `1.0.0` as `latest` and creates the GitHub release. A run started again for a version already on npm skips the publication.
