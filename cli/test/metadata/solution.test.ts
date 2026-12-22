@@ -150,7 +150,7 @@ describe('dvac-metadata-solution TestAlign', () => {
     // An unchanged file is not rewritten: its comments survive.
     assert.equal(read(CUSTOMER), customer);
     // The rewritten file keeps its header.
-    assert.ok(read(ORDER).startsWith('# yaml-language-server: $schema=../../schemas/table.schema.json\nkey:'));
+    assert.ok(read(ORDER).startsWith('# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/table.schema.json\nkey:'));
   });
 
   test('test_model_only_entries_are_kept', async () => {

@@ -69,7 +69,7 @@
     "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
     "  \"solution\": \"prfx_crm_Core\",",
     "  \"model_dir\": \"<root>/dataverse/metadata\",",
-    "  \"model_hash\": \"f3870e7893a3fbd9a656345c3791abd6c02f193c4ca91feebd8e7c147369af6b\",",
+    "  \"model_hash\": \"27a36ffc43cccd60e4ab39e04e0076984034617f3cfab72089e7eb236d480ade\",",
     "  \"actions\": [",
     "    {",
     "      \"op\": \"update\",",
@@ -100,7 +100,7 @@
     ""
    ],
    "dataverse/metadata/_meta.dv.metadata.yaml": [
-    "# yaml-language-server: $schema=../schemas/meta.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/meta.schema.json",
     "version: \"1.0\"",
     "publisher:",
     "  prefix: prfx                 # permanent — 2-8 lowercase alphanumeric characters",
@@ -110,7 +110,7 @@
     ""
    ],
    "dataverse/metadata/choices.dv.metadata.yaml": [
-    "# yaml-language-server: $schema=../schemas/choices.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/choices.schema.json",
     "choices:",
     "  prfx_crm_choice_CustomerSegment:",
     "    label: Customer Segment Choice          # Display Name always ends with \" Choice\"",
@@ -140,7 +140,7 @@
     ""
    ],
    "dataverse/metadata/tables/prfx_crm_Customer.dv.metadata.yaml": [
-    "# yaml-language-server: $schema=../../schemas/table.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/table.schema.json",
     "key: prfx_crm_Customer               # = file name; English, singular",
     "label: Customer",
     "label_plural: Customers",
@@ -221,7 +221,7 @@
     ""
    ],
    "dataverse/metadata/tables/prfx_crm_Order.dv.metadata.yaml": [
-    "# yaml-language-server: $schema=../../schemas/table.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/table.schema.json",
     "key: prfx_crm_Order",
     "label: Order",
     "label_plural: Orders",

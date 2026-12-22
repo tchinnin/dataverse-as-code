@@ -171,7 +171,7 @@
     ""
    ],
    "src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml": [
-    "# yaml-language-server: $schema=../schemas/plugin.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json",
     "#",
     "# Sample — a plug-in package with steps, step images and a Custom API.",
     "# In a project it sits next to the .csproj, wherever the project lives (example):",
@@ -252,7 +252,7 @@
     ""
    ],
    "src/Legacy.Plugins/Legacy.Plugins.dv.plugin.yaml": [
-    "# yaml-language-server: $schema=../schemas/plugin.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json",
     "#",
     "# Sample — an existing project registered as a plug-in assembly (signed .dll).",
     "# New projects use a package instead (see Contoso.Crm.Plugins.dv.plugin.yaml).",
@@ -687,7 +687,7 @@
   ],
   "files": {
    "src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml": [
-    "# yaml-language-server: $schema=../schemas/plugin.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json",
     "#",
     "# Sample — a plug-in package with steps, step images and a Custom API.",
     "# In a project it sits next to the .csproj, wherever the project lives (example):",
@@ -751,7 +751,7 @@
     ""
    ],
    "src/Legacy.Plugins/Legacy.Plugins.dv.plugin.yaml": [
-    "# yaml-language-server: $schema=../schemas/plugin.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json",
     "#",
     "# Sample — an existing project registered as a plug-in assembly (signed .dll).",
     "# New projects use a package instead (see Contoso.Crm.Plugins.dv.plugin.yaml).",

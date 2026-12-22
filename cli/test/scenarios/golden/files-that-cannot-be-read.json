@@ -21,7 +21,7 @@
     ""
    ],
    "dataverse/metadata/_meta.dv.metadata.yaml": [
-    "# yaml-language-server: $schema=../schemas/meta.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/meta.schema.json",
     "version: \"1.0\"",
     "publisher:",
     "  prefix: prfx                 # permanent — 2-8 lowercase alphanumeric characters",
@@ -31,7 +31,7 @@
     ""
    ],
    "dataverse/metadata/choices.dv.metadata.yaml": [
-    "# yaml-language-server: $schema=../schemas/choices.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/choices.schema.json",
     "choices:",
     "  prfx_crm_choice_CustomerSegment:",
     "    label: Customer Segment Choice          # Display Name always ends with \" Choice\"",
@@ -61,7 +61,7 @@
     ""
    ],
    "dataverse/metadata/tables/prfx_crm_Customer.dv.metadata.yaml": [
-    "# yaml-language-server: $schema=../../schemas/table.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/table.schema.json",
     "key: prfx_crm_Customer               # = file name; English, singular",
     "label: Customer",
     "label_plural: Customers",
@@ -142,7 +142,7 @@
     ""
    ],
    "dataverse/metadata/tables/prfx_crm_Order.dv.metadata.yaml": [
-    "# yaml-language-server: $schema=../../schemas/table.schema.json",
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/table.schema.json",
     "key: prfx_crm_Order",
     "label: Order",
     "label_plural: Orders",

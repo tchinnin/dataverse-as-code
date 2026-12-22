@@ -62,7 +62,7 @@ The tool refuses to run when:
 - the URL is also the one of another `<repo-root>/.env.<stage>` file
 - the target solution is missing or managed in that environment (checked on the server)
 
-## 4. Solution and the right to grant
+## 4. Solution
 
 - `solution` in `_meta.dv.security.yaml` must exist in the environment as an **unmanaged** solution. Create it with `dataverse:dv-solution`.
 - The `az` account needs System Administrator (or System Customizer plus the privileges it grants): Dataverse refuses to grant a privilege at a level the caller doesn't hold.

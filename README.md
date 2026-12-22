@@ -1,12 +1,13 @@
 # dataverse-as-code
 
-A plugin marketplace for Claude Code and GitHub Copilot that manages Dataverse **as code**: declarative YAML models, committed with the project, reconciled with your environments through a Terraform-style **plan → confirm → apply** loop.
+Dataverse **as code**: declarative YAML models, committed with the project, reconciled with your environments through a Terraform-style **plan → confirm → apply** loop. One command, `dvac`, and plugins that teach your coding agent to use it.
 
 ## What this is
 
-Each plugin ships a declarative model format (JSON Schemas + samples), a Python tool (`plan` / `apply`, plus `validate` / `doctor`) whose output ends with a fixed `STATUS` / `NEXT` footer, a validation hook, and an optional planner agent for large YAML changes. Your coding agent only writes the YAML: planning and applying are commands it runs as printed, after your confirmation.
+- **`dvac`**, a Node.js command: `validate`, `plan`, `apply`, `doctor`, documentation, import from unpacked solutions. Each run ends with a fixed `STATUS` / `NEXT` footer. It works the same for you, a pipeline or an agent.
+- **Four plugins** for coding agents. Your agent only writes the YAML: planning and applying are commands it runs as printed, after your confirmation. The skills follow the open `SKILL.md` format and need neither hooks nor sub-agents. Claude Code and GitHub Copilot are tested; other agents should work, without guarantee.
 
-Customizations (metadata, plug-ins, security roles) only ever target the **dev** environment's unmanaged solution; UAT and prod receive them through the managed solution and your ALM pipeline. Data is not part of a solution, so the data tooling targets a named stage — dev, UAT or prod — and, outside dev, applies only after the user has typed the environment URL.
+Customizations (metadata, plug-ins, security roles) only change where their solution is **unmanaged**: `dvac` asks the server and refuses a managed or unknown solution. The other environments receive them through the managed solution and your ALM pipeline. Data is not part of a solution, so the data commands target a named stage — dev, UAT or prod — and, outside dev, apply only after the user has typed the environment URL.
 
 ## Your conventions, not ours
 
@@ -14,7 +15,7 @@ dataverse-as-code is an implementation, not a set of best practices. The validat
 
 ## Recommended companion
 
-We suggest pairing this marketplace with [`powerplatform-bestpractices`](https://github.com/tchinnin/powerplatform-bestpractices-skills) (`ppbp-*` skills). It provides opinionated conventions for Dataverse schema and plug-ins, and its `ppbp-init` skill creates the `.env.dev` file this tooling can read. It is optional: nothing here depends on it.
+We suggest pairing these plugins with [`powerplatform-bestpractices`](https://github.com/tchinnin/powerplatform-bestpractices-skills) (`ppbp-*` skills), which provides opinionated conventions for Dataverse schema and plug-ins. It is optional: nothing here depends on it.
 
 ## Plugins
 
@@ -27,11 +28,11 @@ We suggest pairing this marketplace with [`powerplatform-bestpractices`](https:/
 
 ## Example
 
-A short walk through both plugins: describe the change in YAML, review the plan, apply it. You normally just ask your agent (*"add an Order table linked to Customer"*); with the skill loaded it writes the YAML, runs `plan`, shows you the result and runs the printed `apply` command only after you confirm. The commands below are what it runs. Names follow one example scheme — use your own.
+A short walk through metadata and plug-ins: describe the change in YAML, review the plan, apply it. You normally just ask your agent (*"add an Order table linked to Customer"*); with the skill loaded it writes the YAML, runs `plan`, shows you the result and runs the printed `apply` command only after you confirm. The commands below are what it runs. Names follow one example scheme — use your own.
 
 ### 1. Describe the metadata
 
-`dataverse/metadata/_meta.dv.metadata.yaml` — the publisher and the dev solution:
+`dataverse/metadata/_meta.dv.metadata.yaml` — the publisher and the solution:
 
 ```yaml
 version: "1.0"
@@ -124,12 +125,12 @@ steps:
 
 ### 3. Plan
 
-The metadata plan is a read-only diff against the dev environment, saved to `.dv-metadata/plan.json`:
+The metadata plan is a read-only diff against the environment, saved to `.dv-metadata/plan.json`:
 
 ```
-$ python3 dv_metadata.py plan dataverse/metadata
+$ npx --no-install dvac metadata plan dataverse/metadata
 Dataverse metadata plan
-  env      : https://contoso-dev.crm4.dynamics.com (/repo/.env.dev)
+  env      : https://contoso-dev.crm4.dynamics.com (dev, /repo/.env.dev)
   solution : prfx_crm_Core (unmanaged)
   az user  : dev@contoso.com (tenant 0000…)
 
@@ -144,7 +145,7 @@ Summary: 5 to create, 0 to update, 0 blocked, 0 unmanaged.
 STATUS: changes-pending
 PLAN FILE: /repo/.dv-metadata/plan.json
 DOUBLE CONFIRMATION: none
-NEXT (only after the user confirms): python3 /…/dv_metadata.py apply /repo/dataverse/metadata --plan-file /repo/.dv-metadata/plan.json
+NEXT (only after the user confirms): npx --no-install dvac metadata apply /repo/dataverse/metadata --plan-file /repo/.dv-metadata/plan.json
 ```
 
 Every `plan` ends with this footer. The agent shows the output to you as is, asks for your confirmation (twice for each `DOUBLE CONFIRMATION` line) and then runs the `NEXT` line — no interpretation, no rebuilt command.
@@ -152,9 +153,9 @@ Every `plan` ends with this footer. The agent shows the output to you as is, ask
 The plug-in plan compares the build output and the registrations, saved to `.dv-plugin/plan.json`:
 
 ```
-$ python3 dv_plugin.py plan dataverse/plugins/Contoso.Crm.Plugins
+$ npx --no-install dvac plugins plan dataverse/plugins/Contoso.Crm.Plugins
 Dataverse plug-in plan
-  env      : https://contoso-dev.crm4.dynamics.com (/repo/.env.dev)
+  env      : https://contoso-dev.crm4.dynamics.com (dev, /repo/.env.dev)
   az user  : dev@contoso.com (tenant 0000…)
   package  : prfx_Contoso.Crm.Plugins → prfx_crm_Core (unmanaged)  dataverse/plugins/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml
              dataverse/plugins/Contoso.Crm.Plugins/bin/Release/Contoso.Crm.Plugins.1.0.0.nupkg  sha256 1f0c9a7e5b21
@@ -170,7 +171,7 @@ STATUS: changes-pending
 PLAN FILE: /repo/.dv-plugin/plan.json
 DOUBLE CONFIRMATION:
   - create package prfx_Contoso.Crm.Plugins
-NEXT (only after the user confirms): python3 /…/dv_plugin.py apply /repo/dataverse/plugins/Contoso.Crm.Plugins --plan-file /repo/.dv-plugin/plan.json
+NEXT (only after the user confirms): npx --no-install dvac plugins apply /repo/dataverse/plugins/Contoso.Crm.Plugins --plan-file /repo/.dv-plugin/plan.json
 ```
 
 A plan can also show `~ update` (changed in place), `↑ push` (new package content), `- delete` (a step or image removed from the model — asks for a second confirmation), `!` blocked changes that Dataverse cannot make in place, and `?` unmanaged components that are reported but never deleted. See each skill's `references/plan-apply.md`.
@@ -180,7 +181,7 @@ A plan can also show `~ update` (changed in place), `↑ push` (new package cont
 Once you have confirmed the plan, `apply` runs exactly that plan — it aborts if the model or the server changed since — then plans again and expects no difference:
 
 ```
-$ python3 dv_metadata.py apply dataverse/metadata --plan-file .dv-metadata/plan.json
+$ npx --no-install dvac metadata apply dataverse/metadata --plan-file .dv-metadata/plan.json
 Applying 5 change(s) to https://contoso-dev.crm4.dynamics.com (prfx_crm_Core)
   ✓ create choice  prfx_crm_choice_OrderStatus
   ✓ create table   prfx_crm_Order
@@ -196,7 +197,7 @@ STATUS: applied
 ```
 
 ```
-$ python3 dv_plugin.py apply dataverse/plugins/Contoso.Crm.Plugins --plan-file .dv-plugin/plan.json
+$ npx --no-install dvac plugins apply dataverse/plugins/Contoso.Crm.Plugins --plan-file .dv-plugin/plan.json
 Applying 4 change(s) to https://contoso-dev.crm4.dynamics.com
   ✓ create package    prfx_Contoso.Crm.Plugins
   ✓ create step       Contoso.Crm.Plugins.OrderPreCreate: Create of prfx_crm_order
@@ -212,6 +213,99 @@ STATUS: applied
 After the first upload, `apply` writes the package `id` into the YAML; commit it with the model. Every component lands in `prfx_crm_Core`, ready to export with your ALM pipeline.
 
 ## Installation
+
+Two things to install: the `dvac` command in the project, and the plugins in your agent. `dvac` needs Node.js 22 or later, and the Azure CLI (`az login`) for the commands that reach an environment. Plug-ins also need the PAC CLI.
+
+### The command
+
+The project pins one version in a `package.json` at its root, **even when it has no JavaScript**: you, your agent and your pipelines then run the same one. Commit `package.json` and `package-lock.json`, and add `node_modules/` to `.gitignore`. Then, everywhere: `npm ci`, and `npx --no-install dvac …` from the root of the repo. `--no-install` makes sure that npm never downloads another version.
+
+There are three ways to get it. They give the same program.
+
+**1. The package of a release, by URL** — no account, no token. Recommended:
+
+```sh
+npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+npx --no-install dvac --version
+```
+
+It creates `package.json` when there is none. `package-lock.json` records the hash of the file, which `npm ci` checks.
+
+**2. GitHub Packages** — updates with the usual npm commands. GitHub asks for a token even for a public package: a classic personal access token with the `read:packages` scope only. The registry goes in the repo, the token never does:
+
+```ini
+# <repo-root>/.npmrc — committed
+@tchinnin:registry=https://npm.pkg.github.com
+```
+
+```sh
+npm config set --location=user //npm.pkg.github.com/:_authToken <token>   # in your own ~/.npmrc
+npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
+```
+
+**3. A single file**, `dvac.mjs`, run with Node.js — for a pipeline or a machine without npm. The skills don't use it, and the `NEXT` lines it prints assume the npm package:
+
+```sh
+curl -fsSLO https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/dvac.mjs
+curl -fsSLO https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+node dvac.mjs metadata validate dataverse/metadata
+```
+
+### In a pipeline
+
+GitHub Actions, with the package installed by URL (the versions come from `package-lock.json`):
+
+```yaml
+steps:
+  - uses: actions/checkout@v7
+  - uses: actions/setup-node@v7
+    with:
+      node-version: 22
+  - run: npm ci
+  - run: npx --no-install dvac metadata validate dataverse/metadata
+  - run: npx --no-install dvac metadata erd dataverse/metadata --out docs/dataverse/dvac-erd.md --check
+```
+
+With GitHub Packages, the job needs `permissions: {contents: read, packages: read}`, and the token of the workflow is enough for a public package:
+
+```yaml
+  - uses: actions/setup-node@v7
+    with:
+      node-version: 22
+      registry-url: https://npm.pkg.github.com
+      scope: '@tchinnin'
+  - run: npm ci
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+```
+
+Azure Pipelines, by URL:
+
+```yaml
+steps:
+  - task: UseNode@1
+    inputs:
+      version: 22.x
+  - script: npm ci
+  - script: npx --no-install dvac metadata validate dataverse/metadata
+```
+
+With GitHub Packages, put the token in a secret variable (here `GitHubPackagesToken`) and replace the `npm ci` step:
+
+```yaml
+  - bash: |
+      npm config set --location=user //npm.pkg.github.com/:_authToken "$TOKEN"
+      npm ci
+    env:
+      TOKEN: $(GitHubPackagesToken)
+```
+
+With the single file, in either: the four commands above in place of `npm ci`, then `node dvac.mjs …`.
+
+A pipeline that compares the model with an environment also needs an `az` session (`azure/login`, or the `AzureCLI@2` task) whose identity is an application user of that environment. `plan --detailed-exitcode` then exits 0 without changes, 2 with pending changes, 1 when something is blocked.
+
+### The plugins
 
 Claude Code:
 
@@ -233,23 +327,41 @@ copilot plugin install dataverse-data-as-code@dataverse-as-code
 copilot plugin install dataverse-security-as-code@dataverse-as-code
 ```
 
-Also install the official Microsoft `dataverse` plugin — the foundation these skills build on. Optionally, add the recommended companion:
+Another agent that reads `SKILL.md` files: point it at `plugins/<plugin>/skills/`.
 
-```sh
-/plugin marketplace add tchinnin/powerplatform-bestpractices-skills
-/plugin install ppbp-overview@powerplatform-bestpractices
+Also install the official Microsoft `dataverse` plugin — the foundation these skills build on.
+
+Coming from the Python tools? See the [migration note](docs/migration-1.0.md).
+
+## Environments and solutions
+
+`dvac` takes the environment from one source, first match wins:
+
+1. flags: `--env-url <url> [--stage <stage>] [--tenant <id>]`
+2. environment variables: `DATAVERSE_URL`, `ENVIRONMENT_STAGE`, `TENANT_ID`
+3. `<repo-root>/.env.<stage>`, chosen with `--stage` (default `dev`, except for data, where the stage is always asked for)
+
+```dotenv
+# .env.dev — committed, no secrets
+ENVIRONMENT_STAGE=dev
+DATAVERSE_URL=https://contoso-dev.crm4.dynamics.com
+TENANT_ID=<tenant-guid>
+ENVIRONMENT_ID=<environment-guid>   # optional, not read by dvac
 ```
 
-## Prerequisites
+The solution named by the model must exist, unmanaged, in that environment: create it first. An optional `solutions.yaml` at the root lists the solutions of the project, for agents and pipelines; `dvac` doesn't read it:
 
-- Python ≥ 3.9 (the tools install their own dependencies), the Azure CLI (`az login`), and the PAC CLI for plug-ins.
-- The dev environment, given in any one of these ways:
-  - command-line flags: `--env-url <url> --stage dev [--tenant <id>]`
-  - environment variables: `DATAVERSE_URL`, `ENVIRONMENT_STAGE=dev`, `TENANT_ID`
-  - a `<repo-root>/.env.dev` file with the same keys (for example created by `ppbp-init`)
-- An unmanaged solution in that environment.
+```yaml
+publisher:
+  name: contoso
+  prefix: prfx
+solutions:
+  - name: prfx_crm_Core
+  - name: prfx_crm_Sales
+    dependsOn: [prfx_crm_Core]
+```
 
-The metadata, plug-in and security tools refuse to run unless the target is declared as `dev` and the solution is unmanaged. The data tool takes `--stage <stage>` and reads `<repo-root>/.env.<stage>` (or the flags or variables); the source must declare that stage. Details are in each skill's `references/prerequisites.md`.
+Details are in each skill's `references/prerequisites.md`.
 
 ## Fewer permission prompts
 
@@ -258,16 +370,19 @@ A plugin can't ship permission rules, so allow the read-only commands yourself �
 - **Claude Code** (`.claude/settings.json` or `~/.claude/settings.json`):
 
   ```json
-  {"permissions": {"allow": ["Bash(python3 *dv_*.py plan *)", "Bash(python3 *dv_*.py validate *)", "Bash(python3 *dv_*.py doctor*)"]}}
+  {"permissions": {"allow": [
+    "Bash(npx --no-install dvac metadata plan *)", "Bash(npx --no-install dvac metadata validate *)", "Bash(npx --no-install dvac metadata doctor *)",
+    "Bash(npx --no-install dvac security plan *)", "Bash(npx --no-install dvac security validate *)", "Bash(npx --no-install dvac security doctor *)",
+    "Bash(npx --no-install dvac plugins plan *)", "Bash(npx --no-install dvac plugins validate *)", "Bash(npx --no-install dvac plugins doctor *)",
+    "Bash(npx --no-install dvac data plan *)", "Bash(npx --no-install dvac data validate *)", "Bash(npx --no-install dvac data doctor *)"
+  ]}}
   ```
-- **GitHub Copilot CLI:** approve `plan` once with "always allow" when prompted, or start with `--allow-tool 'shell(python3:*)'` only if you accept every `python3` command (apply included).
+- **GitHub Copilot CLI:** approve `plan` once with "always allow" when prompted.
 - **VS Code** (`settings.json`):
 
   ```json
-  {"chat.tools.terminal.autoApprove": {"/dv_\\w+\\.py (plan|validate|doctor)\\b/": true}}
+  {"chat.tools.terminal.autoApprove": {"/^npx --no-install dvac \\w+ (plan|validate|doctor)\\b/": true}}
   ```
-
-The Python dependencies need no setup: on its first run each tool installs them in a cached venv shared by every dataverse-as-code tool.
 
 ## Repository map
 
@@ -276,15 +391,18 @@ The Python dependencies need no setup: on its first run each tool installs them 
 ├── AGENTS.md                      # Authoring and consistency rules (read by every agent)
 ├── .claude-plugin/
 │   └── marketplace.json           # Marketplace registry (Claude Code + Copilot)
+├── cli/                           # The dvac command: sources, JSON Schemas, tests
+├── docs/                          # Migration notes
 └── plugins/
     └── dataverse-<domain>-as-code/
-        ├── .claude-plugin/plugin.json
+        ├── .claude-plugin/plugin.json   # manifest for Claude Code
+        ├── .github/plugin/plugin.json   # manifest for GitHub Copilot
         ├── agents/dvac-<domain>-planner.agent.md
-        ├── hooks/hooks.json
-        └── skills/
-            ├── dvac-<domain>/SKILL.md (+ references/, scripts/, tests/)
-            ├── dvac-<domain>-docs/SKILL.md (+ references/, scripts/, tests/)     # optional, offline documentation
-            └── dvac-<domain>-solution/SKILL.md (+ references/, scripts/, tests/) # optional, import/compare with an unpacked solution
+        ├── hooks/                       # hooks.json, validate.mjs — optional validation on save
+        └── skills/                      # the same files for every agent
+            ├── dvac-<domain>/SKILL.md (+ references/)
+            ├── dvac-<domain>-docs/SKILL.md (+ references/)     # optional, offline documentation
+            └── dvac-<domain>-solution/SKILL.md (+ references/) # optional, import/compare with an unpacked solution
 ```
 
 Authoring standards, naming, versioning and commit conventions are in [AGENTS.md](./AGENTS.md).
