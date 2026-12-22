@@ -19,6 +19,7 @@ import { PYTHON, asDvac, pythonCommand } from './python.ts';
 import { layOutProjects } from './projects.ts';
 import { DEFAULT_ACCOUNTS, SCENARIOS } from './scenarios.ts';
 import type { Scenario } from './scenarios.ts';
+import { sampleData } from './rows.ts';
 import { FakeDataverse, withStandardTables } from './server.ts';
 import type { State } from './server.ts';
 
@@ -34,9 +35,13 @@ type Version = 'python' | 'dvac';
 const comparablePlan = (text: string): string =>
   text.replace(/"plan_version": \d+/, '"plan_version": 0').replace(/"created": "[^"]*"/, '"created": ""');
 
+/** Why a connection was closed is said by the language; dvac gives the network fix also when it closes midway. */
+const comparableNetwork = (text: string): string =>
+  text.replace(/no response \(.*\)/g, 'no response').replace(/(?:the connection failed: |<urlopen error ).*(\n *FIX: .*)?/g, 'no connection');
+
 /** doctor checks the runtime of the tool: Python and its packages, or Node.js. */
 const comparableDoctor = (text: string): string =>
-  text.replace(/^(?:dv_|dvac )(?:metadata|security|plugins?) doctor$/m, 'doctor').replace(/^ {2}✓ (?:Python|pyyaml|jsonschema|Node\.js) .*\n/gm, '');
+  text.replace(/^(?:dv_|dvac )(?:metadata|security|plugins?|data) doctor$/m, 'doctor').replace(/^ {2}✓ (?:Python|pyyaml|jsonschema|Node\.js) .*\n/gm, '');
 
 const temporary = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dvac-equivalence-')));
 const bin = path.join(temporary, 'bin');
@@ -129,7 +134,11 @@ async function removeDir(folder: string): Promise<void> {
   }
 }
 
-const planFolder = (domain: DomainName): string => (domain === 'plugins' ? '.dv-plugin' : `.dv-${domain}`);
+const PLAN_FOLDERS: Record<DomainName, string> = {
+  metadata: '.dv-metadata', security: '.dv-security', plugins: '.dv-plugin', data: path.join('.dv-data', 'dev'),
+};
+/** The data tool always asks for its stage. */
+const stageOf = (domain: DomainName): string => (domain === 'data' ? ' --stage dev' : '');
 
 /** Everything that can be observed of a scenario, step by step. */
 async function observe(
@@ -138,7 +147,7 @@ async function observe(
   // The same path for both versions: it appears in the plan and in the output.
   const root = path.join(work, 'project');
   const model = domain === 'plugins' ? path.join(root, 'src') : path.join(root, 'dataverse', domain);
-  const plan = path.join(root, planFolder(domain), 'plan.json');
+  const plan = path.join(root, PLAN_FOLDERS[domain], 'plan.json');
   const waits = path.join(work, 'waits.log');
   await removeDir(root);
   if (domain === 'plugins') layOutProjects(model);
@@ -165,7 +174,7 @@ async function observe(
     steps.push({
       command,
       code,
-      out: comparablePlan(comparableDoctor(asDvac(newlines(out)))).split('\n'),
+      out: comparableNetwork(comparablePlan(comparableDoctor(asDvac(newlines(out))))).split('\n'),
       err: asDvac(newlines(err)).split('\n'),
       waits: fs.readFileSync(waits, 'utf8').split('\n'),
       requests: server.log.map(({ headers, ...r }) => ({ ...r, headers: Object.fromEntries(Object.entries(headers).sort()) })),
@@ -179,8 +188,8 @@ async function observe(
   await play({
     root, model, server, env, run,
     planAndApply: async () => {
-      await run(`${domain} plan <model>`);
-      await run(`${domain} apply <model> --plan-file <plan>`);
+      await run(`${domain} plan <model>${stageOf(domain)}`);
+      await run(`${domain} apply <model> --plan-file <plan>${stageOf(domain)}`);
     },
     edit: (file, before, after) => { editFile(model, file, before, after); },
     write: (file, text) => { fs.writeFileSync(path.join(model, file), text); },
@@ -193,17 +202,17 @@ async function observe(
 
 /** A plan of the other version is refused, both ways. */
 async function crossVersions(worker: Worker, domain: DomainName, state: State | null): Promise<string | null> {
-  const folder = path.join(worker.work, 'project', planFolder(domain));
+  const folder = path.join(worker.work, 'project', PLAN_FOLDERS[domain]);
   const saved = path.join(worker.work, 'plan.json');
   for (const [first, second] of [['python', 'dvac'], ['dvac', 'python']] as const) {
     await observe(worker, first, { domain, run: async (w) => {
-      await w.run(`${domain} plan <model>`);
+      await w.run(`${domain} plan <model>${stageOf(domain)}`);
       fs.copyFileSync(path.join(folder, 'plan.json'), saved);
     } }, state);
     const { steps } = await observe(worker, second, { domain, run: async (w) => {
-      fs.mkdirSync(folder);
+      fs.mkdirSync(folder, { recursive: true });
       fs.copyFileSync(saved, path.join(folder, 'plan.json'));
-      await w.run(`${domain} apply <model> --plan-file <plan>`);
+      await w.run(`${domain} apply <model> --plan-file <plan>${stageOf(domain)}`);
     } }, state);
     const [step] = steps;
     if (!step || step.code !== 1 || !step.out.includes('STATUS: stale-plan') || step.requests.length) {
@@ -231,11 +240,13 @@ try {
   const schema = await applySamples('metadata', null);
   const withRoles = await applySamples('security', withStandardTables(schema));
   const registered = await applySamples('plugins', schema);
-  if (schema.tables.length !== 2 || withRoles.roles.length !== 2 || registered.rows.pluginpackages?.length !== 1) throw new Error('the samples were not applied by the Python tool');
+  const noRows = { ...schema, data: sampleData() };
+  const withRows = await applySamples('data', noRows);
+  if (withRows.data?.tables[1]?.rows.length !== 2 || schema.tables.length !== 2 || withRoles.roles.length !== 2 || registered.rows.pluginpackages?.length !== 1) throw new Error('the samples were not applied by the Python tool');
   /** What a scenario starts from: the roles need the tables of the metadata samples. */
   const states: Record<DomainName, Record<'empty' | 'applied', State | null>> = {
     metadata: { empty: null, applied: schema }, security: { empty: withStandardTables(schema), applied: withRoles },
-    plugins: { empty: schema, applied: registered },
+    plugins: { empty: schema, applied: registered }, data: { empty: noRows, applied: withRows },
   };
 
   const tasks: ((worker: Worker) => Promise<void>)[] = SCENARIOS.filter((s) => s.name.includes(options.only)).map((scenario) =>

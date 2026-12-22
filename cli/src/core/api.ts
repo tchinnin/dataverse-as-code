@@ -40,11 +40,13 @@ export interface RequestOptions {
 export const sleep = (seconds: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 
-/** `urllib.parse.quote(query, safe="=&$(),'/;")`. */
-export const quoteQuery = (query: string): string =>
-  query.replace(/[^\w.~\-=&$(),'/;]/gu, (ch) =>
-    Array.from(new TextEncoder().encode(ch), (b) => `%${b.toString(16).toUpperCase().padStart(2, '0')}`).join(''),
+/** `urllib.parse.quote(text, safe=safe)`. */
+export const quote = (text: string, safe: string): string =>
+  text.replace(/[^\w.~-]/gu, (ch) =>
+    safe.includes(ch) ? ch
+      : Array.from(new TextEncoder().encode(ch), (b) => `%${b.toString(16).toUpperCase().padStart(2, '0')}`).join(''),
   );
+export const quoteQuery = (query: string): string => quote(query, "=&$(),'/;");
 
 /** Seconds asked by a Retry-After header, given in seconds or as a date. 0: nothing usable. */
 export function retryAfter(value: string | undefined): number {
@@ -96,6 +98,14 @@ export class Api {
     if (path.startsWith('http')) return path;
     const at = path.indexOf('?');
     return `${this.base}/${at < 0 ? path : `${path.slice(0, at)}?${quoteQuery(path.slice(at + 1))}`}`;
+  }
+
+  /** Address of a query, with each option encoded on its own: a filter may hold `&` or `#`. Empty
+   * options are left out. */
+  query(path: string, options: Record<string, string>): string {
+    const given = Object.entries(options).filter(([, value]) => value);
+    const query = given.map(([name, value]) => `$${name}=${quote(value, "'(),$/=:")}`).join('&');
+    return `${this.base}/${path}${query && '?'}${query}`;
   }
 
   private headers(extra?: Record<string, string>): Record<string, string> {
@@ -154,19 +164,19 @@ export class Api {
     return at < 0 ? null : entity.slice(at + 1).replace(/\)+$/, '');
   }
 
-  get(path: string): Promise<Value> {
-    return this.request('GET', path);
+  get(path: string, options?: RequestOptions): Promise<Value> {
+    return this.request('GET', path, undefined, options);
   }
 
   /** Every row of a collection, page after page. */
-  async getAll(path: string): Promise<Value[]> {
+  async getAll(path: string, options?: RequestOptions): Promise<Value[]> {
     const items: Value[] = [];
-    let data = await this.get(path);
+    let data = await this.get(path, options);
     for (;;) {
       items.push(...elements(get(data, 'value', [])));
       const next = get(data, '@odata.nextLink');
       if (!truthy(next)) return items;
-      data = await this.get(str(next));
+      data = await this.get(str(next), options);
     }
   }
 

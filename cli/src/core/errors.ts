@@ -16,9 +16,12 @@ export class NetworkError extends Error {}
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string | null;
+  /** The message of the Web API alone. */
+  readonly detail: string;
   constructor(status: number, code: string | null, message: string, path: string) {
     super(`${status} ${code ?? ''} ${path}: ${message}`.trim());
     this.status = status;
     this.code = code;
+    this.detail = message;
   }
 }

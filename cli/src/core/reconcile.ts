@@ -2,9 +2,11 @@
 import * as path from 'node:path';
 import { Api, checkSolution } from './api.ts';
 import type { Args } from './args.ts';
-import { azJson, azPath, tokenAccount } from './az.ts';
+import { tokenAccount } from './az.ts';
 import { DEV_ENV_OPTIONS, envFlags, repeatedEnvFlags } from './command.ts';
 import type { Command } from './command.ts';
+import { checkAccess, startDoctor } from './doctor.ts';
+import type { CheckLine } from './doctor.ts';
 import { devEnvironment, findRepoRoot } from './env.ts';
 import type { EnvFlags, Environment } from './env.ts';
 import { ApiError, GuardError, OperationError } from './errors.ts';
@@ -13,10 +15,10 @@ import { dumps } from './json.ts';
 import type { Json } from './json.ts';
 import { findModelDir, hashFiles, loadYamlFile, validatedModel } from './model.ts';
 import type { ModelFormat } from './model.ts';
-import { bold, commandLine, green, grey, print, printStatus, red, yellow } from './output.ts';
+import { bold, commandLine, green, print, printStatus, red, yellow } from './output.ts';
 import { canonical, planExitCode, planStatus, readPlan } from './plan.ts';
 import type { Plan, PlanDiff, PlanHeader } from './plan.ts';
-import { PyError, equal, get, lower, str } from './python.ts';
+import { PyError, equal, get, str } from './python.ts';
 import type { Value } from './python.ts';
 import type { Report } from './report.ts';
 
@@ -33,9 +35,6 @@ export interface Executor<A> {
   /** Last step, also after a failure. */
   publish?: () => Promise<void>;
 }
-
-/** Prints one check of doctor. */
-export type CheckLine = (passed: boolean, label: string, fix?: string) => void;
 
 /** The model a command was given. */
 export interface Opened<M> {
@@ -346,17 +345,7 @@ export async function applyCommand<M, S, P extends AnyPlan>(
 export async function doctorCommand<M, S, P extends AnyPlan>(
   tool: Tool<M, S, P>, args: Args, open: Connect = connect(tool),
 ): Promise<number> {
-  const failures: string[] = [];
-  const line: CheckLine = (passed, label, fix = '') => {
-    print(`  ${passed ? green('✓') : red('✗')} ${label}`);
-    if (passed) return;
-    failures.push(label);
-    if (fix) print(grey(`      → ${fix}`));
-  };
-  print(bold(`dvac ${tool.domain} doctor`));
-  const [major = 0] = process.versions.node.split('.').map(Number);
-  line(major >= 22, `Node.js ≥ 22 (${process.versions.node})`, 'install Node.js 22+');
-  line(azPath() !== null, 'Azure CLI (az) on PATH', 'install the Azure CLI');
+  const { line, exitCode } = startDoctor(tool.domain);
   const checks = tool.doctor(args.text(tool.argument.name));
   checks.tools?.(line);
   let env: Environment;
@@ -369,29 +358,12 @@ export async function doctorCommand<M, S, P extends AnyPlan>(
     return 1;
   }
   checks.session?.(env, line);
-  try {
-    const account = azJson(['account', 'show']);
-    const tenant = get(account, 'tenantId');
-    line(true, `az session: ${str(get(get(account, 'user', new Map()), 'name'))} (tenant ${str(tenant)})`);
-    const api = open(env);
-    api.token();
-    if (env.tenant && lower(get(account, 'tenantId', '')) !== env.tenant.toLowerCase()) {
-      print(
-        yellow(
-          '      ⚠ active az tenant differs from the configured TENANT_ID — ' +
-            `reusing the existing az session ${api.azSession ?? 'None'}`,
-        ),
-      );
-    }
-    line(true, 'access token for the dev environment');
+  await checkAccess(env, 'dev', open, line, async (api) => {
     line(true, `WhoAmI: user ${str(get(await api.get('WhoAmI'), 'UserId'))}`);
     await checks.server?.(api, line);
-  } catch (error) {
-    if (!(error instanceof GuardError || error instanceof ApiError || error instanceof OperationError)) throw error;
-    line(false, 'Dataverse access', error.message);
-  }
+  });
   checks.local?.(line);
-  return failures.length ? 1 : 0;
+  return exitCode();
 }
 
 export function reconcileCommands<M, S, P extends AnyPlan>(

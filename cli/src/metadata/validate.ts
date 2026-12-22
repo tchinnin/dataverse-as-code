@@ -4,9 +4,9 @@ import choicesSchema from '../../schemas/metadata/choices.schema.json' with { ty
 import metaSchema from '../../schemas/metadata/meta.schema.json' with { type: 'json' };
 import tableSchema from '../../schemas/metadata/table.schema.json' with { type: 'json' };
 import { isFile, listNames } from '../core/files.ts';
-import { findModelDir, loadYamlFile, schemaOf, structural as checkStructure } from '../core/model.ts';
+import { findModelDir, loadYamlFile, schemaOf, structural as checkStructure, textKeys } from '../core/model.ts';
 import {
-  PyError, elements, entries, get, greater, has, hashKey, isDict, isInt, item, lower, numericCompare, setItem, sortText,
+  PyError, elements, entries, get, greater, has, hashKey, isDict, isInt, item, lower, numericCompare, sortText,
   str, strip, truthy,
 } from '../core/python.ts';
 import type { Dict, Value } from '../core/python.ts';
@@ -52,15 +52,6 @@ const APPLICABLE: [string, readonly string[]][] = [
 const ON_DELETE_MIGRATION: Record<string, string> = {
   restrict: 'cascade: restrict', removelink: 'cascade: referential', cascade: 'cascade: {delete: all}',
 };
-
-/** YAML allows integer keys (LCIDs); JSON Schema only knows string keys. */
-function textKeys(v: Value): Value {
-  if (Array.isArray(v)) return v.map(textKeys);
-  if (!isDict(v)) return v;
-  const out: Dict = new Map();
-  for (const [k, x] of v) setItem(out, str(k), textKeys(x));
-  return out;
-}
 
 function structural(report: Report, data: Value, schema: keyof typeof SCHEMAS, where: string): void {
   checkStructure(report, textKeys(data), SCHEMAS[schema], where);

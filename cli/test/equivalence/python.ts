@@ -24,7 +24,7 @@ export function pythonCommand([group, command = '', ...args]: string[], input = 
 /** What the Python tool prints or writes, with the commands it names written as dvac commands. */
 export const asDvac = (text: string): string =>
   text
-    .replace(/(?:python3|python|\S*python\S*) \S*dv_(metadata|security|plugin)(?:_docs|_solution)?\.py /g, (_, name: string) => `dvac ${inDvac(name)} `)
+    .replace(/(?:python3|python|\S*python\S*) \S*dv_(metadata|security|plugin|data)(?:_docs|_solution)?\.py /g, (_, name: string) => `dvac ${inDvac(name)} `)
     .replace(/\bdv_(metadata|security|plugin)(?:_solution)?\.py (validate|adopt|import)\b/g, (_, name: string, command: string) => `dvac ${inDvac(name)} ${command}`)
-    .replace(/\bDV_(?:METADATA|SECURITY|PLUGIN)_DEBUG=1/g, 'DVAC_DEBUG=1');
+    .replace(/\bDV_(?:METADATA|SECURITY|PLUGIN|DATA)_DEBUG=1/g, 'DVAC_DEBUG=1');
 const inDvac = (name: string): string => (name === 'plugin' ? 'plugins' : name);

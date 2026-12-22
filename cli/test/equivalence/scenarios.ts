@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { CHOICES, CUSTOMER, META, ORDER } from '../support.ts';
 import type { DomainName } from '../support.ts';
+import { DATA_SCENARIOS } from './data.ts';
 import { PLUGIN_SCENARIOS } from './plugins.ts';
 import type { FakeDataverse, Fault } from './server.ts';
 
@@ -645,6 +646,7 @@ const SECURITY: readonly Omit<Scenario, 'domain'>[] = [
 export const SCENARIOS: readonly Scenario[] = [
   ...METADATA, ...SECURITY.map((s): Scenario => ({ ...s, name: `security: ${s.name}`, domain: 'security' })),
   ...PLUGIN_SCENARIOS.map((s): Scenario => ({ ...s, name: `plugins: ${s.name}`, domain: 'plugins' })),
+  ...DATA_SCENARIOS.map((s): Scenario => ({ ...s, name: `data: ${s.name}`, domain: 'data' })),
 ];
 
 export const DEFAULT_ACCOUNTS = { accounts: [ACCOUNT] };
