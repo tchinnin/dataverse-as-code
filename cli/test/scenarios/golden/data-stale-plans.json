@@ -1,0 +1,494 @@
+[
+ {
+  "command": "data plan <model> --stage dev",
+  "code": 0,
+  "out": [
+   "Dataverse data plan",
+   "  env      : <url> (<root>/.env.dev)",
+   "  stage    : dev — organization contoso (org-1)",
+   "  az user  : dev@contoso.com (tenant tenant-1)",
+   "",
+   "  ~ update      prfx_region[prfx_code=\"NA\"]",
+   "                prfx_name: \"North America\" → \"America\"",
+   "",
+   "Summary: 0 to create, 1 to update, 0 to activate, 0 to deactivate, 0 to delete, 0 blocked.",
+   "",
+   "STATUS: changes-pending",
+   "PLAN FILE: <root>/.dv-data/dev/plan.json",
+   "DOUBLE CONFIRMATION: none",
+   "NEXT (only after the user confirms): dvac data apply <root>/dataverse/data --stage dev --plan-file <root>/.dv-data/dev/plan.json",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/organizations(org-1)?$select=name | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,prfx_origin,_prfx_regionid_value,prfx_value,statecode&$filter=(prfx_code%20eq%20'MAX_RETRY')%20or%20(prfx_code%20eq%20'SUPPORT_EMAIL') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,statecode&$filter=prfx_origin%20eq%20100000000 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')/Attributes(LogicalName='statecode')/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/sdkmessageprocessingsteps?$select=name,mode,stage&$filter=statecode%20eq%200%20and%20customizationlevel%20eq%201%20and%20sdkmessagefilterid/primaryobjecttypecode%20eq%20'prfx_parameter'&$expand=sdkmessageid($select=name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/workflows?$select=name,mode&$filter=primaryentity%20eq%20'prfx_parameter'%20and%20category%20eq%200%20and%20type%20eq%201%20and%20statecode%20eq%201 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_region')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions(prfx_code='EU')?$select=prfx_regionid | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions?$select=prfx_regionid,prfx_code,prfx_name&$filter=(prfx_code%20eq%20'EU')%20or%20(prfx_code%20eq%20'NA') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
+  ],
+  "files": {
+   ".dv-data/dev/plan.json": [
+    "{",
+    "  \"plan_version\": 2,",
+    "  \"created\": \"\",",
+    "  \"stage\": \"dev\",",
+    "  \"env_url\": \"<url>\",",
+    "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"org_id\": \"org-1\",",
+    "  \"org_name\": \"contoso\",",
+    "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
+    "  \"data_dir\": \"<root>/dataverse/data\",",
+    "  \"model_hash\": \"3f2549597a6942d3d7ceafe66835272048c0a817b191211ce7a9fea09bce6180\",",
+    "  \"actions\": [",
+    "    {",
+    "      \"op\": \"update\",",
+    "      \"table\": \"prfx_region\",",
+    "      \"set\": \"prfx_regions\",",
+    "      \"row\": \"prfx_code=\\\"NA\\\"\",",
+    "      \"body\": {",
+    "        \"prfx_name\": \"America\"",
+    "      },",
+    "      \"links\": {},",
+    "      \"id\": \"00000000-0000-0000-0000-000000000030\",",
+    "      \"changes\": {",
+    "        \"prfx_name\": [",
+    "          \"\\\"North America\\\"\",",
+    "          \"\\\"America\\\"\"",
+    "        ]",
+    "      },",
+    "      \"unset\": []",
+    "    }",
+    "  ],",
+    "  \"blocked\": [],",
+    "  \"warnings\": [],",
+    "  \"bypass\": [],",
+    "  \"double_confirmation\": []",
+    "}"
+   ],
+   ".env.dev": [
+    "ENVIRONMENT_STAGE=dev",
+    "DATAVERSE_URL=<url>",
+    ""
+   ],
+   "dataverse/data/prfx_parameter.dv.data.yaml": [
+    "# Example only — table and column names follow one illustrative scheme; use your own.",
+    "# Base file: applied to every stage; prod/prfx_parameter.dv.data.yaml overrides some values.",
+    "table: prfx_parameter",
+    "key: prfx_code",
+    "deletion: deactivate                       # rows of this file that disappear are deactivated",
+    "delete_filter: \"prfx_origin eq 100000000\"  # only rows with this origin belong to the file",
+    "bypass: [sync]                             # custom synchronous plug-ins don't run during apply",
+    "rows:",
+    "  - prfx_code: MAX_RETRY",
+    "    prfx_value: \"3\"",
+    "    prfx_origin: 100000000",
+    "    prfx_regionid: {ref: prfx_region, key: {prfx_code: EU}}",
+    "  - prfx_code: SUPPORT_EMAIL",
+    "    prfx_value: support-test@contoso.com",
+    "    prfx_origin: 100000000",
+    ""
+   ],
+   "dataverse/data/prfx_region.dv.data.yaml": [
+    "# Example only — table and column names follow one illustrative scheme; use your own.",
+    "# Base file: applied to every stage.",
+    "table: prfx_region",
+    "key: prfx_code            # an Active alternate key on prfx_code must exist",
+    "deletion: none            # rows not in this file are left alone",
+    "rows:",
+    "  - {prfx_code: EU, prfx_name: Europe}",
+    "  - {prfx_code: NA, prfx_name: America}",
+    ""
+   ],
+   "dataverse/data/prod/prfx_parameter.dv.data.yaml": [
+    "# Example only. Stage overlay: merged over the base file when planning --stage prod.",
+    "# Rows match base rows by key; listed columns replace the base values.",
+    "table: prfx_parameter",
+    "rows:",
+    "  - prfx_code: SUPPORT_EMAIL",
+    "    prfx_value: support@contoso.com",
+    "    ownerid: {ref: team, match: {name: Config Admins}}   # owner differs per stage",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "data apply <model> --stage dev --plan-file <plan>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: stale-plan",
+   "REASON: the model or the environment changed since the plan was computed",
+   "FIX: re-run plan, show the new plan to the user and get a new confirmation",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/organizations(org-1)?$select=name | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,prfx_origin,_prfx_regionid_value,prfx_value,statecode&$filter=(prfx_code%20eq%20'MAX_RETRY')%20or%20(prfx_code%20eq%20'SUPPORT_EMAIL') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,statecode&$filter=prfx_origin%20eq%20100000000 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')/Attributes(LogicalName='statecode')/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/sdkmessageprocessingsteps?$select=name,mode,stage&$filter=statecode%20eq%200%20and%20customizationlevel%20eq%201%20and%20sdkmessagefilterid/primaryobjecttypecode%20eq%20'prfx_parameter'&$expand=sdkmessageid($select=name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/workflows?$select=name,mode&$filter=primaryentity%20eq%20'prfx_parameter'%20and%20category%20eq%200%20and%20type%20eq%201%20and%20statecode%20eq%201 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_region')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions(prfx_code='EU')?$select=prfx_regionid | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions?$select=prfx_regionid,prfx_code,prfx_name&$filter=(prfx_code%20eq%20'EU')%20or%20(prfx_code%20eq%20'NA') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
+  ],
+  "files": {
+   "dataverse/data/prfx_region.dv.data.yaml": [
+    "# Example only — table and column names follow one illustrative scheme; use your own.",
+    "# Base file: applied to every stage.",
+    "table: prfx_region",
+    "key: prfx_code            # an Active alternate key on prfx_code must exist",
+    "deletion: none            # rows not in this file are left alone",
+    "rows:",
+    "  - {prfx_code: EU, prfx_name: Europe}",
+    "  - {prfx_code: NA, prfx_name: Americas}",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "data plan <model> --stage dev",
+  "code": 0,
+  "out": [
+   "Dataverse data plan",
+   "  env      : <url> (<root>/.env.dev)",
+   "  stage    : dev — organization contoso (org-1)",
+   "  az user  : dev@contoso.com (tenant tenant-1)",
+   "",
+   "  ~ update      prfx_region[prfx_code=\"NA\"]",
+   "                prfx_name: \"North America\" → \"Americas\"",
+   "",
+   "Summary: 0 to create, 1 to update, 0 to activate, 0 to deactivate, 0 to delete, 0 blocked.",
+   "",
+   "STATUS: changes-pending",
+   "PLAN FILE: <root>/.dv-data/dev/plan.json",
+   "DOUBLE CONFIRMATION: none",
+   "NEXT (only after the user confirms): dvac data apply <root>/dataverse/data --stage dev --plan-file <root>/.dv-data/dev/plan.json",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/organizations(org-1)?$select=name | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,prfx_origin,_prfx_regionid_value,prfx_value,statecode&$filter=(prfx_code%20eq%20'MAX_RETRY')%20or%20(prfx_code%20eq%20'SUPPORT_EMAIL') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,statecode&$filter=prfx_origin%20eq%20100000000 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')/Attributes(LogicalName='statecode')/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/sdkmessageprocessingsteps?$select=name,mode,stage&$filter=statecode%20eq%200%20and%20customizationlevel%20eq%201%20and%20sdkmessagefilterid/primaryobjecttypecode%20eq%20'prfx_parameter'&$expand=sdkmessageid($select=name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/workflows?$select=name,mode&$filter=primaryentity%20eq%20'prfx_parameter'%20and%20category%20eq%200%20and%20type%20eq%201%20and%20statecode%20eq%201 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_region')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions(prfx_code='EU')?$select=prfx_regionid | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions?$select=prfx_regionid,prfx_code,prfx_name&$filter=(prfx_code%20eq%20'EU')%20or%20(prfx_code%20eq%20'NA') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
+  ],
+  "files": {
+   ".dv-data/dev/plan.json": [
+    "{",
+    "  \"plan_version\": 2,",
+    "  \"created\": \"\",",
+    "  \"stage\": \"dev\",",
+    "  \"env_url\": \"<url>\",",
+    "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"org_id\": \"org-1\",",
+    "  \"org_name\": \"contoso\",",
+    "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
+    "  \"data_dir\": \"<root>/dataverse/data\",",
+    "  \"model_hash\": \"fa435ac8536831f90948cdfa3d547fa19e099b91f2e8a8a70745b4478e5e3c03\",",
+    "  \"actions\": [",
+    "    {",
+    "      \"op\": \"update\",",
+    "      \"table\": \"prfx_region\",",
+    "      \"set\": \"prfx_regions\",",
+    "      \"row\": \"prfx_code=\\\"NA\\\"\",",
+    "      \"body\": {",
+    "        \"prfx_name\": \"Americas\"",
+    "      },",
+    "      \"links\": {},",
+    "      \"id\": \"00000000-0000-0000-0000-000000000030\",",
+    "      \"changes\": {",
+    "        \"prfx_name\": [",
+    "          \"\\\"North America\\\"\",",
+    "          \"\\\"Americas\\\"\"",
+    "        ]",
+    "      },",
+    "      \"unset\": []",
+    "    }",
+    "  ],",
+    "  \"blocked\": [],",
+    "  \"warnings\": [],",
+    "  \"bypass\": [],",
+    "  \"double_confirmation\": []",
+    "}"
+   ]
+  }
+ },
+ {
+  "command": "data apply <model> --stage dev --plan-file <plan>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: stale-plan",
+   "REASON: the model or the environment changed since the plan was computed",
+   "FIX: re-run plan, show the new plan to the user and get a new confirmation",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/organizations(org-1)?$select=name | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,prfx_origin,_prfx_regionid_value,prfx_value,statecode&$filter=(prfx_code%20eq%20'MAX_RETRY')%20or%20(prfx_code%20eq%20'SUPPORT_EMAIL') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,statecode&$filter=prfx_origin%20eq%20100000000 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')/Attributes(LogicalName='statecode')/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/sdkmessageprocessingsteps?$select=name,mode,stage&$filter=statecode%20eq%200%20and%20customizationlevel%20eq%201%20and%20sdkmessagefilterid/primaryobjecttypecode%20eq%20'prfx_parameter'&$expand=sdkmessageid($select=name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/workflows?$select=name,mode&$filter=primaryentity%20eq%20'prfx_parameter'%20and%20category%20eq%200%20and%20type%20eq%201%20and%20statecode%20eq%201 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_region')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions(prfx_code='EU')?$select=prfx_regionid | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions?$select=prfx_regionid,prfx_code,prfx_name&$filter=(prfx_code%20eq%20'EU')%20or%20(prfx_code%20eq%20'NA') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
+  ],
+  "files": {}
+ },
+ {
+  "command": "data plan <model> --stage dev",
+  "code": 0,
+  "out": [
+   "Dataverse data plan",
+   "  env      : <url> (<root>/.env.dev)",
+   "  stage    : dev — organization contoso (org-1)",
+   "  az user  : dev@contoso.com (tenant tenant-1)",
+   "",
+   "  ~ update      prfx_region[prfx_code=\"NA\"]",
+   "                prfx_name: \"by hand\" → \"Americas\"",
+   "",
+   "Summary: 0 to create, 1 to update, 0 to activate, 0 to deactivate, 0 to delete, 0 blocked.",
+   "",
+   "STATUS: changes-pending",
+   "PLAN FILE: <root>/.dv-data/dev/plan.json",
+   "DOUBLE CONFIRMATION: none",
+   "NEXT (only after the user confirms): dvac data apply <root>/dataverse/data --stage dev --plan-file <root>/.dv-data/dev/plan.json",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/organizations(org-1)?$select=name | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,prfx_origin,_prfx_regionid_value,prfx_value,statecode&$filter=(prfx_code%20eq%20'MAX_RETRY')%20or%20(prfx_code%20eq%20'SUPPORT_EMAIL') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,statecode&$filter=prfx_origin%20eq%20100000000 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')/Attributes(LogicalName='statecode')/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/sdkmessageprocessingsteps?$select=name,mode,stage&$filter=statecode%20eq%200%20and%20customizationlevel%20eq%201%20and%20sdkmessagefilterid/primaryobjecttypecode%20eq%20'prfx_parameter'&$expand=sdkmessageid($select=name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/workflows?$select=name,mode&$filter=primaryentity%20eq%20'prfx_parameter'%20and%20category%20eq%200%20and%20type%20eq%201%20and%20statecode%20eq%201 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_region')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions(prfx_code='EU')?$select=prfx_regionid | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions?$select=prfx_regionid,prfx_code,prfx_name&$filter=(prfx_code%20eq%20'EU')%20or%20(prfx_code%20eq%20'NA') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
+  ],
+  "files": {
+   ".dv-data/dev/plan.json": [
+    "{",
+    "  \"plan_version\": 2,",
+    "  \"created\": \"\",",
+    "  \"stage\": \"dev\",",
+    "  \"env_url\": \"<url>\",",
+    "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"org_id\": \"org-1\",",
+    "  \"org_name\": \"contoso\",",
+    "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
+    "  \"data_dir\": \"<root>/dataverse/data\",",
+    "  \"model_hash\": \"fa435ac8536831f90948cdfa3d547fa19e099b91f2e8a8a70745b4478e5e3c03\",",
+    "  \"actions\": [",
+    "    {",
+    "      \"op\": \"update\",",
+    "      \"table\": \"prfx_region\",",
+    "      \"set\": \"prfx_regions\",",
+    "      \"row\": \"prfx_code=\\\"NA\\\"\",",
+    "      \"body\": {",
+    "        \"prfx_name\": \"Americas\"",
+    "      },",
+    "      \"links\": {},",
+    "      \"id\": \"00000000-0000-0000-0000-000000000030\",",
+    "      \"changes\": {",
+    "        \"prfx_name\": [",
+    "          \"\\\"by hand\\\"\",",
+    "          \"\\\"Americas\\\"\"",
+    "        ]",
+    "      },",
+    "      \"unset\": []",
+    "    }",
+    "  ],",
+    "  \"blocked\": [],",
+    "  \"warnings\": [],",
+    "  \"bypass\": [],",
+    "  \"double_confirmation\": []",
+    "}"
+   ]
+  }
+ },
+ {
+  "command": "data apply <model> --stage dev --plan-file <plan>",
+  "code": 1,
+  "out": [
+   "Applying 1 write(s) to <url> (stage dev)",
+   "  ✓ update     prfx_region[prfx_code=\"NA\"]",
+   "",
+   "1/1 write(s) applied in 1 request(s).",
+   "Post-apply check FAILED — the environment still differs from the model. Remaining differences:",
+   "Dataverse data plan",
+   "  env      : <url> (<root>/.env.dev)",
+   "  stage    : dev — organization contoso (org-1)",
+   "  az user  : dev@contoso.com (tenant tenant-1)",
+   "",
+   "  ~ update      prfx_region[prfx_code=\"NA\"]",
+   "                prfx_name: \"by hand\" → \"Americas\"",
+   "",
+   "Summary: 0 to create, 1 to update, 0 to activate, 0 to deactivate, 0 to delete, 0 blocked.",
+   "",
+   "STATUS: error",
+   "REASON: the environment still differs from the model after apply",
+   "FIX: investigate the remaining differences above; do not retry blindly",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/organizations(org-1)?$select=name | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,prfx_origin,_prfx_regionid_value,prfx_value,statecode&$filter=(prfx_code%20eq%20'MAX_RETRY')%20or%20(prfx_code%20eq%20'SUPPORT_EMAIL') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,statecode&$filter=prfx_origin%20eq%20100000000 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')/Attributes(LogicalName='statecode')/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/sdkmessageprocessingsteps?$select=name,mode,stage&$filter=statecode%20eq%200%20and%20customizationlevel%20eq%201%20and%20sdkmessagefilterid/primaryobjecttypecode%20eq%20'prfx_parameter'&$expand=sdkmessageid($select=name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/workflows?$select=name,mode&$filter=primaryentity%20eq%20'prfx_parameter'%20and%20category%20eq%200%20and%20type%20eq%201%20and%20statecode%20eq%201 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_region')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions(prfx_code='EU')?$select=prfx_regionid | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions?$select=prfx_regionid,prfx_code,prfx_name&$filter=(prfx_code%20eq%20'EU')%20or%20(prfx_code%20eq%20'NA') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "PATCH | /api/data/v9.2/prfx_regions(00000000-0000-0000-0000-000000000030) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | if-match=* | user-agent=dvac-data | {\"prfx_name\": \"Americas\"}",
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/organizations(org-1)?$select=name | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,prfx_origin,_prfx_regionid_value,prfx_value,statecode&$filter=(prfx_code%20eq%20'MAX_RETRY')%20or%20(prfx_code%20eq%20'SUPPORT_EMAIL') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,statecode&$filter=prfx_origin%20eq%20100000000 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')/Attributes(LogicalName='statecode')/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/sdkmessageprocessingsteps?$select=name,mode,stage&$filter=statecode%20eq%200%20and%20customizationlevel%20eq%201%20and%20sdkmessagefilterid/primaryobjecttypecode%20eq%20'prfx_parameter'&$expand=sdkmessageid($select=name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/workflows?$select=name,mode&$filter=primaryentity%20eq%20'prfx_parameter'%20and%20category%20eq%200%20and%20type%20eq%201%20and%20statecode%20eq%201 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_region')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions(prfx_code='EU')?$select=prfx_regionid | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions?$select=prfx_regionid,prfx_code,prfx_name&$filter=(prfx_code%20eq%20'EU')%20or%20(prfx_code%20eq%20'NA') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
+  ],
+  "files": {}
+ },
+ {
+  "command": "data apply <model> --stage dev --plan-file <plan>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: stale-plan",
+   "REASON: the plan file was written by another version of the tool",
+   "FIX: re-run plan, show the new plan to the user and get a new confirmation",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   ".dv-data/dev/plan.json": [
+    "{\"plan_version\": 0}"
+   ]
+  }
+ },
+ {
+  "command": "data apply <model> --stage dev --plan-file <plan>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: <root>/.dv-data/dev/plan.json is not a plan file",
+   "FIX: run plan again",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   ".dv-data/dev/plan.json": [
+    "{"
+   ]
+  }
+ },
+ {
+  "command": "data apply <model> --stage dev --plan-file <plan>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: <root>/.dv-data/dev/plan.json is not a plan file",
+   "FIX: run plan again",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   ".dv-data/dev/plan.json": [
+    "[]"
+   ]
+  }
+ },
+ {
+  "command": "data apply <model> --stage dev --plan-file <plan>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: no plan file at <root>/.dv-data/dev/plan.json",
+   "FIX: run plan first",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   ".dv-data/dev/plan.json": null
+  }
+ }
+]

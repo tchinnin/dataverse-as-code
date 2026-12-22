@@ -1,0 +1,484 @@
+[
+ {
+  "command": "hook validate",
+  "code": 0,
+  "out": [
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   ".env.dev": [
+    "ENVIRONMENT_STAGE=dev",
+    "DATAVERSE_URL=<url>",
+    ""
+   ],
+   "dataverse/security/_meta.dv.security.yaml": [
+    "# Security model entry point.",
+    "# Example values — use your own solution.",
+    "version: \"1.0\"",
+    "solution: prfx_crm_Core   # unmanaged solution in dev; every role is added to it",
+    ""
+   ],
+   "dataverse/security/roles/order-clerk.dv.security.yaml": [
+    "# Example role. Names and access levels illustrate one scheme — follow your own",
+    "# best practices. This file is the role's COMPLETE privilege set: a privilege the",
+    "# role holds in dev but that isn't listed here is revoked by apply.",
+    "name: Order Clerk",
+    "description: Creates and follows up the orders of their business unit.",
+    "member_inheritance: direct_and_team",
+    "",
+    "tables:",
+    "  # key = table logical name; levels: none | user | business_unit | parent_child | organization",
+    "  prfx_crm_order:",
+    "    create: user",
+    "    read: business_unit",
+    "    write: user",
+    "    append: user",
+    "    append_to: user",
+    "  prfx_crm_customer:",
+    "    read: organization",
+    "    append_to: organization",
+    "  account:",
+    "    read: organization",
+    "",
+    "privileges:",
+    "  prvExportToExcel: organization",
+    ""
+   ],
+   "dataverse/security/roles/order-manager.dv.security.yaml": [
+    "# Example role — see order-clerk.dv.security.yaml.",
+    "name: Order Manager",
+    "description: Manages every order of the organization.",
+    "",
+    "tables:",
+    "  prfx_crm_order:",
+    "    create: organization",
+    "    read: organization",
+    "    write: organization",
+    "    delete: organization",
+    "    append: organization",
+    "    append_to: organization",
+    "    assign: organization",
+    "    share: organization",
+    "  prfx_crm_customer:",
+    "    create: organization",
+    "    read: organization",
+    "    write: organization",
+    "    append: organization",
+    "    append_to: organization",
+    "",
+    "privileges:",
+    "  prvExportToExcel: organization",
+    "  prvBulkDelete: organization",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "hook validate",
+  "code": 0,
+  "out": [
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "hook validate",
+  "code": 2,
+  "out": [
+   ""
+  ],
+  "err": [
+   "dv-security model invalid after editing order-clerk.dv.security.yaml — fix before planning:",
+   "  ✗ [roles/order-clerk.dv.security.yaml] 'everyone' is not one of ['none', 'user', 'business_unit', 'parent_child', 'organization'] (at tables > prfx_crm_order > read)",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   "dataverse/security/roles/order-clerk.dv.security.yaml": [
+    "# Example role. Names and access levels illustrate one scheme — follow your own",
+    "# best practices. This file is the role's COMPLETE privilege set: a privilege the",
+    "# role holds in dev but that isn't listed here is revoked by apply.",
+    "name: Order Clerk",
+    "description: Creates and follows up the orders of their business unit.",
+    "member_inheritance: direct_and_team",
+    "",
+    "tables:",
+    "  # key = table logical name; levels: none | user | business_unit | parent_child | organization",
+    "  prfx_crm_order:",
+    "    create: user",
+    "    read: everyone",
+    "    write: user",
+    "    append: user",
+    "    append_to: user",
+    "  prfx_crm_customer:",
+    "    read: organization",
+    "    append_to: organization",
+    "  account:",
+    "    read: organization",
+    "",
+    "privileges:",
+    "  prvExportToExcel: organization",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "security validate <model>",
+  "code": 1,
+  "out": [
+   "  ✗ [roles/order-clerk.dv.security.yaml] 'everyone' is not one of ['none', 'user', 'business_unit', 'parent_child', 'organization'] (at tables > prfx_crm_order > read)",
+   "",
+   "Invalid — 1 error(s), 0 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "security plan <model>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: the model is invalid (1 error(s)) — run validate and fix it first",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   "  ✗ [roles/order-clerk.dv.security.yaml] 'everyone' is not one of ['none', 'user', 'business_unit', 'parent_child', 'organization'] (at tables > prfx_crm_order > read)",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "security doctor <model>",
+  "code": 0,
+  "out": [
+   "dvac security doctor",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "  ✓ dev guard: <root>/.env.dev → <url>",
+   "  ✓ az session: dev@contoso.com (tenant tenant-1)",
+   "  ✓ access token for the dev environment",
+   "  ✓ WhoAmI: user user-1",
+   "  ✓ root business unit: bbbbbbbb-0000-0000-0000-000000000001",
+   "  ✓ solution 'prfx_crm_Core' exists and is unmanaged",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/businessunits?$select=businessunitid,name&$filter=_parentbusinessunitid_value%20eq%20null | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security"
+  ],
+  "files": {}
+ },
+ {
+  "command": "security doc <model>",
+  "code": 1,
+  "out": [
+   ""
+  ],
+  "err": [
+   "  ✗ [roles/order-clerk.dv.security.yaml] 'everyone' is not one of ['none', 'user', 'business_unit', 'parent_child', 'organization'] (at tables > prfx_crm_order > read)",
+   "ERROR: the model is invalid (1 error(s)) — run dvac security validate and fix it first",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "security adopt <model> x",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: 0 role(s) named 'x' in the root business unit of <url>",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/businessunits?$select=businessunitid,name&$filter=_parentbusinessunitid_value%20eq%20null | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/roles?$select=roleid,name,description,isinherited&$filter=_businessunitid_value%20eq%20bbbbbbbb-0000-0000-0000-000000000001 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security"
+  ],
+  "files": {}
+ },
+ {
+  "command": "security validate <model>/roles/order-manager.dv.security.yaml",
+  "code": 1,
+  "out": [
+   "  ✗ [roles/order-clerk.dv.security.yaml] 'everyone' is not one of ['none', 'user', 'business_unit', 'parent_child', 'organization'] (at tables > prfx_crm_order > read)",
+   "",
+   "Invalid — 1 error(s), 0 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "hook validate",
+  "code": 2,
+  "out": [
+   ""
+  ],
+  "err": [
+   "dv-security validation failed on order-clerk.dv.security.yaml: while parsing a flow sequence",
+   "  in \"<root>/dataverse/security/roles/order-clerk.dv.security.yaml\", line 1, column 7",
+   "expected ',' or ']', but got ':'",
+   "  in \"<root>/dataverse/security/roles/order-clerk.dv.security.yaml\", line 2, column 2",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   "dataverse/security/roles/order-clerk.dv.security.yaml": [
+    "name: [a",
+    "b: c"
+   ]
+  }
+ },
+ {
+  "command": "security validate <model>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: invalid YAML: while parsing a flow sequence in \"<root>/dataverse/security/roles/order-clerk.dv.security.yaml\", line 1, column 7 expected ',' or ']', but got ':' in \"<root>/dataverse/security/roles/order-clerk.dv.security.yaml\", line 2, column 2",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "security plan <model>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: invalid YAML: while parsing a flow sequence in \"<root>/dataverse/security/roles/order-clerk.dv.security.yaml\", line 1, column 7 expected ',' or ']', but got ':' in \"<root>/dataverse/security/roles/order-clerk.dv.security.yaml\", line 2, column 2",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "security doctor <model>",
+  "code": 0,
+  "out": [
+   "dvac security doctor",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "  ✓ dev guard: <root>/.env.dev → <url>",
+   "  ✓ az session: dev@contoso.com (tenant tenant-1)",
+   "  ✓ access token for the dev environment",
+   "  ✓ WhoAmI: user user-1",
+   "  ✓ root business unit: bbbbbbbb-0000-0000-0000-000000000001",
+   "  ✓ solution 'prfx_crm_Core' exists and is unmanaged",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/businessunits?$select=businessunitid,name&$filter=_parentbusinessunitid_value%20eq%20null | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security"
+  ],
+  "files": {}
+ },
+ {
+  "command": "security doc <model>",
+  "code": 1,
+  "out": [
+   ""
+  ],
+  "err": [
+   "ERROR: invalid YAML: while parsing a flow sequence",
+   "  in \"<root>/dataverse/security/roles/order-clerk.dv.security.yaml\", line 1, column 7",
+   "expected ',' or ']', but got ':'",
+   "  in \"<root>/dataverse/security/roles/order-clerk.dv.security.yaml\", line 2, column 2",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "security validate .",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: cannot read or write .",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "security plan .",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: no _meta.dv.security.yaml found at or above .",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "security validate <model>",
+  "code": 0,
+  "out": [
+   "Valid — 0 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   "dataverse/security/roles/order-clerk.dv.security.yaml": null,
+   "dataverse/security/roles/order-manager.dv.security.yaml": null
+  }
+ },
+ {
+  "command": "security plan <model>",
+  "code": 0,
+  "out": [
+   "Dataverse security plan",
+   "  env      : <url> (<root>/.env.dev)",
+   "  solution : prfx_crm_Core (unmanaged)",
+   "  az user  : dev@contoso.com (tenant tenant-1)",
+   "",
+   "Summary: 0 role(s) to create, 0 to update, 0 grant(s), 0 level change(s), 0 revoke(s), 0 blocked, 0 unmanaged.",
+   "No changes — the environment matches the model.",
+   "",
+   "STATUS: no-changes",
+   "PLAN FILE: <root>/.dv-security/plan.json",
+   "DOUBLE CONFIRMATION: none",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/businessunits?$select=businessunitid,name&$filter=_parentbusinessunitid_value%20eq%20null | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/roles?$select=roleid,name,description,isinherited,ismanaged,iscustomizable&$filter=_businessunitid_value%20eq%20bbbbbbbb-0000-0000-0000-000000000001 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/solutioncomponents?$select=objectid&$filter=_solutionid_value%20eq%20sol-1%20and%20componenttype%20eq%2020 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security"
+  ],
+  "files": {
+   ".dv-security/plan.json": [
+    "{",
+    "  \"plan_version\": 2,",
+    "  \"created\": \"\",",
+    "  \"env_url\": \"<url>\",",
+    "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
+    "  \"solution\": \"prfx_crm_Core\",",
+    "  \"model_dir\": \"<root>/dataverse/security\",",
+    "  \"model_hash\": \"2be6151d3f8b2a307aeb237fe23bdae30837ec5270b50b6cf6c7350fdf9909db\",",
+    "  \"actions\": [],",
+    "  \"blocked\": [],",
+    "  \"unmanaged\": [],",
+    "  \"double_confirmation\": []",
+    "}"
+   ]
+  }
+ },
+ {
+  "command": "security doc <model>",
+  "code": 0,
+  "out": [
+   "<!-- Generated by dv_security_docs.py from the *.dv.security.yaml files. Do not edit by hand. -->",
+   "",
+   "# Security roles",
+   "",
+   "No security role is described.",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "security validate alone.dv.security.yaml",
+  "code": 0,
+  "out": [
+   "  ⚠ [alone.dv.security.yaml] no _meta.dv.security.yaml found above this file — cross-file checks skipped",
+   "Valid — 1 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   "alone.dv.security.yaml": [
+    "# Security model entry point.",
+    "# Example values — use your own solution.",
+    "version: \"1.0\"",
+    "solution: prfx_crm_Core   # unmanaged solution in dev; every role is added to it",
+    ""
+   ]
+  }
+ }
+]

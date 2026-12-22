@@ -1,0 +1,871 @@
+[
+ {
+  "command": "hook validate",
+  "code": 0,
+  "out": [
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   ".env.dev": [
+    "ENVIRONMENT_STAGE=dev",
+    "DATAVERSE_URL=<url>",
+    ""
+   ],
+   "dataverse/data/prfx_parameter.dv.data.yaml": [
+    "# Example only — table and column names follow one illustrative scheme; use your own.",
+    "# Base file: applied to every stage; prod/prfx_parameter.dv.data.yaml overrides some values.",
+    "table: prfx_parameter",
+    "key: prfx_code",
+    "deletion: deactivate                       # rows of this file that disappear are deactivated",
+    "delete_filter: \"prfx_origin eq 100000000\"  # only rows with this origin belong to the file",
+    "bypass: [sync]                             # custom synchronous plug-ins don't run during apply",
+    "rows:",
+    "  - prfx_code: MAX_RETRY",
+    "    prfx_value: \"3\"",
+    "    prfx_origin: 100000000",
+    "    prfx_regionid: {ref: prfx_region, key: {prfx_code: EU}}",
+    "  - prfx_code: SUPPORT_EMAIL",
+    "    prfx_value: support-test@contoso.com",
+    "    prfx_origin: 100000000",
+    ""
+   ],
+   "dataverse/data/prfx_region.dv.data.yaml": [
+    "# Example only — table and column names follow one illustrative scheme; use your own.",
+    "# Base file: applied to every stage.",
+    "table: prfx_region",
+    "key: prfx_code            # an Active alternate key on prfx_code must exist",
+    "deletion: none            # rows not in this file are left alone",
+    "rows:",
+    "  - {prfx_code: EU, prfx_name: Europe}",
+    "  - {prfx_code: NA, prfx_name: North America}",
+    ""
+   ],
+   "dataverse/data/prod/prfx_parameter.dv.data.yaml": [
+    "# Example only. Stage overlay: merged over the base file when planning --stage prod.",
+    "# Rows match base rows by key; listed columns replace the base values.",
+    "table: prfx_parameter",
+    "rows:",
+    "  - prfx_code: SUPPORT_EMAIL",
+    "    prfx_value: support@contoso.com",
+    "    ownerid: {ref: team, match: {name: Config Admins}}   # owner differs per stage",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "hook validate",
+  "code": 0,
+  "out": [
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data validate <model>/prod/prfx_parameter.dv.data.yaml",
+  "code": 0,
+  "out": [
+   "Valid — 0 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "hook validate",
+  "code": 0,
+  "out": [
+   "{\"hookSpecificOutput\": {\"hookEventName\": \"PostToolUse\", \"additionalContext\": \"dv-data model valid with warnings:\\n- [prfx_parameter.dv.data.yaml] prfx_regionid references prfx_region[prfx_code=\\\"XX\\\"], which is not in the model \\u2014 it must already exist on the server\\n- [prod/prfx_parameter.dv.data.yaml] prfx_regionid references prfx_region[prfx_code=\\\"XX\\\"], which is not in the model for stage prod \\u2014 it must already exist on the server\"}}",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   "dataverse/data/prfx_parameter.dv.data.yaml": [
+    "# Example only — table and column names follow one illustrative scheme; use your own.",
+    "# Base file: applied to every stage; prod/prfx_parameter.dv.data.yaml overrides some values.",
+    "table: prfx_parameter",
+    "key: prfx_code",
+    "deletion: deactivate                       # rows of this file that disappear are deactivated",
+    "delete_filter: \"prfx_origin eq 100000000\"  # only rows with this origin belong to the file",
+    "bypass: [sync]                             # custom synchronous plug-ins don't run during apply",
+    "rows:",
+    "  - prfx_code: MAX_RETRY",
+    "    prfx_value: \"3\"",
+    "    prfx_origin: 100000000",
+    "    prfx_regionid: {ref: prfx_region, key: {prfx_code: XX}}",
+    "  - prfx_code: SUPPORT_EMAIL",
+    "    prfx_value: support-test@contoso.com",
+    "    prfx_origin: 100000000",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "data validate <model>",
+  "code": 0,
+  "out": [
+   "  ⚠ [prfx_parameter.dv.data.yaml] prfx_regionid references prfx_region[prfx_code=\"XX\"], which is not in the model — it must already exist on the server",
+   "  ⚠ [prod/prfx_parameter.dv.data.yaml] prfx_regionid references prfx_region[prfx_code=\"XX\"], which is not in the model for stage prod — it must already exist on the server",
+   "Valid — 2 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data validate <model> --stage uat",
+  "code": 0,
+  "out": [
+   "  ⚠ [prfx_parameter.dv.data.yaml] prfx_regionid references prfx_region[prfx_code=\"XX\"], which is not in the model — it must already exist on the server",
+   "  ⚠ [prfx_parameter.dv.data.yaml] prfx_regionid references prfx_region[prfx_code=\"XX\"], which is not in the model for stage uat — it must already exist on the server",
+   "Valid — 2 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data plan <model> --stage dev",
+  "code": 0,
+  "out": [
+   "Dataverse data plan",
+   "  env      : <url> (<root>/.env.dev)",
+   "  stage    : dev — organization contoso (org-1)",
+   "  az user  : dev@contoso.com (tenant tenant-1)",
+   "",
+   "  + create      prfx_region[prfx_code=\"EU\"]",
+   "                prfx_code: \"EU\"",
+   "                prfx_name: \"Europe\"",
+   "  + create      prfx_region[prfx_code=\"NA\"]",
+   "                prfx_code: \"NA\"",
+   "                prfx_name: \"North America\"",
+   "  + create      prfx_parameter[prfx_code=\"MAX_RETRY\"]",
+   "                prfx_code: \"MAX_RETRY\"",
+   "                prfx_value: \"3\"",
+   "                prfx_origin: 100000000",
+   "  + create      prfx_parameter[prfx_code=\"SUPPORT_EMAIL\"]",
+   "                prfx_code: \"SUPPORT_EMAIL\"",
+   "                prfx_value: \"support-test@contoso.com\"",
+   "                prfx_origin: 100000000",
+   "",
+   "Bypassed business logic — will NOT run during apply (the user must consent):",
+   "  prfx_parameter  bypass: sync",
+   "    step      sync  Create   pre-validation  Audit",
+   "    step      sync  Create   pre-operation   Check",
+   "    step      sync  Delete   5               Odd",
+   "    workflow  sync  Now",
+   "  Plug-ins and workflows from solutions published by Microsoft always run. Power Automate flows run unless 'flows' is bypassed.",
+   "",
+   "Blocked — never applied; fix the model or the environment, then re-plan:",
+   "  ! prfx_parameter[prfx_code=\"MAX_RETRY\"].prfx_regionid",
+   "      referenced row prfx_region[prfx_code=\"XX\"] not found",
+   "",
+   "Summary: 4 to create, 0 to update, 0 to activate, 0 to deactivate, 0 to delete, 1 blocked.",
+   "",
+   "STATUS: blocked",
+   "FIX: change the model so nothing is blocked, then re-run plan",
+   "PLAN FILE: <root>/.dv-data/dev/plan.json",
+   "DOUBLE CONFIRMATION: none",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/organizations(org-1)?$select=name | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,prfx_origin,_prfx_regionid_value,prfx_value,statecode&$filter=(prfx_code%20eq%20'MAX_RETRY')%20or%20(prfx_code%20eq%20'SUPPORT_EMAIL') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,statecode&$filter=prfx_origin%20eq%20100000000 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')/Attributes(LogicalName='statecode')/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/sdkmessageprocessingsteps?$select=name,mode,stage&$filter=statecode%20eq%200%20and%20customizationlevel%20eq%201%20and%20sdkmessagefilterid/primaryobjecttypecode%20eq%20'prfx_parameter'&$expand=sdkmessageid($select=name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/workflows?$select=name,mode&$filter=primaryentity%20eq%20'prfx_parameter'%20and%20category%20eq%200%20and%20type%20eq%201%20and%20statecode%20eq%201 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_region')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions(prfx_code='XX')?$select=prfx_regionid | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions?$select=prfx_regionid,prfx_code,prfx_name&$filter=(prfx_code%20eq%20'EU')%20or%20(prfx_code%20eq%20'NA') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
+  ],
+  "files": {
+   ".dv-data/dev/plan.json": [
+    "{",
+    "  \"plan_version\": 2,",
+    "  \"created\": \"\",",
+    "  \"stage\": \"dev\",",
+    "  \"env_url\": \"<url>\",",
+    "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"org_id\": \"org-1\",",
+    "  \"org_name\": \"contoso\",",
+    "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
+    "  \"data_dir\": \"<root>/dataverse/data\",",
+    "  \"model_hash\": \"a4a1cce34e8a50cea60ede5597108caf93788c8fe634f5df76f900eb9883d5c1\",",
+    "  \"actions\": [",
+    "    {",
+    "      \"op\": \"create\",",
+    "      \"table\": \"prfx_region\",",
+    "      \"set\": \"prfx_regions\",",
+    "      \"row\": \"prfx_code=\\\"EU\\\"\",",
+    "      \"body\": {",
+    "        \"prfx_code\": \"EU\",",
+    "        \"prfx_name\": \"Europe\"",
+    "      },",
+    "      \"links\": {},",
+    "      \"display\": {",
+    "        \"prfx_code\": \"\\\"EU\\\"\",",
+    "        \"prfx_name\": \"\\\"Europe\\\"\"",
+    "      }",
+    "    },",
+    "    {",
+    "      \"op\": \"create\",",
+    "      \"table\": \"prfx_region\",",
+    "      \"set\": \"prfx_regions\",",
+    "      \"row\": \"prfx_code=\\\"NA\\\"\",",
+    "      \"body\": {",
+    "        \"prfx_code\": \"NA\",",
+    "        \"prfx_name\": \"North America\"",
+    "      },",
+    "      \"links\": {},",
+    "      \"display\": {",
+    "        \"prfx_code\": \"\\\"NA\\\"\",",
+    "        \"prfx_name\": \"\\\"North America\\\"\"",
+    "      }",
+    "    },",
+    "    {",
+    "      \"op\": \"create\",",
+    "      \"table\": \"prfx_parameter\",",
+    "      \"set\": \"prfx_parameters\",",
+    "      \"row\": \"prfx_code=\\\"MAX_RETRY\\\"\",",
+    "      \"body\": {",
+    "        \"prfx_code\": \"MAX_RETRY\",",
+    "        \"prfx_value\": \"3\",",
+    "        \"prfx_origin\": 100000000",
+    "      },",
+    "      \"links\": {},",
+    "      \"display\": {",
+    "        \"prfx_code\": \"\\\"MAX_RETRY\\\"\",",
+    "        \"prfx_value\": \"\\\"3\\\"\",",
+    "        \"prfx_origin\": \"100000000\"",
+    "      }",
+    "    },",
+    "    {",
+    "      \"op\": \"create\",",
+    "      \"table\": \"prfx_parameter\",",
+    "      \"set\": \"prfx_parameters\",",
+    "      \"row\": \"prfx_code=\\\"SUPPORT_EMAIL\\\"\",",
+    "      \"body\": {",
+    "        \"prfx_code\": \"SUPPORT_EMAIL\",",
+    "        \"prfx_value\": \"support-test@contoso.com\",",
+    "        \"prfx_origin\": 100000000",
+    "      },",
+    "      \"links\": {},",
+    "      \"display\": {",
+    "        \"prfx_code\": \"\\\"SUPPORT_EMAIL\\\"\",",
+    "        \"prfx_value\": \"\\\"support-test@contoso.com\\\"\",",
+    "        \"prfx_origin\": \"100000000\"",
+    "      }",
+    "    }",
+    "  ],",
+    "  \"blocked\": [",
+    "    {",
+    "      \"table\": \"prfx_parameter\",",
+    "      \"row\": \"prfx_code=\\\"MAX_RETRY\\\"\",",
+    "      \"field\": \"prfx_regionid\",",
+    "      \"reason\": \"referenced row prfx_region[prfx_code=\\\"XX\\\"] not found\"",
+    "    }",
+    "  ],",
+    "  \"warnings\": [],",
+    "  \"bypass\": [",
+    "    {",
+    "      \"table\": \"prfx_parameter\",",
+    "      \"modes\": [",
+    "        \"sync\"",
+    "      ],",
+    "      \"steps\": [",
+    "        {",
+    "          \"name\": \"Audit\",",
+    "          \"message\": \"Create\",",
+    "          \"mode\": \"sync\",",
+    "          \"stage\": \"pre-validation\"",
+    "        },",
+    "        {",
+    "          \"name\": \"Check\",",
+    "          \"message\": \"Create\",",
+    "          \"mode\": \"sync\",",
+    "          \"stage\": \"pre-operation\"",
+    "        },",
+    "        {",
+    "          \"name\": \"Odd\",",
+    "          \"message\": \"Delete\",",
+    "          \"mode\": \"sync\",",
+    "          \"stage\": \"5\"",
+    "        }",
+    "      ],",
+    "      \"workflows\": [",
+    "        {",
+    "          \"name\": \"Now\",",
+    "          \"mode\": \"sync\"",
+    "        }",
+    "      ],",
+    "      \"flows\": []",
+    "    }",
+    "  ],",
+    "  \"double_confirmation\": []",
+    "}"
+   ]
+  }
+ },
+ {
+  "command": "data doctor <model> --stage dev",
+  "code": 0,
+  "out": [
+   "dvac data doctor",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "  ✓ stage guard: dev — <root>/.env.dev → <url>",
+   "  ✓ az session: dev@contoso.com (tenant tenant-1)",
+   "  ✓ access token for the dev environment",
+   "  ✓ WhoAmI: user user-1, organization org-1",
+   "  ✓ prfx_parameter: table and alternate key (prfx_code) ready",
+   "  ✓ prfx_region: table and alternate key (prfx_code) ready",
+   "  ✓ prvBypassCustomBusinessLogic for bypass",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_region')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
+  ],
+  "files": {}
+ },
+ {
+  "command": "data validate <model>",
+  "code": 1,
+  "out": [
+   "  ✗ [prod/prfx_region.dv.data.yaml] '1' does not match '^[a-z][a-z0-9_]*$' (at rows > 1)",
+   "",
+   "Invalid — 1 error(s), 0 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   "dataverse/data/prod/prfx_region.dv.data.yaml": [
+    "table: prfx_regions",
+    "key: prfx_name",
+    "deletion: delete",
+    "rows:",
+    "  - {prfx_code: EU, statecode: 1}",
+    "  - {1: a}",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "data validate <model> --stage uat",
+  "code": 0,
+  "out": [
+   "  ⚠ [prfx_parameter.dv.data.yaml] prfx_regionid references prfx_region[prfx_code=\"XX\"], which is not in the model — it must already exist on the server",
+   "  ⚠ [prfx_parameter.dv.data.yaml] prfx_regionid references prfx_region[prfx_code=\"XX\"], which is not in the model for stage uat — it must already exist on the server",
+   "Valid — 2 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data plan <model> --stage dev",
+  "code": 0,
+  "out": [
+   "Dataverse data plan",
+   "  env      : <url> (<root>/.env.dev)",
+   "  stage    : dev — organization contoso (org-1)",
+   "  az user  : dev@contoso.com (tenant tenant-1)",
+   "",
+   "  + create      prfx_region[prfx_code=\"EU\"]",
+   "                prfx_code: \"EU\"",
+   "                prfx_name: \"Europe\"",
+   "  + create      prfx_region[prfx_code=\"NA\"]",
+   "                prfx_code: \"NA\"",
+   "                prfx_name: \"North America\"",
+   "  + create      prfx_parameter[prfx_code=\"MAX_RETRY\"]",
+   "                prfx_code: \"MAX_RETRY\"",
+   "                prfx_value: \"3\"",
+   "                prfx_origin: 100000000",
+   "  + create      prfx_parameter[prfx_code=\"SUPPORT_EMAIL\"]",
+   "                prfx_code: \"SUPPORT_EMAIL\"",
+   "                prfx_value: \"support-test@contoso.com\"",
+   "                prfx_origin: 100000000",
+   "",
+   "Bypassed business logic — will NOT run during apply (the user must consent):",
+   "  prfx_parameter  bypass: sync",
+   "    step      sync  Create   pre-validation  Audit",
+   "    step      sync  Create   pre-operation   Check",
+   "    step      sync  Delete   5               Odd",
+   "    workflow  sync  Now",
+   "  Plug-ins and workflows from solutions published by Microsoft always run. Power Automate flows run unless 'flows' is bypassed.",
+   "",
+   "Blocked — never applied; fix the model or the environment, then re-plan:",
+   "  ! prfx_parameter[prfx_code=\"MAX_RETRY\"].prfx_regionid",
+   "      referenced row prfx_region[prfx_code=\"XX\"] not found",
+   "",
+   "Summary: 4 to create, 0 to update, 0 to activate, 0 to deactivate, 0 to delete, 1 blocked.",
+   "",
+   "STATUS: blocked",
+   "FIX: change the model so nothing is blocked, then re-run plan",
+   "PLAN FILE: <root>/.dv-data/dev/plan.json",
+   "DOUBLE CONFIRMATION: none",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/organizations(org-1)?$select=name | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,prfx_origin,_prfx_regionid_value,prfx_value,statecode&$filter=(prfx_code%20eq%20'MAX_RETRY')%20or%20(prfx_code%20eq%20'SUPPORT_EMAIL') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_parameters?$select=prfx_parameterid,prfx_code,statecode&$filter=prfx_origin%20eq%20100000000 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')/Attributes(LogicalName='statecode')/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/sdkmessageprocessingsteps?$select=name,mode,stage&$filter=statecode%20eq%200%20and%20customizationlevel%20eq%201%20and%20sdkmessagefilterid/primaryobjecttypecode%20eq%20'prfx_parameter'&$expand=sdkmessageid($select=name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/workflows?$select=name,mode&$filter=primaryentity%20eq%20'prfx_parameter'%20and%20category%20eq%200%20and%20type%20eq%201%20and%20statecode%20eq%201 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_region')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions(prfx_code='XX')?$select=prfx_regionid | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions?$select=prfx_regionid,prfx_code,prfx_name&$filter=(prfx_code%20eq%20'EU')%20or%20(prfx_code%20eq%20'NA') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
+   "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
+  ],
+  "files": {}
+ },
+ {
+  "command": "data doctor <model> --stage dev",
+  "code": 0,
+  "out": [
+   "dvac data doctor",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "  ✓ stage guard: dev — <root>/.env.dev → <url>",
+   "  ✓ az session: dev@contoso.com (tenant tenant-1)",
+   "  ✓ access token for the dev environment",
+   "  ✓ WhoAmI: user user-1, organization org-1",
+   "  ✓ prfx_parameter: table and alternate key (prfx_code) ready",
+   "  ✓ prfx_region: table and alternate key (prfx_code) ready",
+   "  ✓ prvBypassCustomBusinessLogic for bypass",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_region')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
+  ],
+  "files": {}
+ },
+ {
+  "command": "data validate <model>",
+  "code": 1,
+  "out": [
+   "  ✗ [prfx_region.dv.data.yaml] key is required in a base file — the alternate key columns that identify each row",
+   "  ✗ [prod/prfx_region.dv.data.yaml] '1' does not match '^[a-z][a-z0-9_]*$' (at rows > 1)",
+   "  ✗ [prfx_region.dv.data.yaml:rows[0]] prfx_regionid is the primary GUID — rows never carry it, the alternate key identifies the row",
+   "  ✗ [prfx_region.dv.data.yaml:rows[1]] duplicate key  (also rows[0])",
+   "",
+   "Invalid — 4 error(s), 0 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   "dataverse/data/prfx_region.dv.data.yaml": [
+    "table: prfx_region",
+    "rows:",
+    "  - {prfx_code: EU, prfx_regionid: x}",
+    "  - {prfx_code: eu}",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "data validate <model> --stage uat",
+  "code": 1,
+  "out": [
+   "  ✗ [prfx_region.dv.data.yaml] key is required in a base file — the alternate key columns that identify each row",
+   "  ✗ [prfx_region.dv.data.yaml:rows[0]] prfx_regionid is the primary GUID — rows never carry it, the alternate key identifies the row",
+   "  ✗ [prfx_region.dv.data.yaml:rows[1]] duplicate key  (also rows[0])",
+   "",
+   "Invalid — 3 error(s), 0 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data plan <model> --stage dev",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: the model is invalid (3 error(s)) — run validate and fix it first",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   "  ✗ [prfx_region.dv.data.yaml] key is required in a base file — the alternate key columns that identify each row",
+   "  ✗ [prfx_region.dv.data.yaml:rows[0]] prfx_regionid is the primary GUID — rows never carry it, the alternate key identifies the row",
+   "  ✗ [prfx_region.dv.data.yaml:rows[1]] duplicate key  (also rows[0])",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data doctor <model> --stage dev",
+  "code": 1,
+  "out": [
+   "dvac data doctor",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "  ✓ stage guard: dev — <root>/.env.dev → <url>",
+   "  ✓ az session: dev@contoso.com (tenant tenant-1)",
+   "  ✓ access token for the dev environment",
+   "  ✓ WhoAmI: user user-1, organization org-1",
+   "  ✓ prfx_parameter: table and alternate key (prfx_code) ready",
+   "  ✗ prfx_region: table and alternate key () ready",
+   "      → no alternate key on prfx_region with columns () — create it first (dvac-metadata `keys`, or dataverse:dv-metadata)",
+   "  ✓ prvBypassCustomBusinessLogic for bypass",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_region')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
+  ],
+  "files": {}
+ },
+ {
+  "command": "hook validate",
+  "code": 2,
+  "out": [
+   ""
+  ],
+  "err": [
+   "dv-data model invalid after editing prfx_region.dv.data.yaml — fix before planning:",
+   "  ✗ [prfx_region.dv.data.yaml] invalid YAML: while parsing a flow sequence",
+   "  in \"<root>/dataverse/data/prfx_region.dv.data.yaml\", line 1, column 8",
+   "expected ',' or ']', but got ':'",
+   "  in \"<root>/dataverse/data/prfx_region.dv.data.yaml\", line 2, column 2",
+   "  ✗ [prod/prfx_region.dv.data.yaml] '1' does not match '^[a-z][a-z0-9_]*$' (at rows > 1)",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   "dataverse/data/prfx_region.dv.data.yaml": [
+    "table: [a",
+    "b: c"
+   ]
+  }
+ },
+ {
+  "command": "data validate <model>",
+  "code": 1,
+  "out": [
+   "  ✗ [prfx_region.dv.data.yaml] invalid YAML: while parsing a flow sequence",
+   "  in \"<root>/dataverse/data/prfx_region.dv.data.yaml\", line 1, column 8",
+   "expected ',' or ']', but got ':'",
+   "  in \"<root>/dataverse/data/prfx_region.dv.data.yaml\", line 2, column 2",
+   "  ✗ [prod/prfx_region.dv.data.yaml] '1' does not match '^[a-z][a-z0-9_]*$' (at rows > 1)",
+   "",
+   "Invalid — 2 error(s), 0 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data validate <model> --stage uat",
+  "code": 1,
+  "out": [
+   "  ✗ [prfx_region.dv.data.yaml] invalid YAML: while parsing a flow sequence",
+   "  in \"<root>/dataverse/data/prfx_region.dv.data.yaml\", line 1, column 8",
+   "expected ',' or ']', but got ':'",
+   "  in \"<root>/dataverse/data/prfx_region.dv.data.yaml\", line 2, column 2",
+   "",
+   "Invalid — 1 error(s), 0 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data plan <model> --stage dev",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: the model is invalid (1 error(s)) — run validate and fix it first",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   "  ✗ [prfx_region.dv.data.yaml] invalid YAML: while parsing a flow sequence",
+   "  in \"<root>/dataverse/data/prfx_region.dv.data.yaml\", line 1, column 8",
+   "expected ',' or ']', but got ':'",
+   "  in \"<root>/dataverse/data/prfx_region.dv.data.yaml\", line 2, column 2",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data doctor <model> --stage dev",
+  "code": 1,
+  "out": [
+   "dvac data doctor",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "  ✓ stage guard: dev — <root>/.env.dev → <url>",
+   "  ✓ az session: dev@contoso.com (tenant tenant-1)",
+   "  ✓ access token for the dev environment",
+   "  ✓ WhoAmI: user user-1, organization org-1",
+   "",
+   "STATUS: error",
+   "REASON: invalid YAML: while parsing a flow sequence in \"<root>/dataverse/data/prfx_region.dv.data.yaml\", line 1, column 8 expected ',' or ']', but got ':' in \"<root>/dataverse/data/prfx_region.dv.data.yaml\", line 2, column 2",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
+  ],
+  "files": {}
+ },
+ {
+  "command": "data validate <model>",
+  "code": 1,
+  "out": [
+   "  ✗ [prfx_region.dv.data.yaml] root must be a YAML mapping",
+   "  ✗ [prod/prfx_region.dv.data.yaml] '1' does not match '^[a-z][a-z0-9_]*$' (at rows > 1)",
+   "",
+   "Invalid — 2 error(s), 0 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   "dataverse/data/prfx_region.dv.data.yaml": [
+    "- a",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "data validate <model> --stage uat",
+  "code": 1,
+  "out": [
+   "  ✗ [prfx_region.dv.data.yaml] root must be a YAML mapping",
+   "",
+   "Invalid — 1 error(s), 0 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data plan <model> --stage dev",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: the model is invalid (1 error(s)) — run validate and fix it first",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   "  ✗ [prfx_region.dv.data.yaml] root must be a YAML mapping",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data doctor <model> --stage dev",
+  "code": 1,
+  "out": [
+   "dvac data doctor",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "  ✓ stage guard: dev — <root>/.env.dev → <url>",
+   "  ✓ az session: dev@contoso.com (tenant tenant-1)",
+   "  ✓ access token for the dev environment",
+   "  ✓ WhoAmI: user user-1, organization org-1",
+   "",
+   "STATUS: error",
+   "REASON: unexpected AttributeError: 'list' object has no attribute 'get'",
+   "FIX: set DVAC_DEBUG=1 to see where it comes from, and report it as a bug of the tool",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
+  ],
+  "files": {}
+ },
+ {
+  "command": "data validate <model>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: a file is not UTF-8 text",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   "dataverse/data/prfx_region.dv.data.yaml": [
+    "k��"
+   ]
+  }
+ },
+ {
+  "command": "data validate <model> --stage uat",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: a file is not UTF-8 text",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data plan <model> --stage dev",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: a file is not UTF-8 text",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data doctor <model> --stage dev",
+  "code": 1,
+  "out": [
+   "dvac data doctor",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "  ✓ stage guard: dev — <root>/.env.dev → <url>",
+   "  ✓ az session: dev@contoso.com (tenant tenant-1)",
+   "  ✓ access token for the dev environment",
+   "  ✓ WhoAmI: user user-1, organization org-1",
+   "",
+   "STATUS: error",
+   "REASON: a file is not UTF-8 text",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
+  ],
+  "files": {}
+ }
+]

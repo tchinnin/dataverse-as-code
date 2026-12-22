@@ -1,0 +1,332 @@
+[
+ {
+  "command": "security plan <model>",
+  "code": 0,
+  "out": [
+   "Dataverse security plan",
+   "  env      : <url> (<root>/.env.dev)",
+   "  solution : prfx_crm_Core (unmanaged)",
+   "  az user  : dev@contoso.com (tenant tenant-1)",
+   "",
+   "  ~ depth   privilege  Order Clerk: prvWriteprfx_crm_Order  user → organization  (prfx_crm_order.write)",
+   "",
+   "Summary: 0 role(s) to create, 0 to update, 0 grant(s), 1 level change(s), 0 revoke(s), 0 blocked, 0 unmanaged.",
+   "",
+   "STATUS: changes-pending",
+   "PLAN FILE: <root>/.dv-security/plan.json",
+   "DOUBLE CONFIRMATION: none",
+   "NEXT (only after the user confirms): dvac security apply <root>/dataverse/security --plan-file <root>/.dv-security/plan.json",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/businessunits?$select=businessunitid,name&$filter=_parentbusinessunitid_value%20eq%20null | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/roles?$select=roleid,name,description,isinherited,ismanaged,iscustomizable&$filter=_businessunitid_value%20eq%20bbbbbbbb-0000-0000-0000-000000000001 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/solutioncomponents?$select=objectid&$filter=_solutionid_value%20eq%20sol-1%20and%20componenttype%20eq%2020 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/RetrieveRolePrivilegesRole(RoleId=00000000-0000-0000-0000-000000000029) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/RetrieveRolePrivilegesRole(RoleId=00000000-0000-0000-0000-000000000030) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='account')?$select=LogicalName,Privileges | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')?$select=LogicalName,Privileges | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')?$select=LogicalName,Privileges | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/privileges?$select=privilegeid,name,canbebasic,canbelocal,canbedeep,canbeglobal&$filter=name%20eq%20'prvbulkdelete'%20or%20name%20eq%20'prvexporttoexcel' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security"
+  ],
+  "files": {
+   ".dv-security/plan.json": [
+    "{",
+    "  \"plan_version\": 2,",
+    "  \"created\": \"\",",
+    "  \"env_url\": \"<url>\",",
+    "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
+    "  \"solution\": \"prfx_crm_Core\",",
+    "  \"model_dir\": \"<root>/dataverse/security\",",
+    "  \"model_hash\": \"53ad7f82172ea2364bc4894e9b76079d47cd48a7549728935088e2e7dd4f72e8\",",
+    "  \"actions\": [",
+    "    {",
+    "      \"op\": \"depth\",",
+    "      \"kind\": \"privilege\",",
+    "      \"role\": \"Order Clerk\",",
+    "      \"role_id\": \"00000000-0000-0000-0000-000000000029\",",
+    "      \"name\": \"prvWriteprfx_crm_Order\",",
+    "      \"privilege_id\": \"43c394ce-5586-cb37-42c3-75d5dc8c28fd\",",
+    "      \"source\": \"prfx_crm_order.write\",",
+    "      \"depth\": \"organization\",",
+    "      \"changes\": {",
+    "        \"depth\": [",
+    "          \"user\",",
+    "          \"organization\"",
+    "        ]",
+    "      }",
+    "    }",
+    "  ],",
+    "  \"blocked\": [],",
+    "  \"unmanaged\": [],",
+    "  \"double_confirmation\": []",
+    "}"
+   ],
+   ".env.dev": [
+    "ENVIRONMENT_STAGE=dev",
+    "DATAVERSE_URL=<url>",
+    ""
+   ],
+   "dataverse/security/_meta.dv.security.yaml": [
+    "# Security model entry point.",
+    "# Example values — use your own solution.",
+    "version: \"1.0\"",
+    "solution: prfx_crm_Core   # unmanaged solution in dev; every role is added to it",
+    ""
+   ],
+   "dataverse/security/roles/order-clerk.dv.security.yaml": [
+    "# Example role. Names and access levels illustrate one scheme — follow your own",
+    "# best practices. This file is the role's COMPLETE privilege set: a privilege the",
+    "# role holds in dev but that isn't listed here is revoked by apply.",
+    "name: Order Clerk",
+    "description: Creates and follows up the orders of their business unit.",
+    "member_inheritance: direct_and_team",
+    "",
+    "tables:",
+    "  # key = table logical name; levels: none | user | business_unit | parent_child | organization",
+    "  prfx_crm_order:",
+    "    create: user",
+    "    read: business_unit",
+    "    write: organization",
+    "    append: user",
+    "    append_to: user",
+    "  prfx_crm_customer:",
+    "    read: organization",
+    "    append_to: organization",
+    "  account:",
+    "    read: organization",
+    "",
+    "privileges:",
+    "  prvExportToExcel: organization",
+    ""
+   ],
+   "dataverse/security/roles/order-manager.dv.security.yaml": [
+    "# Example role — see order-clerk.dv.security.yaml.",
+    "name: Order Manager",
+    "description: Manages every order of the organization.",
+    "",
+    "tables:",
+    "  prfx_crm_order:",
+    "    create: organization",
+    "    read: organization",
+    "    write: organization",
+    "    delete: organization",
+    "    append: organization",
+    "    append_to: organization",
+    "    assign: organization",
+    "    share: organization",
+    "  prfx_crm_customer:",
+    "    create: organization",
+    "    read: organization",
+    "    write: organization",
+    "    append: organization",
+    "    append_to: organization",
+    "",
+    "privileges:",
+    "  prvExportToExcel: organization",
+    "  prvBulkDelete: organization",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "security apply <model> --plan-file <plan>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: stale-plan",
+   "REASON: the model or the environment changed since the plan was computed",
+   "FIX: re-run plan, show the new plan to the user and get a new confirmation",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/businessunits?$select=businessunitid,name&$filter=_parentbusinessunitid_value%20eq%20null | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/roles?$select=roleid,name,description,isinherited,ismanaged,iscustomizable&$filter=_businessunitid_value%20eq%20bbbbbbbb-0000-0000-0000-000000000001 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/solutioncomponents?$select=objectid&$filter=_solutionid_value%20eq%20sol-1%20and%20componenttype%20eq%2020 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/RetrieveRolePrivilegesRole(RoleId=00000000-0000-0000-0000-000000000029) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/RetrieveRolePrivilegesRole(RoleId=00000000-0000-0000-0000-000000000030) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='account')?$select=LogicalName,Privileges | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')?$select=LogicalName,Privileges | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')?$select=LogicalName,Privileges | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/privileges?$select=privilegeid,name,canbebasic,canbelocal,canbedeep,canbeglobal&$filter=name%20eq%20'prvbulkdelete'%20or%20name%20eq%20'prvexporttoexcel' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security"
+  ],
+  "files": {
+   "dataverse/security/roles/order-clerk.dv.security.yaml": [
+    "# Example role. Names and access levels illustrate one scheme — follow your own",
+    "# best practices. This file is the role's COMPLETE privilege set: a privilege the",
+    "# role holds in dev but that isn't listed here is revoked by apply.",
+    "name: Order Clerk",
+    "description: Creates and follows up the orders of their business unit.",
+    "member_inheritance: direct_and_team",
+    "",
+    "tables:",
+    "  # key = table logical name; levels: none | user | business_unit | parent_child | organization",
+    "  prfx_crm_order:",
+    "    create: user",
+    "    read: business_unit",
+    "    write: business_unit",
+    "    append: user",
+    "    append_to: user",
+    "  prfx_crm_customer:",
+    "    read: organization",
+    "    append_to: organization",
+    "  account:",
+    "    read: organization",
+    "",
+    "privileges:",
+    "  prvExportToExcel: organization",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "security plan <model>",
+  "code": 0,
+  "out": [
+   "Dataverse security plan",
+   "  env      : <url> (<root>/.env.dev)",
+   "  solution : prfx_crm_Core (unmanaged)",
+   "  az user  : dev@contoso.com (tenant tenant-1)",
+   "",
+   "  ~ depth   privilege  Order Clerk: prvWriteprfx_crm_Order  user → business_unit  (prfx_crm_order.write)",
+   "",
+   "Summary: 0 role(s) to create, 0 to update, 0 grant(s), 1 level change(s), 0 revoke(s), 0 blocked, 0 unmanaged.",
+   "",
+   "STATUS: changes-pending",
+   "PLAN FILE: <root>/.dv-security/plan.json",
+   "DOUBLE CONFIRMATION: none",
+   "NEXT (only after the user confirms): dvac security apply <root>/dataverse/security --plan-file <root>/.dv-security/plan.json",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/businessunits?$select=businessunitid,name&$filter=_parentbusinessunitid_value%20eq%20null | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/roles?$select=roleid,name,description,isinherited,ismanaged,iscustomizable&$filter=_businessunitid_value%20eq%20bbbbbbbb-0000-0000-0000-000000000001 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/solutioncomponents?$select=objectid&$filter=_solutionid_value%20eq%20sol-1%20and%20componenttype%20eq%2020 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/RetrieveRolePrivilegesRole(RoleId=00000000-0000-0000-0000-000000000029) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/RetrieveRolePrivilegesRole(RoleId=00000000-0000-0000-0000-000000000030) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='account')?$select=LogicalName,Privileges | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')?$select=LogicalName,Privileges | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')?$select=LogicalName,Privileges | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/privileges?$select=privilegeid,name,canbebasic,canbelocal,canbedeep,canbeglobal&$filter=name%20eq%20'prvbulkdelete'%20or%20name%20eq%20'prvexporttoexcel' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security"
+  ],
+  "files": {
+   ".dv-security/plan.json": [
+    "{",
+    "  \"plan_version\": 2,",
+    "  \"created\": \"\",",
+    "  \"env_url\": \"<url>\",",
+    "  \"env_source\": \"<root>/.env.dev\",",
+    "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
+    "  \"solution\": \"prfx_crm_Core\",",
+    "  \"model_dir\": \"<root>/dataverse/security\",",
+    "  \"model_hash\": \"c6dfbacc4ee445505214918bf564b41ebc80bbd02fd39947628c81724485ee3a\",",
+    "  \"actions\": [",
+    "    {",
+    "      \"op\": \"depth\",",
+    "      \"kind\": \"privilege\",",
+    "      \"role\": \"Order Clerk\",",
+    "      \"role_id\": \"00000000-0000-0000-0000-000000000029\",",
+    "      \"name\": \"prvWriteprfx_crm_Order\",",
+    "      \"privilege_id\": \"43c394ce-5586-cb37-42c3-75d5dc8c28fd\",",
+    "      \"source\": \"prfx_crm_order.write\",",
+    "      \"depth\": \"business_unit\",",
+    "      \"changes\": {",
+    "        \"depth\": [",
+    "          \"user\",",
+    "          \"business_unit\"",
+    "        ]",
+    "      }",
+    "    }",
+    "  ],",
+    "  \"blocked\": [],",
+    "  \"unmanaged\": [],",
+    "  \"double_confirmation\": []",
+    "}"
+   ]
+  }
+ },
+ {
+  "command": "security apply <model> --plan-file <plan>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: stale-plan",
+   "REASON: the model or the environment changed since the plan was computed",
+   "FIX: re-run plan, show the new plan to the user and get a new confirmation",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/businessunits?$select=businessunitid,name&$filter=_parentbusinessunitid_value%20eq%20null | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/roles?$select=roleid,name,description,isinherited,ismanaged,iscustomizable&$filter=_businessunitid_value%20eq%20bbbbbbbb-0000-0000-0000-000000000001 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/solutioncomponents?$select=objectid&$filter=_solutionid_value%20eq%20sol-1%20and%20componenttype%20eq%2020 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/RetrieveRolePrivilegesRole(RoleId=00000000-0000-0000-0000-000000000029) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/RetrieveRolePrivilegesRole(RoleId=00000000-0000-0000-0000-000000000030) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='account')?$select=LogicalName,Privileges | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')?$select=LogicalName,Privileges | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')?$select=LogicalName,Privileges | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/privileges?$select=privilegeid,name,canbebasic,canbelocal,canbedeep,canbeglobal&$filter=name%20eq%20'prvbulkdelete'%20or%20name%20eq%20'prvexporttoexcel' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security"
+  ],
+  "files": {}
+ },
+ {
+  "command": "security apply <model> --plan-file <plan>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: stale-plan",
+   "REASON: the plan file was written by another version of the tool",
+   "FIX: re-run plan, show the new plan to the user and get a new confirmation",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   ".dv-security/plan.json": [
+    "{\"plan_version\": 0}"
+   ]
+  }
+ },
+ {
+  "command": "security apply <model> --plan-file <plan>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: no plan file at <root>/.dv-security/plan.json",
+   "FIX: run plan first",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   ".dv-security/plan.json": null
+  }
+ }
+]

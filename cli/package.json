@@ -29,9 +29,8 @@
     "lint": "eslint .",
     "typecheck": "tsc",
     "test": "node --test \"test/**/*.test.ts\"",
-    "equivalence": "node test/equivalence/run.ts",
+    "scenarios": "node test/scenarios/run.ts",
     "test:package": "node scripts/package-test.ts",
-    "test-map": "node scripts/test-map.ts",
     "prepack": "npm run build"
   },
   "devDependencies": {

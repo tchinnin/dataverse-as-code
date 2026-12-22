@@ -1,0 +1,298 @@
+[
+ {
+  "command": "security adopt <model> order-clerk",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: <root>/dataverse/security/roles/order-clerk.dv.security.yaml already exists",
+   "FIX: pass --out with another file name",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   ".env.dev": [
+    "ENVIRONMENT_STAGE=dev",
+    "DATAVERSE_URL=<url>",
+    ""
+   ],
+   "dataverse/security/_meta.dv.security.yaml": [
+    "# Security model entry point.",
+    "# Example values — use your own solution.",
+    "version: \"1.0\"",
+    "solution: prfx_crm_Core   # unmanaged solution in dev; every role is added to it",
+    ""
+   ],
+   "dataverse/security/roles/order-clerk.dv.security.yaml": [
+    "# Example role. Names and access levels illustrate one scheme — follow your own",
+    "# best practices. This file is the role's COMPLETE privilege set: a privilege the",
+    "# role holds in dev but that isn't listed here is revoked by apply.",
+    "name: Order Clerk",
+    "description: Creates and follows up the orders of their business unit.",
+    "member_inheritance: direct_and_team",
+    "",
+    "tables:",
+    "  # key = table logical name; levels: none | user | business_unit | parent_child | organization",
+    "  prfx_crm_order:",
+    "    create: user",
+    "    read: business_unit",
+    "    write: user",
+    "    append: user",
+    "    append_to: user",
+    "  prfx_crm_customer:",
+    "    read: organization",
+    "    append_to: organization",
+    "  account:",
+    "    read: organization",
+    "",
+    "privileges:",
+    "  prvExportToExcel: organization",
+    ""
+   ],
+   "dataverse/security/roles/order-manager.dv.security.yaml": [
+    "# Example role — see order-clerk.dv.security.yaml.",
+    "name: Order Manager",
+    "description: Manages every order of the organization.",
+    "",
+    "tables:",
+    "  prfx_crm_order:",
+    "    create: organization",
+    "    read: organization",
+    "    write: organization",
+    "    delete: organization",
+    "    append: organization",
+    "    append_to: organization",
+    "    assign: organization",
+    "    share: organization",
+    "  prfx_crm_customer:",
+    "    create: organization",
+    "    read: organization",
+    "    write: organization",
+    "    append: organization",
+    "    append_to: organization",
+    "",
+    "privileges:",
+    "  prvExportToExcel: organization",
+    "  prvBulkDelete: organization",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "security adopt <model> Clerk",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: 0 role(s) named 'Clerk' in the root business unit of <url>",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/businessunits?$select=businessunitid,name&$filter=_parentbusinessunitid_value%20eq%20null | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/roles?$select=roleid,name,description,isinherited&$filter=_businessunitid_value%20eq%20bbbbbbbb-0000-0000-0000-000000000001 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security"
+  ],
+  "files": {}
+ },
+ {
+  "command": "security adopt <model> clerk --env-url <url> --stage dev",
+  "code": 0,
+  "out": [
+   "Written <root>/dataverse/security/roles/clerk.dv.security.yaml — 9 privilege(s).",
+   "",
+   "STATUS: written",
+   "NEXT (only after the user confirms): dvac security plan <root>/dataverse/security --env-url <url> --stage dev",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/businessunits?$select=businessunitid,name&$filter=_parentbusinessunitid_value%20eq%20null | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/roles?$select=roleid,name,description,isinherited&$filter=_businessunitid_value%20eq%20bbbbbbbb-0000-0000-0000-000000000001 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/RetrieveRolePrivilegesRole(RoleId=a1) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/EntityDefinitions?$select=LogicalName,Privileges | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security"
+  ],
+  "files": {
+   "dataverse/security/roles/clerk.dv.security.yaml": [
+    "# Adopted from the dev environment by dvac security adopt.",
+    "# This file is the role's COMPLETE privilege set: a privilege it doesn't list is revoked by apply.",
+    "name: Clerk",
+    "description: 'Reads: \"all\"",
+    "",
+    "  #1'",
+    "member_inheritance: team_only",
+    "tables:",
+    "  account:",
+    "    read: organization",
+    "  prfx_crm_customer:",
+    "    read: organization",
+    "    append_to: organization",
+    "  prfx_crm_order:",
+    "    create: user",
+    "    read: business_unit",
+    "    write: user",
+    "    append: user",
+    "    append_to: user",
+    "privileges:",
+    "  prvExportToExcel: organization",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "security adopt <model> Twin --env-url <url> --stage dev",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: 2 role(s) named 'Twin' in the root business unit of <url>",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/businessunits?$select=businessunitid,name&$filter=_parentbusinessunitid_value%20eq%20null | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/roles?$select=roleid,name,description,isinherited&$filter=_businessunitid_value%20eq%20bbbbbbbb-0000-0000-0000-000000000001 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security"
+  ],
+  "files": {
+   "dataverse/security/roles/clerk.dv.security.yaml": [
+    "name: Clerk",
+    "description: 'Reads: \"all\"",
+    "",
+    "  #1'",
+    "member_inheritance: team_only",
+    "tables:",
+    "  account:",
+    "    read: organization",
+    "  prfx_crm_customer:",
+    "    read: organization",
+    "    append_to: organization",
+    "  prfx_crm_order:",
+    "    create: user",
+    "    read: business_unit",
+    "    write: user",
+    "    append: user",
+    "    append_to: user",
+    "privileges:",
+    "  prvExportToExcel: organization",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "security adopt <model> Odd --env-url <url> --stage dev",
+  "code": 0,
+  "out": [
+   "Written <root>/dataverse/security/roles/odd.dv.security.yaml — 1 privilege(s).",
+   "",
+   "STATUS: written",
+   "NEXT (only after the user confirms): dvac security plan <root>/dataverse/security --env-url <url> --stage dev",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/businessunits?$select=businessunitid,name&$filter=_parentbusinessunitid_value%20eq%20null | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/roles?$select=roleid,name,description,isinherited&$filter=_businessunitid_value%20eq%20bbbbbbbb-0000-0000-0000-000000000001 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/RetrieveRolePrivilegesRole(RoleId=a5) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/privileges(p-unknown)?$select=name | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security",
+   "GET | /api/data/v9.2/EntityDefinitions?$select=LogicalName,Privileges | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security"
+  ],
+  "files": {
+   "dataverse/security/roles/odd.dv.security.yaml": [
+    "# Adopted from the dev environment by dvac security adopt.",
+    "# This file is the role's COMPLETE privilege set: a privilege it doesn't list is revoked by apply.",
+    "name: Odd",
+    "description: Creates and follows up the orders of their business unit.",
+    "member_inheritance: direct_and_team",
+    "privileges:",
+    "  p-unknown: parent_child",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "security adopt <model> Clerk",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: role 'Clerk' is already described in roles/clerk.dv.security.yaml",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "security adopt <model> Odd --out <model>/roles/order-clerk.dv.security.yaml",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: role 'Odd' is already described in roles/odd.dv.security.yaml",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "security adopt . Odd",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: no _meta.dv.security.yaml found at or above .",
+   "FIX: create ./_meta.dv.security.yaml (version, solution) first",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "security plan <model>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: the model is invalid (1 error(s)) — run validate and fix it first",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   "  ✗ [roles/odd.dv.security.yaml] 'p-unknown' does not match '^prv[A-Za-z0-9_]+$' (at privileges)",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ }
+]
