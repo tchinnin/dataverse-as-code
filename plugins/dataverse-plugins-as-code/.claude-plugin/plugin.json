@@ -1,6 +1,6 @@
 {
   "name": "dataverse-plugins-as-code",
-  "version": "4.1.3",
+  "version": "4.1.4",
   "description": "Dataverse plug-in registrations as code: .dv.plugin.yaml (package or assembly, steps, images, Custom APIs), Terraform-style plan/apply to the dev environment with first upload via the Web API then pac plugin push, solution membership, planner agent, validation hook, offline documentation of the execution pipeline and Custom APIs (Mermaid), and import and compare with unpacked solutions (read only).",
   "author": {
     "name": "Théophile Chin-nin",
