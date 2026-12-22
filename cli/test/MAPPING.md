@@ -1,6 +1,6 @@
 # Tests of the Python tools and their equivalent
 
-Written by `npm run test-map`. 428 Python tests, 420 ported, 8 without an equivalent.
+Written by `npm run test-map`. 431 Python tests, 423 ported, 8 without an equivalent.
 
 ## dvac-metadata
 
@@ -424,6 +424,7 @@ Written by `npm run test-map`. 428 Python tests, 420 ported, 8 without an equiva
 | TestValidate | test_reference_value_shape | `data/validate.test.ts`, same name |
 | TestValidate | test_reference_to_a_row_missing_from_the_model_warns | `data/validate.test.ts`, same name |
 | TestValidate | test_validate_path_finds_the_data_root_from_a_stage_file | `data/validate.test.ts`, same name |
+| TestValidate | test_a_path_that_does_not_exist_is_an_error | `data/validate.test.ts`, same name |
 | TestCompose | test_overlay_merges_rows_by_key | `data/validate.test.ts`, same name |
 | TestCompose | test_other_stages_get_the_base_only | `data/validate.test.ts`, same name |
 | TestCompose | test_overlay_adds_rows_and_overrides_settings | `data/validate.test.ts`, same name |
@@ -441,6 +442,7 @@ Written by `npm run test-map`. 428 Python tests, 420 ported, 8 without an equiva
 | TestDiff | test_no_change | `data/diff.test.ts`, same name |
 | TestDiff | test_update_lists_old_and_new | `data/diff.test.ts`, same name |
 | TestDiff | test_key_matches_case_insensitively | `data/diff.test.ts`, same name |
+| TestDiff | test_date_key_matches_however_it_is_written | `data/diff.test.ts`, same name |
 | TestDiff | test_reference_to_an_existing_row_is_bound_by_guid | `data/diff.test.ts`, same name |
 | TestDiff | test_reference_to_a_row_this_plan_creates_is_linked_after | `data/diff.test.ts`, same name |
 | TestDiff | test_missing_reference_is_blocked | `data/diff.test.ts`, same name |
@@ -471,6 +473,7 @@ Written by `npm run test-map`. 428 Python tests, 420 ported, 8 without an equiva
 | TestBulkApply | test_a_message_that_never_works_in_bulk_is_dropped | `data/apply.test.ts`, same name |
 | TestBulkApply | test_no_answer_stops_without_splitting | `data/apply.test.ts`, same name |
 | TestBulkApply | test_lookup_removals_and_deletes_stay_row_by_row | `data/apply.test.ts`, same name |
+| TestBulkApply | test_no_answer_to_a_lookup_removal_is_an_unknown_outcome | `data/apply.test.ts`, same name |
 | TestBulkApply | test_groups_keep_the_apply_order | `data/apply.test.ts`, same name |
 | TestSharedBlock | test_shared_code_is_identical | not ported: the domains share src/core instead of copies |
 | TestFailures | test_missing_plan_file | `data/apply.test.ts`, same name |

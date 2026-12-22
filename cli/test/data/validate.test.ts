@@ -114,6 +114,12 @@ describe('dvac-data TestValidate', () => {
     write(REGION, BASE);
     assert.deepEqual(validatePath(write(`prod/${REGION}`, 'table: prfx_region\nrows:\n  - {prfx_code: EU}\n')).errors, []);
   });
+
+  test('test_a_path_that_does_not_exist_is_an_error', (t) => {
+    const { root, write } = dataFolder(t);
+    write(REGION, BASE);
+    for (const missing of ['typo', 'prfx_city.dv.data.yaml']) assert.throws(() => validatePath(`${root}/${missing}`), /does not exist/);
+  });
 });
 
 describe('dvac-data TestCompose', () => {

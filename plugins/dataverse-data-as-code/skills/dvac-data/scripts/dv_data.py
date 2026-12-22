@@ -194,6 +194,8 @@ def find_data_root(start: Path):
     p = start.resolve()
     if p.is_dir():
         return p
+    if not p.exists():
+        raise SystemExit(f"ERROR: {start} does not exist → give the data folder, or a file in it")
     stage_dir = p.parent
     if STAGE_RE.match(stage_dir.name) and (stage_dir.parent.name == DATA_DIR or any(stage_dir.parent.glob("*" + EXT))):
         return stage_dir.parent
@@ -1000,8 +1002,21 @@ def server_value(row, col, atype):
     return row.get(f"_{col}_value") if atype in LOOKUP_TYPES else row.get(col)
 
 
+def typed_token(values, cols, info):
+    """key_token once the column types are known: a date is the same key however it is written."""
+    def comparable(c):
+        value = values.get(c)
+        if info["attrs"][c]["type"] != "DateTimeType" or not isinstance(value, str):
+            return value
+        try:
+            return _utc(value).isoformat()
+        except ValueError:
+            return value
+    return key_token({c: comparable(c) for c in cols}, cols)
+
+
 def server_token(row, cols, info):
-    return key_token({c: server_value(row, c, info["attrs"][c]["type"]) for c in cols}, cols)
+    return typed_token({c: server_value(row, c, info["attrs"][c]["type"]) for c in cols}, cols, info)
 
 
 def read_rows(api, info, spec):
@@ -1344,7 +1359,7 @@ def diff(model, server):
         before = len(actions)
         in_file = set()
         for row in spec["rows"]:
-            srow = t["rows"].get(key_token(row, cols))
+            srow = t["rows"].get(typed_token(row, cols, info))
             label = row_label(row, cols)
             if srow is not None:
                 in_file.add(srow[pk])
@@ -1774,6 +1789,8 @@ class Applier:
                 self._send(a, "DELETE", f"{a['set']}({a['id']})/{nav}/$ref")
             except ApiError as e:
                 raise RowFailure(op, a, e) from None
+            except OSError as e:
+                raise RowFailure(op, a, f"no response ({e}) — Dataverse may or may not have written it", True) from None
         report(op, a)
 
     def _bisect(self, op, table, items, report):

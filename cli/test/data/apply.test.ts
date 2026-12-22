@@ -180,6 +180,11 @@ describe('dvac-data TestBulkApply', () => {
     assert.equal(done.length, 5);
   });
 
+  test('test_no_answer_to_a_lookup_removal_is_an_unknown_outcome', async () => {
+    const api = new BulkApi({ fail: (method) => (method === 'DELETE' ? new NetworkError('timed out') : null) });
+    await assert.rejects(applyAll(api, updates('AB', ['prfx_RegionId'])), (e) => e instanceof RowFailure && e.action.row === 'A' && e.unknown);
+  });
+
   test('test_groups_keep_the_apply_order', () => {
     const steps = ([
       ['activate', 't1'], ['create', 't1'], ['update', 't1'], ['create', 't1'], ['create', 't2'], ['link', 't1'], ['delete', 't2'],

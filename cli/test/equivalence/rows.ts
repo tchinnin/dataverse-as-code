@@ -79,6 +79,13 @@ export class Rejected extends Error {
   }
 }
 
+/** Date-times are kept in UTC, and compared as moments. */
+function stored(value: any): any {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\d(T.*)?$/.test(value)) return value;
+  if (Number.isNaN(Date.parse(value))) throw new Rejected('0x0', `Invalid date '${value}'`);
+  return new Date(value).toISOString().replace(/\.\d+Z$/, 'Z');
+}
+
 /** `(a eq 'x' and b eq 1) or (a eq 'y')`: the filters of the tool and of the samples. */
 function matches(row: Row, filter: string): boolean {
   return filter.split(' or ').some((group) =>
@@ -86,7 +93,7 @@ function matches(row: Row, filter: string): boolean {
       const [, field = '', value = ''] = /^(\w+) eq (.*)$/.exec(test) ?? [];
       if (!(field in row)) throw new Rejected('0x0', `Could not find a property named '${field}'`);
       const text = /^'(.*)'$/.exec(value)?.[1]?.replaceAll("''", "'");
-      return String(row[field]).toLowerCase() === (text ?? value).toLowerCase();
+      return String(row[field]).toLowerCase() === (text ?? String(stored(value))).toLowerCase();
     }));
 }
 
@@ -177,7 +184,7 @@ export class DataRows {
   private columnsOf(table: DataTable, body: Row): Row {
     return Object.fromEntries(Object.entries(body).filter(([name]) => name !== '@odata.type').map(([name, value]) => {
       const [, navigation] = /^(\w+)@odata\.bind$/.exec(name) ?? [];
-      if (!navigation) return [name, value];
+      if (!navigation) return [name, table.columns[name] === 'DateTimeType' ? stored(value) : value];
       const [, set = '', id = ''] = /^\/(\w+)\((.*)\)$/.exec(value) ?? [];
       const target = this.table(set);
       const row = target.rows.find((r) => r[`${target.logical}id`] === id ||

@@ -134,6 +134,12 @@ export const DATA_SCENARIOS: readonly Omit<Scenario, 'domain'>[] = [
       await w.run(`${APPLY} --batch-size 1`);
       w.fail({ path: 'sdkmessagefilters', status: 403, code: '0x80040220' });
       await w.run(APPLY);
+      w.write(REGION, regions(3, (n) => `prfx_name: Zone ${n}, prfx_parentid: {ref: prfx_region, key: {prfx_code: R03}}`));
+      await w.planAndApply();
+      w.write(REGION, regions(3, (n) => `prfx_name: Land ${n}, prfx_parentid: null`));
+      await w.run(PLAN);
+      w.fail({ method: 'DELETE', path: '$ref', drop: true });
+      await w.run(APPLY);
       w.fail({ path: 'prfx_regions', drop: true });
       await w.run(PLAN);
     },
@@ -220,6 +226,30 @@ export const DATA_SCENARIOS: readonly Omit<Scenario, 'domain'>[] = [
       await w.planAndApply();
       w.edit(REGION, '{prfx_code: a, prfx_rank: 1}', '{prfx_code: a, prfx_rank: 1, prfx_name: N}');
       await w.planAndApply();
+    },
+  },
+  {
+    name: 'keys that are dates',
+    run: async (w) => {
+      const region = w.server.dataRows.table('prfx_region');
+      Object.assign(region, { key: ['prfx_day'], columns: { prfx_day: 'DateTimeType', ...region.columns } });
+      w.write(PARAMETER, NO_ROWS);
+      const days = (...rows: string[]): string => `table: prfx_region\nkey: prfx_day\nrows:\n${rows.map((r) => `  - {${r}}\n`).join('')}`;
+      w.write(REGION, days('prfx_day: 2024-01-31', 'prfx_day: "2024-01-31T09:00:00+01:00"', 'prfx_day: 2024-02-01T00:00:00Z'));
+      await w.planAndApply();
+      await w.planAndApply();
+      w.write(REGION, days('prfx_day: 2024-01-31, prfx_name: N', 'prfx_day: "2024-13-31"'));
+      await w.run(PLAN);
+    },
+  },
+  {
+    name: 'paths that do not exist',
+    run: async (w) => {
+      for (const missing of ['<model>/typo', '<model>/prod/absent.dv.data.yaml', 'nope']) {
+        await w.run(`data validate ${missing}`);
+        await w.run(`data plan ${missing} --stage dev`);
+        await w.run(`data doctor ${missing} --stage dev`);
+      }
     },
   },
   {

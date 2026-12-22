@@ -50,6 +50,17 @@ function instant(text: string): string {
   return new PyDateTime(date, Number(hour ?? 0), Number(minute ?? 0), Number(second ?? 0), micro, offset).instant();
 }
 
+/** A date as part of a key: the same text however it is written. */
+export function dateKey(value: Value): Value {
+  if (typeof value !== 'string') return value;
+  try {
+    return instant(value);
+  } catch (error) {
+    if (error instanceof PyError && error.kind === 'ValueError') return value;
+    throw error;
+  }
+}
+
 function sameDate(model: Value, server: Value): boolean {
   if (typeof model !== 'string') return equal(model, server);
   // A date alone says nothing about the time.

@@ -3,7 +3,7 @@ import { equal, get, item, lower, sortText, str, truthy } from '../core/python.t
 import type { Dict, Value } from '../core/python.ts';
 import { formatValue, keyToken, referenceId, referenceLabel, referenceOf, references, rowLabel, usesKeyOf } from './model.ts';
 import type { Model, Reference, Row, TableSpec, Tables } from './model.ts';
-import { BYPASS_PRIVILEGE, isLookup, keyAddress, serverKey, serverValue, skipsCustomLogic } from './server.ts';
+import { BYPASS_PRIVILEGE, isLookup, keyAddress, serverKey, serverValue, skipsCustomLogic, typedToken } from './server.ts';
 import type { BypassedLogic, Cascade, Column, ServerState, TableInfo, TableState } from './server.ts';
 import { encode, isWritable, sameValue, valueError } from './values.ts';
 
@@ -216,8 +216,8 @@ export function diff(model: Model, server: ServerState): DataDiff {
     const rows = new TableDiff(spec, info, model, server);
     const owned = table.filtered && new Set(table.filtered.map((r) => str(item(r, info.pk))));
     const kept = new Set<string>();
-    for (const [token, row] of spec.rows) {
-      const existing = table.rows.get(token);
+    for (const row of spec.rows.values()) {
+      const existing = table.rows.get(typedToken(info, row, spec.key));
       if (existing) {
         const id = str(item(existing, info.pk));
         const label = rowLabel(row, spec.key);

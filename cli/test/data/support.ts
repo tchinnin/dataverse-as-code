@@ -39,7 +39,7 @@ const info = (
 });
 
 export const REGION = info('prfx_region', 'prfx_regions', { prfx_code: 'StringType', prfx_name: 'StringType' });
-const PARAMETER = info('prfx_parameter', 'prfx_parameters', {
+export const PARAMETER = info('prfx_parameter', 'prfx_parameters', {
   prfx_code: 'StringType', prfx_value: 'StringType', prfx_origin: 'PicklistType', prfx_regionid: 'LookupType', ownerid: 'OwnerType',
   statecode: 'StateType', statuscode: 'StatusType', prfx_count: 'IntegerType', prfx_rate: 'DecimalType', prfx_since: 'DateTimeType',
   prfx_tags: 'MultiSelectPicklistType', prfx_on: 'BooleanType', prfx_image: 'ImageType',
@@ -62,7 +62,7 @@ export function spec(table: string, rows: Given[], settings: Partial<TableSpec> 
   const key = ['prfx_code'];
   return {
     table, key, deletion: 'none', delete_filter: null, bypass: [], files: [`${table}.dv.data.yaml`], ...settings,
-    rows: new Map(rows.map((r) => lowerKeys(json(r))).map((r) => [keyToken(r, key), r])),
+    rows: new Map(rows.map((r) => lowerKeys(json(r))).map((r) => [keyToken(r, settings.key ?? key), r])),
   };
 }
 

@@ -1,5 +1,6 @@
 /** The rows of the data files: a base for every stage, and one overlay per stage. */
 import * as path from 'node:path';
+import { ExitError } from '../core/errors.ts';
 import { isDir, isFile, isInside, listFiles, listNames, resolvePath } from '../core/files.ts';
 import { dumps } from '../core/json.ts';
 import { loadYamlFile } from '../core/model.ts';
@@ -71,6 +72,7 @@ const hasDataFile = (dir: string): boolean => listNames(dir, EXT).length > 0;
 export function findDataRoot(start: string): string {
   const resolved = resolvePath(start);
   if (isDir(resolved)) return resolved;
+  if (!isFile(resolved)) throw new ExitError(`ERROR: ${start} does not exist → give the data folder, or a file in it`);
   const folder = path.dirname(resolved);
   const parent = path.dirname(folder);
   return isStage(path.basename(folder)) && (path.basename(parent) === DATA_DIR || hasDataFile(parent)) ? parent : folder;

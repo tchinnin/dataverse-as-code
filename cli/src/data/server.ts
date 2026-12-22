@@ -7,6 +7,7 @@ import { compareText, elements, equal, get, isDict, item, lower, sortText, str, 
 import type { Dict, Value } from '../core/python.ts';
 import { FILTER_ALL, keyToken, referenceId, references, sameColumns } from './model.ts';
 import type { Model, Reference, Row, TableSpec } from './model.ts';
+import { dateKey } from './values.ts';
 
 /** Rows looked up in one request. */
 const KEYS_PER_REQUEST = 20;
@@ -170,6 +171,13 @@ export const serverValue = (info: TableInfo, row: Dict, column: string): Value =
 export const serverKey = (info: TableInfo, row: Dict, columns: readonly string[]): Row =>
   new Map(columns.map((c) => [c, serverValue(info, row, c)]));
 
+/** Identity of a row once the column types are known, for a row of the model or `serverKey`. */
+export const typedToken = (info: TableInfo, values: Row, columns: readonly string[]): string =>
+  keyToken(new Map(columns.map((c) => {
+    const value = values.get(c) ?? null;
+    return [c, typeOf(info, c) === 'DateTimeType' ? dateKey(value) : value];
+  })), columns);
+
 function literal(value: Value, type: string): string {
   if (typeof value === 'boolean') return String(value);
   return typeof value === 'string' && type !== 'DateTimeType' ? `'${value.replaceAll("'", "''")}'` : str(value);
@@ -196,7 +204,7 @@ async function readRows(api: ServerApi, info: TableInfo, spec: TableSpec): Promi
   for (let i = 0; i < wanted.length; i += KEYS_PER_REQUEST) {
     const filter = wanted.slice(i, i + KEYS_PER_REQUEST)
       .map((row) => `(${equalities(info, spec.key.map((c) => [c, row.get(c) ?? null]))})`).join(' or ');
-    for (const row of await read(managed, filter)) rows.set(keyToken(serverKey(info, row, spec.key), spec.key), row);
+    for (const row of await read(managed, filter)) rows.set(typedToken(info, serverKey(info, row, spec.key), spec.key), row);
   }
   if (spec.deletion === 'none') return { rows, filtered: null };
   return { rows, filtered: await read(spec.key, spec.delete_filter === FILTER_ALL ? '' : spec.delete_filter ?? '') };

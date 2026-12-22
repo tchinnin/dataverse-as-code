@@ -181,6 +181,12 @@ class TestValidate(unittest.TestCase):
         f = write(self.root, "prod/prfx_region.dv.data.yaml", "table: prfx_region\nrows:\n  - {prfx_code: EU}\n")
         self.assertEqual(dv.validate_path(f).errors, [])
 
+    def test_a_path_that_does_not_exist_is_an_error(self):
+        write(self.root, "prfx_region.dv.data.yaml", "table: prfx_region\nkey: prfx_code\n")
+        for missing in (self.root / "typo", self.root / "prfx_city.dv.data.yaml"):
+            with self.assertRaisesRegex(SystemExit, "does not exist"):
+                dv.validate_path(missing)
+
 
 class TestCompose(unittest.TestCase):
     def test_overlay_merges_rows_by_key(self):
@@ -322,6 +328,13 @@ class TestDiff(unittest.TestCase):
         out = self.run_diff([{"prfx_code": "A", "prfx_value": "1"}],
                             [{"prfx_parameterid": "g1", "prfx_code": "a", "prfx_value": "1"}])
         self.assertEqual([a["op"] for a in out["actions"]], ["update"])  # only the key's case differs
+
+    def test_date_key_matches_however_it_is_written(self):
+        info = {"attrs": {"prfx_since": {"type": "DateTimeType"}}}
+        for written, stored in (("2024-01-31T09:00:00+01:00", "2024-01-31T08:00:00Z"), ("2024-01-31", "2024-01-31T00:00:00Z")):
+            found = dv.server_token({"prfx_since": stored}, ["prfx_since"], info)
+            self.assertEqual(dv.typed_token({"prfx_since": written}, ["prfx_since"], info), found)
+            self.assertNotEqual(dv.typed_token({"prfx_since": "2024-02-01"}, ["prfx_since"], info), found)
 
     def test_reference_to_an_existing_row_is_bound_by_guid(self):
         refs = {dv.ref_id(EU): {"id": "R-EU"}}
@@ -707,6 +720,14 @@ class TestBulkApply(unittest.TestCase):
             ("DELETE", "prfx_regions(rY)", None),
         ])
         self.assertEqual(len(done), 5)
+
+    def test_no_answer_to_a_lookup_removal_is_an_unknown_outcome(self):
+        api = BulkApi(fail=lambda m, *_: OSError("timed out") if m == "DELETE" else None)
+        acts = [{"op": "update", "table": "prfx_parameter", "set": "prfx_parameters", "row": r, "id": f"g{r}",
+                 "body": {"prfx_value": r}, "links": {}, "unset": ["prfx_RegionId"]} for r in ("A", "B")]
+        with self.assertRaises(dv.RowFailure) as ctx:
+            apply_all(api, acts)
+        self.assertEqual((ctx.exception.action["row"], ctx.exception.unknown), ("A", True))
 
     def test_groups_keep_the_apply_order(self):
         steps = [("activate", {"table": "t1"}), ("create", {"table": "t1"}), ("update", {"table": "t1"}),

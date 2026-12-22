@@ -7,12 +7,12 @@ import { bypassHeaders } from '../../src/data/apply.ts';
 import { diff } from '../../src/data/diff.ts';
 import type { Action, DataDiff } from '../../src/data/diff.ts';
 import { compose } from '../../src/data/model.ts';
-import { keyAddress, readServer } from '../../src/data/server.ts';
+import { keyAddress, readServer, typedToken } from '../../src/data/server.ts';
 import type { ServerApi } from '../../src/data/server.ts';
 import { sameValue } from '../../src/data/values.ts';
 import { includes, json } from '../support.ts';
 import {
-  DEV_URL, EU, REGION, SAMPLES, diffParameters, entity, modelOf, reference, resolved, serverOf, spec, tableState,
+  DEV_URL, EU, PARAMETER, REGION, SAMPLES, diffParameters, entity, modelOf, reference, resolved, serverOf, spec, tableState,
 } from './support.ts';
 import { referenceId } from '../../src/data/model.ts';
 
@@ -50,6 +50,18 @@ describe('dvac-data TestDiff', () => {
   test('test_key_matches_case_insensitively', () => {
     const { actions } = diffParameters([{ prfx_code: 'A', prfx_value: '1' }], { state: { rows: [{ ...A1, prfx_code: 'a' }] } });
     assert.deepEqual(actions.map((a) => a.op), ['update'], 'only the case of the key differs');
+  });
+
+  test('test_date_key_matches_however_it_is_written', () => {
+    const key = ['prfx_since'];
+    const token = (value: string): string => typedToken(PARAMETER, new Map([['prfx_since', value]]), key);
+    for (const [written, stored] of [['2024-01-31T09:00:00+01:00', '2024-01-31T08:00:00Z'], ['2024-01-31', '2024-01-31T00:00:00Z']] as const) {
+      assert.equal(token(written), token(stored));
+      assert.notEqual(token('2024-02-01'), token(stored));
+      const model = modelOf(spec('prfx_parameter', [{ prfx_since: written }], { key }));
+      const state = { ...tableState(), rows: new Map([[token(stored), json({ prfx_parameterid: 'g1', prfx_since: stored })]]) };
+      assert.deepEqual(diff(model, serverOf({ prfx_parameter: state })).actions, []);
+    }
   });
 
   test('test_reference_to_an_existing_row_is_bound_by_guid', () => {
