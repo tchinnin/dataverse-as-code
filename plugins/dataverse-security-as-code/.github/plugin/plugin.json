@@ -1,6 +1,6 @@
 {
   "name": "dataverse-security-as-code",
-  "version": "2.0.0",
+  "version": "1.0.0",
   "description": "Dataverse security as code: roles and their complete privilege set in .dv.security.yaml, plan → confirm → apply where the solution is unmanaged (never deletes a role), role documentation, import and compare with unpacked solutions.",
   "author": {
     "name": "Théophile Chin-nin",

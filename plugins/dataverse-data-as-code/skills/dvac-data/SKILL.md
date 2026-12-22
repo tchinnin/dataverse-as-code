@@ -8,7 +8,7 @@ allowed-tools: Read, Write, Edit, Grep, WebSearch
 argument-hint: "<data change request>"
 metadata:
   author: dataverse-as-code
-  version: "3.0.0"
+  version: "1.0.0"
 ---
 
 ## Run

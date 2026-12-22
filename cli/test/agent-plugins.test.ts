@@ -85,6 +85,13 @@ describe('agent plugins', () => {
     for (const other of others) assert.equal(other, first);
   });
 
+  test('the command, the plugins, the skills and the marketplace carry one version', () => {
+    const versions = new Map<string, string>([['marketplace', (/"version": "([^"]+)"/.exec(read(path.join(CLI, '..', '.claude-plugin', 'marketplace.json'))) ?? [])[1] ?? '']]);
+    for (const file of files.filter((f) => f.endsWith('SKILL.md'))) versions.set(short(file), (/^ {2}version: "([^"]+)"$/m.exec(read(file)) ?? [])[1] ?? '');
+    for (const file of files.filter((f) => path.basename(f) === 'plugin.json')) versions.set(short(file), (JSON.parse(read(file)) as { version: string }).version);
+    assert.deepEqual([...versions].filter(([, version]) => version !== pkg.version), []);
+  });
+
   test('the version of the lock file follows the package', () => {
     assert.equal(json(JSON.parse(read(path.join(CLI, 'package-lock.json')))).get('version'), pkg.version);
   });

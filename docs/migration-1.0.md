@@ -1,8 +1,10 @@
 # Migrating to dvac 1.0
 
-The Python scripts of the plugins are replaced by one command, `dvac`. The model files, their folders and their schemas don't change; neither do the plan folders, the exit codes and the `STATUS` / `NEXT` footer. What does change is how the tool is installed and called, and which environments it accepts.
+The Python scripts of the plugins are replaced by one command, `dvac`. The model files, their folders and their schemas don't change; neither do the exit codes and the `STATUS` / `NEXT` footer. What does change is how the tool is installed and called, and which environments it accepts.
 
-It applies to the plugins `dataverse-metadata-as-code` 5.0.0, `dataverse-plugins-as-code` 5.0.0, `dataverse-data-as-code` 3.0.0 and `dataverse-security-as-code` 2.0.0. There is no compatibility mode.
+It applies to the plugins published before 1.0.0 whatever number they carried (up to 5.0.0 for `dataverse-metadata-as-code` and `dataverse-plugins-as-code`, 3.0.0 for `dataverse-data-as-code`, 2.0.0 for `dataverse-security-as-code`). There is no compatibility mode.
+
+From 1.0.0 on, the command, the four plugins, their skills and the marketplace carry the same version number. It is lower than the numbers the plugins had: an agent that compares versions may not see 1.0.0 as an update. Uninstall the four plugins and install them again once (Claude Code: `/plugin uninstall <plugin>@dataverse-as-code`, `/plugin marketplace update dataverse-as-code`, `/plugin install <plugin>@dataverse-as-code`).
 
 ## To do once in each project
 

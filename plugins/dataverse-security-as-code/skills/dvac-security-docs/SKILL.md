@@ -8,7 +8,7 @@ allowed-tools: Read, Write, Grep
 argument-hint: "[model dir] [--out <file>]"
 metadata:
   author: dataverse-as-code
-  version: "2.0.0"
+  version: "1.0.0"
 ---
 
 ## Official skill

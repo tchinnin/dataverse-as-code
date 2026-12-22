@@ -8,7 +8,7 @@ allowed-tools: Read, Write, Edit, Grep
 argument-hint: "import|compare <unpacked solution folder>... [--write]"
 metadata:
   author: dataverse-as-code
-  version: "2.0.0"
+  version: "1.0.0"
 ---
 
 ## Run

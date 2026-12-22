@@ -167,9 +167,8 @@ A skill sets no `model`: it runs in the user's conversation, with the model they
 
 ## Version Management
 
-- **Skill** — bump `metadata.version` when the skill body changes.
-- **Plugin** — bump `version` in `plugin.json` when anything in the plugin changes (skill, agent, hook).
-- **Package** — `cli/package.json`, one SemVer version for the command and the schemas. A skill that needs a newer command raises the version it asks for and the install command it gives. `doctor --min-cli` reports an older command, or another major version.
+- **One version for everything**: `cli/package.json`, every `plugin.json`, every skill's `metadata.version` and the marketplace's `metadata.version` hold the same SemVer number. Raise them together in the change that prepares a release; a test fails when one differs.
+- A skill that needs a newer command raises the version it asks for and the install command it gives. `doctor --min-cli` checks it.
 - **Release** — the maintainer pushes the tag `v<version>`; the `Release` workflow does the rest (see `cli/README.md`). An agent never creates a tag and never publishes.
 - **Marketplace** — bump `metadata.version` in `marketplace.json` when a plugin is added, removed or renamed, or the repo structure changes.
 
