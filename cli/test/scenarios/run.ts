@@ -40,7 +40,7 @@ function withoutFolder(text: string, folder: string, name: string): string {
   if (path.sep === '/') return text.replaceAll(folder, name);
   const escaped = folder.replaceAll('\\', '\\\\');
   return text.replaceAll(escaped, name).replaceAll(folder, name)
-    .replace(new RegExp(`${name}[^\\s"',;:)]*`, 'g'), (found) => found.replace(/\\+/g, '/'));
+    .replace(new RegExp(`(?:${name}|\\b(?:dataverse|solutions|src)\\\\)[^\\s"',;:)]*`, 'g'), (found) => found.replace(/\\+/g, '/'));
 }
 
 const temporary = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dvac-scenarios-')));
