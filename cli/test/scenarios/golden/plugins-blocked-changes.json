@@ -75,6 +75,11 @@
    "GET | /api/data/v9.2/customapis?$select=customapiid,uniquename&$filter=(_plugintypeid_value%20eq%2000000000-0000-0000-0000-000000000036) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins"
   ],
   "files": {
+   ".dv-plugin/.gitignore": [
+    "# Plan files of dvac: local, never committed.",
+    "*",
+    ""
+   ],
    ".dv-plugin/plan.json": [
     "{",
     "  \"plan_version\": 3,",

@@ -115,6 +115,11 @@
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='team')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
   ],
   "files": {
+   ".dv-data/.gitignore": [
+    "# Plan files of dvac: local, never committed.",
+    "*",
+    ""
+   ],
    ".dv-data/dev/plan.json": [
     "{",
     "  \"plan_version\": 2,",
@@ -177,6 +182,7 @@
    "  ✓ az session: dev@contoso.com (tenant tenant-1)",
    "  ✓ access token for the dev environment",
    "  ✓ WhoAmI: user user-1, organization org-1",
+   "  ✓ the model is valid",
    "  ✗ prfx_absent: table and alternate key (prfx_code) ready",
    "      → table prfx_absent not found in the environment",
    "  ✗ prfx_parameter: table and alternate key (prfx_code, prfx_nope, prfx_more) ready",
@@ -388,6 +394,7 @@
    "  ✓ az session: dev@contoso.com (tenant tenant-1)",
    "  ✓ access token for the dev environment",
    "  ✓ WhoAmI: user user-1, organization org-1",
+   "  ✓ the model is valid",
    "  ✗ prfx_absent: table and alternate key (prfx_code) ready",
    "      → table prfx_absent not found in the environment",
    "  ✗ prfx_parameter: table and alternate key (prfx_code, prfx_on) ready",

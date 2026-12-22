@@ -1,7 +1,7 @@
 /** Dataverse Web API client: token, headers, retries, paging. */
 import { azToken, tokenAccount } from './az.ts';
 import type { Environment } from './env.ts';
-import { ApiError, GuardError } from './errors.ts';
+import { ApiError, GuardError, NetworkError } from './errors.ts';
 import { send } from './http.ts';
 import type { HttpSend } from './http.ts';
 import { dumps, loads } from './json.ts';
@@ -46,6 +46,9 @@ export const quote = (text: string, safe: string): string =>
     safe.includes(ch) ? ch
       : Array.from(new TextEncoder().encode(ch), (b) => `%${b.toString(16).toUpperCase().padStart(2, '0')}`).join(''),
   );
+/** A text literal of an OData filter or key: quoted, its apostrophes doubled. */
+export const odataText = (text: string): string => `'${text.replaceAll("'", "''")}'`;
+
 export const quoteQuery = (query: string): string => quote(query, "=&$(),'/;");
 
 /** Seconds asked by a Retry-After header, given in seconds or as a date. 0: nothing usable. */
@@ -95,7 +98,13 @@ export class Api {
   }
 
   private address(path: string): string {
-    if (path.startsWith('http')) return path;
+    if (/^https?:/i.test(path)) {
+      // A next page: the token only ever goes to the environment.
+      if (!path.toLowerCase().startsWith(`${this.url.toLowerCase()}/`)) {
+        throw new NetworkError(`the server points to another address (${path.split('?')[0] ?? ''}) — refusing to follow it`);
+      }
+      return path;
+    }
     const at = path.indexOf('?');
     return `${this.base}/${at < 0 ? path : `${path.slice(0, at)}?${quoteQuery(path.slice(at + 1))}`}`;
   }
@@ -223,7 +232,7 @@ export async function checkSolution(api: Pick<Api, 'getAll' | 'url'>, solution: 
     throw new GuardError(`solution '${solution}' is built into every environment — name the solution of the project`);
   }
   const rows = await api.getAll(
-    `solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq '${solution}'`,
+    `solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq ${odataText(solution)}`,
   );
   const row = rows[0];
   if (row === undefined) {

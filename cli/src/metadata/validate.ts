@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import choicesSchema from '../../schemas/metadata/choices.schema.json' with { type: 'json' };
 import metaSchema from '../../schemas/metadata/meta.schema.json' with { type: 'json' };
 import tableSchema from '../../schemas/metadata/table.schema.json' with { type: 'json' };
-import { isFile, listNames } from '../core/files.ts';
+import { isFile, listNames, isDir } from '../core/files.ts';
 import { findModelDir, loadYamlFile, schemaOf, structural as checkStructure, textKeys } from '../core/model.ts';
 import {
   PyError, elements, entries, get, greater, has, hashKey, isDict, isInt, item, lower, numericCompare, sortText,
@@ -357,8 +357,12 @@ export function validatePath(file: string): Report {
   const modelDir = findModelDir(file, META_FILE);
   if (modelDir !== null) return validateModel(modelDir);
   const report = new Report();
-  const data = loadYamlFile(file);
   const name = path.basename(file);
+  if (isDir(file)) {
+    report.error(name, `no ${META_FILE} in this folder — give the folder of the model, or one of its files`);
+    return report;
+  }
+  const data = loadYamlFile(file);
   if (!isDict(data)) {
     report.error(name, 'root must be a YAML mapping');
     return report;

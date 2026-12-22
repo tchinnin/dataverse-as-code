@@ -91,6 +91,11 @@
    "GET | /api/data/v9.2/prfx_regions?$select=prfx_regionid,prfx_code,prfx_name&$filter=(prfx_code%20eq%20'EU')%20or%20(prfx_code%20eq%20'NA') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data"
   ],
   "files": {
+   ".dv-data/.gitignore": [
+    "# Plan files of dvac: local, never committed.",
+    "*",
+    ""
+   ],
    ".dv-data/dev/plan.json": [
     "{",
     "  \"plan_version\": 2,",

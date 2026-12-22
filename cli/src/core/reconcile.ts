@@ -9,14 +9,14 @@ import { checkAccess, startDoctor } from './doctor.ts';
 import type { CheckLine } from './doctor.ts';
 import { targetEnvironment, findRepoRoot } from './env.ts';
 import type { EnvFlags, Environment } from './env.ts';
-import { ApiError, GuardError, OperationError } from './errors.ts';
-import { plainPath, resolvePath, writeNativeText } from './files.ts';
+import { ApiError, GuardError, NetworkError, OperationError } from './errors.ts';
+import { plainPath, resolvePath } from './files.ts';
 import { dumps } from './json.ts';
 import type { Json } from './json.ts';
 import { findModelDir, hashFiles, loadYamlFile, validatedModel } from './model.ts';
 import type { ModelFormat } from './model.ts';
 import { bold, commandLine, green, print, printStatus, red, yellow } from './output.ts';
-import { canonical, planExitCode, planStatus, readPlan } from './plan.ts';
+import { canonical, planExitCode, planStatus, readPlan, writePlan } from './plan.ts';
 import type { Plan, PlanDiff, PlanHeader } from './plan.ts';
 import { PyError, equal, get, str } from './python.ts';
 import type { Value } from './python.ts';
@@ -227,10 +227,10 @@ export async function planCommand<M, S, P extends AnyPlan>(
 ): Promise<number> {
   const flags = envFlags(args);
   const { folder, path: target, plan } = await computePlan(tool, { model: args.need(tool.argument.name), flags, api: open });
-  const out = args.text('out')
-    ? plainPath(args.need('out'))
-    : path.join(findRepoRoot(folder), tool.planFolder, 'plan.json');
-  writeNativeText(out, dumps(plan, { indent: 2, defaultStr: true }));
+  const planFolder = path.join(findRepoRoot(folder), tool.planFolder);
+  const chosen = args.text('out');
+  const out = chosen ? plainPath(chosen) : path.join(planFolder, 'plan.json');
+  writePlan(out, dumps(plan, { indent: 2, defaultStr: true }), chosen ? null : planFolder);
   if (args.flag('json')) {
     print(dumps({ ...plan, plan_file: out }, { indent: 2, defaultStr: true }));
   } else {
@@ -252,7 +252,7 @@ export async function planCommand<M, S, P extends AnyPlan>(
 
 /** Failures that stop an apply; what is already done is reported. */
 const stopsApply = (error: unknown): error is Error =>
-  error instanceof ApiError || error instanceof OperationError || (error instanceof PyError && error.kind === 'KeyError');
+  error instanceof ApiError || error instanceof NetworkError || error instanceof OperationError || (error instanceof PyError && error.kind === 'KeyError');
 
 const REPLAN = 're-run plan, show the new plan to the user and get a new confirmation';
 

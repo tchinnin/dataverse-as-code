@@ -1,7 +1,7 @@
 /** The registrations of the environment, in the words of the model. */
 import * as crypto from 'node:crypto';
 import type { Api } from '../core/api.ts';
-import { checkSolution } from '../core/api.ts';
+import { checkSolution, odataText } from '../core/api.ts';
 import { get, item, lower, sortText, str, strip, truthy } from '../core/python.ts';
 import type { Value } from '../core/python.ts';
 import type { Artifact } from './artifact.ts';
@@ -112,7 +112,7 @@ export async function componentTypes(api: Rows): Promise<ComponentTypes> {
   const wanted = Object.values(COMPONENT_TABLE).filter((table) => !codes.has(table));
   for (const row of await api.getAll(
     'solutioncomponentdefinitions?$select=solutioncomponenttype,primaryentityname' +
-      `&$filter=${wanted.map((t) => `primaryentityname eq '${t}'`).join(' or ')}`,
+      `&$filter=${wanted.map((t) => `primaryentityname eq ${odataText(t)}`).join(' or ')}`,
   )) codes.set(str(item(row, 'primaryentityname')), Number(item(row, 'solutioncomponenttype')));
   return Object.fromEntries(
     Object.entries(COMPONENT_TABLE).map(([kind, table]) => [kind, codes.get(table) ?? null]),
@@ -196,7 +196,7 @@ async function readParams(api: Rows, apiId: string, section: Section): Promise<M
 
 /** A Custom API by its unique name. */
 export async function readCustomApi(api: Rows, uniqueName: string, types: ReadonlyMap<string, string>): Promise<ServerCustomApi | null> {
-  const [row] = await api.getAll(`customapis?${API_SELECT}&$filter=uniquename eq '${uniqueName}'`);
+  const [row] = await api.getAll(`customapis?${API_SELECT}&$filter=uniquename eq ${odataText(uniqueName)}`);
   if (row === undefined) return null;
   const id = str(item(row, 'customapiid'));
   return {
@@ -226,8 +226,8 @@ export async function readUnit(api: ReadApi, unit: Pick<Unit, 'kind' | 'name' | 
     custom_apis: new Map(), scope_apis: [],
   };
   const [row] = await api.getAll(kind === 'package'
-    ? `pluginpackages?$select=pluginpackageid,uniquename,version&$filter=uniquename eq '${name}'`
-    : `pluginassemblies?$select=pluginassemblyid,name,version&$filter=name eq '${name}'`);
+    ? `pluginpackages?$select=pluginpackageid,uniquename,version&$filter=uniquename eq ${odataText(name)}`
+    : `pluginassemblies?$select=pluginassemblyid,name,version&$filter=name eq ${odataText(name)}`);
   if (row !== undefined) {
     server.id = str(item(row, `plugin${kind}id`));
     server.version = get(row, 'version');

@@ -23,7 +23,7 @@
    "STATUS: changes-pending",
    "PLAN FILE: <root>/.dv-plugin/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): npx --no-install dvac plugins apply <root>/src --plan-file <root>/.dv-plugin/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac plugins apply src --plan-file .dv-plugin/plan.json",
    ""
   ],
   "err": [
@@ -54,6 +54,11 @@
    "GET | /api/data/v9.2/customapis?$select=customapiid,uniquename&$filter=(_plugintypeid_value%20eq%2000000000-0000-0000-0000-000000000036) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins"
   ],
   "files": {
+   ".dv-plugin/.gitignore": [
+    "# Plan files of dvac: local, never committed.",
+    "*",
+    ""
+   ],
    ".dv-plugin/plan.json": [
     "{",
     "  \"plan_version\": 3,",
@@ -281,8 +286,7 @@
    "2/3 change(s) applied.",
    "",
    "STATUS: error",
-   "REASON: stopped at the first failure: pac plugin push failed:",
-   "not allowed",
+   "REASON: stopped at the first failure: pac plugin push failed: not allowed",
    "FIX: see 'Common Dataverse errors' in references/plan-apply.md, fix the cause, then re-run plan",
    ""
   ],
@@ -463,7 +467,7 @@
    "STATUS: changes-pending",
    "PLAN FILE: <root>/.dv-plugin/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): npx --no-install dvac plugins apply <root>/src --plan-file <root>/.dv-plugin/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac plugins apply src --plan-file .dv-plugin/plan.json",
    ""
   ],
   "err": [
@@ -562,9 +566,7 @@
    "0/1 change(s) applied.",
    "",
    "STATUS: error",
-   "REASON: stopped at the first failure: pac plugin push failed:",
-   "Connected...",
-   "Error: the file is locked",
+   "REASON: stopped at the first failure: pac plugin push failed: Connected... Error: the file is locked",
    "FIX: see 'Common Dataverse errors' in references/plan-apply.md, fix the cause, then re-run plan",
    ""
   ],

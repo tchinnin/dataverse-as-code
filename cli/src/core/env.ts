@@ -14,6 +14,24 @@ const ENV_HELP =
   'or the DATAVERSE_URL / ENVIRONMENT_STAGE / TENANT_ID environment variables, ' +
   'or a <repo-root>/.env.<stage> file with the same keys';
 
+/** The origin of the environment, and nothing else: the token is asked for it and sent to it. */
+function environmentUrl(given: string | undefined, source: string): string {
+  const text = strip(given ?? '');
+  if (!text) throw new GuardError(`DATAVERSE_URL=https://<org>.crm<n>.dynamics.com is missing in ${source}`);
+  let url: URL | null = null;
+  try {
+    url = new URL(text);
+  } catch {
+    // Reported below.
+  }
+  if (url?.protocol !== 'https:' || url.username || url.password || url.search || url.hash || !/^\/*$/.test(url.pathname)) {
+    throw new GuardError(
+      `DATAVERSE_URL in ${source} must be https://<org>.crm<n>.dynamics.com, without credentials, path or query (found '${text}')`,
+    );
+  }
+  return url.origin;
+}
+
 /** The `--env-url`, `--stage` and `--tenant` flags. */
 export interface EnvFlags {
   url?: string | undefined;
@@ -31,10 +49,10 @@ export interface Environment {
 
 export const isStage = (name: string): boolean => /^[a-z][a-z0-9-]*$/.test(name);
 
-/** Nearest folder holding .env.dev or .git; the current folder otherwise. */
+/** Nearest folder holding a .env.<stage> file or .git; the current folder otherwise. */
 export function findRepoRoot(start: string, cwd = process.cwd()): string {
   const found = withParents(resolvePath(start)).find(
-    (dir) => isFile(path.join(dir, '.env.dev')) || fs.existsSync(path.join(dir, '.git')),
+    (dir) => fs.existsSync(path.join(dir, '.git')) || listNames(dir).some((name) => name.startsWith(DOTENV) && isStage(name.slice(DOTENV.length))),
   );
   return found ?? resolvePath(cwd);
 }
@@ -55,8 +73,15 @@ export function readDotenv(file: string): Map<string, string> {
   return values;
 }
 
-export const normaliseUrl = (url: string | null | undefined): string =>
-  strip(url ?? '').toLowerCase().replace(/\/+$/, '');
+/** The origin of a URL when it has one, to compare two environments. */
+export function normaliseUrl(url: string | null | undefined): string {
+  const text = strip(url ?? '').toLowerCase().replace(/\/+$/, '');
+  try {
+    return new URL(text).origin;
+  } catch {
+    return text;
+  }
+}
 
 interface Source {
   name: string;
@@ -92,10 +117,7 @@ export function targetEnvironment(repoRoot: string, flags: EnvFlags = {}): Envir
   if (expected !== null && declared !== expected) {
     throw new GuardError(`the target must be declared as stage '${expected}' (found '${declared}' in ${source}) — refusing to run`);
   }
-  const url = normaliseUrl(value('DATAVERSE_URL'));
-  if (!url.startsWith('https://')) {
-    throw new GuardError(`DATAVERSE_URL=https://<org>.crm<n>.dynamics.com is missing in ${source}`);
-  }
+  const url = environmentUrl(value('DATAVERSE_URL'), source);
   const stage = declared || null;
   for (const name of stage === null ? [] : listNames(repoRoot)) {
     const other = name.slice(DOTENV.length);

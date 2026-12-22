@@ -200,7 +200,7 @@
    "  - create package prfx_Contoso.Crm.Plugins",
    "  - create assembly Legacy.Plugins",
    "  - create customapi prfx_crm_RecalculateOrder",
-   "NEXT (only after the user confirms): npx --no-install dvac plugins apply <root>/src --plan-file <root>/.dv-plugin/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac plugins apply src --plan-file .dv-plugin/plan.json",
    ""
   ],
   "err": [
@@ -216,6 +216,11 @@
    "GET | /api/data/v9.2/pluginassemblies?$select=pluginassemblyid,name,version&$filter=name%20eq%20'Legacy.Plugins' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins"
   ],
   "files": {
+   ".dv-plugin/.gitignore": [
+    "# Plan files of dvac: local, never committed.",
+    "*",
+    ""
+   ],
    ".dv-plugin/plan.json": [
     "{",
     "  \"plan_version\": 3,",

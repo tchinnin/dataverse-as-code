@@ -212,6 +212,11 @@
    "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
   ],
   "files": {
+   ".dv-data/.gitignore": [
+    "# Plan files of dvac: local, never committed.",
+    "*",
+    ""
+   ],
    ".dv-data/dev/plan.json": [
     "{",
     "  \"plan_version\": 2,",
@@ -350,6 +355,7 @@
    "  ✓ az session: dev@contoso.com (tenant tenant-1)",
    "  ✓ access token for the dev environment",
    "  ✓ WhoAmI: user user-1, organization org-1",
+   "  ✓ the model is valid",
    "  ✓ prfx_parameter: table and alternate key (prfx_code) ready",
    "  ✓ prfx_region: table and alternate key (prfx_code) ready",
    "  ✓ prvBypassCustomBusinessLogic for bypass",
@@ -484,6 +490,7 @@
    "  ✓ az session: dev@contoso.com (tenant tenant-1)",
    "  ✓ access token for the dev environment",
    "  ✓ WhoAmI: user user-1, organization org-1",
+   "  ✓ the model is valid",
    "  ✓ prfx_parameter: table and alternate key (prfx_code) ready",
    "  ✓ prfx_region: table and alternate key (prfx_code) ready",
    "  ✓ prvBypassCustomBusinessLogic for bypass",
@@ -577,10 +584,8 @@
    "  ✓ az session: dev@contoso.com (tenant tenant-1)",
    "  ✓ access token for the dev environment",
    "  ✓ WhoAmI: user user-1, organization org-1",
-   "  ✓ prfx_parameter: table and alternate key (prfx_code) ready",
-   "  ✗ prfx_region: table and alternate key () ready",
-   "      → no alternate key on prfx_region with columns () — create it first (dvac-metadata `keys`, or dataverse:dv-metadata)",
-   "  ✓ prvBypassCustomBusinessLogic for bypass",
+   "  ✗ the model is valid",
+   "      → 3 error(s): run validate and fix them first",
    ""
   ],
   "err": [
@@ -588,10 +593,7 @@
   ],
   "waits": [],
   "requests": [
-   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
-   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
-   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_region')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
-   "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
   ],
   "files": {}
  },
@@ -690,10 +692,8 @@
    "  ✓ az session: dev@contoso.com (tenant tenant-1)",
    "  ✓ access token for the dev environment",
    "  ✓ WhoAmI: user user-1, organization org-1",
-   "",
-   "STATUS: error",
-   "REASON: invalid YAML: while parsing a flow sequence in \"<root>/dataverse/data/prfx_region.dv.data.yaml\", line 1, column 8 expected ',' or ']', but got ':' in \"<root>/dataverse/data/prfx_region.dv.data.yaml\", line 2, column 2",
-   "FIX: fix what the reason names, then re-run plan",
+   "  ✗ the model is valid",
+   "      → 1 error(s): run validate and fix them first",
    ""
   ],
   "err": [
@@ -772,10 +772,8 @@
    "  ✓ az session: dev@contoso.com (tenant tenant-1)",
    "  ✓ access token for the dev environment",
    "  ✓ WhoAmI: user user-1, organization org-1",
-   "",
-   "STATUS: error",
-   "REASON: unexpected AttributeError: 'list' object has no attribute 'get'",
-   "FIX: set DVAC_DEBUG=1 to see where it comes from, and report it as a bug of the tool",
+   "  ✗ the model is valid",
+   "      → 1 error(s): run validate and fix them first",
    ""
   ],
   "err": [

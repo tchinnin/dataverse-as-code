@@ -28,7 +28,7 @@
    "PLAN FILE: <root>/.dv-data/prod/plan.json",
    "DOUBLE CONFIRMATION:",
    "  - deactivate prfx_parameter[prfx_code=\"OLD\"]",
-   "NEXT (only after the user confirms): npx --no-install dvac data apply <root>/dataverse/data --stage prod --plan-file <root>/.dv-data/prod/plan.json --confirm-url <URL TYPED BY THE USER>",
+   "NEXT (only after the user confirms): npx --no-install dvac data apply dataverse/data --stage prod --plan-file .dv-data/prod/plan.json --confirm-url <URL TYPED BY THE USER>",
    ""
   ],
   "err": [
@@ -52,6 +52,11 @@
    "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
   ],
   "files": {
+   ".dv-data/.gitignore": [
+    "# Plan files of dvac: local, never committed.",
+    "*",
+    ""
+   ],
    ".dv-data/prod/plan.json": [
     "{",
     "  \"plan_version\": 2,",
@@ -341,7 +346,7 @@
    "DOUBLE CONFIRMATION:",
    "  - delete prfx_parameter[prfx_code=\"OLD\"]",
    "  - delete prfx_parameter[prfx_code=\"OLD2\"]",
-   "NEXT (only after the user confirms): npx --no-install dvac data apply <root>/dataverse/data --stage prod --plan-file <root>/.dv-data/prod/plan.json --tenant tenant-1 --confirm-url <URL TYPED BY THE USER> --confirm-deletes <COUNT TYPED BY THE USER>",
+   "NEXT (only after the user confirms): npx --no-install dvac data apply dataverse/data --stage prod --plan-file .dv-data/prod/plan.json --tenant tenant-1 --confirm-url <URL TYPED BY THE USER> --confirm-deletes <COUNT TYPED BY THE USER>",
    ""
   ],
   "err": [

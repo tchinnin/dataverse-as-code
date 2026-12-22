@@ -1,10 +1,26 @@
 /** Terminal output: colours, and the fixed STATUS footer that agents copy as is. */
+import * as path from 'node:path';
 import { ApiError, ExitError, GuardError, NetworkError, OperationError } from './errors.ts';
 import { PyError, splitWords, strip } from './python.ts';
 import { YamlError } from './yaml/nodes.ts';
 
+// Every control character but the line break, the tab and the colours this module writes.
+// eslint-disable-next-line no-control-regex
+const CONTROL = /\x1b(?!\[\d{1,2}m)|[\x00-\x08\x0b-\x1a\x1c-\x1f\x7f\x85\u2028\u2029]/g;
+const FOOTER_WORD = /^(\s*)(?=(?:STATUS|REASON|FIX|PLAN FILE|DOUBLE CONFIRMATION|NEXT)\b)/gm;
+
+const escaped = (character: string): string => JSON.stringify(character).slice(1, -1);
+
+/** Text as it may be shown: names and values from a model or a server can't move the cursor or,
+ * in the footer, start a line of their own. */
+const shown = (text: string, lineBreaks: boolean): string => {
+  const safe = text.replace(CONTROL, escaped);
+  return lineBreaks ? safe : safe.replace(/\s*[\n\t]\s*/g, ' ');
+};
+
+/** Prints text. Only `printStatus` writes the lines of the footer: anywhere else they are marked. */
 export function print(text = ''): void {
-  process.stdout.write(`${text}\n`);
+  process.stdout.write(`${shown(text, true).replace(FOOTER_WORD, '$1| ')}\n`);
 }
 
 export function printError(text: string): void {
@@ -35,16 +51,17 @@ export interface Footer {
 
 /** STATUS first, then what to do next. */
 export function printStatus(status: Status, footer: Footer = {}): void {
+  const one = (text: string): string => shown(text, false);
   const lines = ['', `STATUS: ${status}`];
-  if (footer.reason) lines.push(`REASON: ${footer.reason}`);
-  if (footer.fix) lines.push(`FIX: ${footer.fix}`);
-  if (footer.planFile) lines.push(`PLAN FILE: ${footer.planFile}`);
+  if (footer.reason) lines.push(`REASON: ${one(footer.reason)}`);
+  if (footer.fix) lines.push(`FIX: ${one(footer.fix)}`);
+  if (footer.planFile) lines.push(`PLAN FILE: ${one(footer.planFile)}`);
   if (footer.confirmations) {
     lines.push(`DOUBLE CONFIRMATION:${footer.confirmations.length ? '' : ' none'}`);
-    for (const c of footer.confirmations) lines.push(`  - ${c}`);
+    for (const c of footer.confirmations) lines.push(`  - ${one(c)}`);
   }
-  if (footer.next) lines.push(`NEXT (only after the user confirms): ${footer.next}`);
-  print(lines.join('\n'));
+  if (footer.next) lines.push(`NEXT (only after the user confirms): ${one(footer.next)}`);
+  process.stdout.write(`${lines.join('\n')}\n`);
 }
 
 /** What went wrong, in words: the message of an expected error, a description of any other. */
@@ -56,7 +73,7 @@ export function errorText(error: Error): string {
     const { code, path } = error as NodeJS.ErrnoException;
     if (path !== undefined) return code === 'ENOENT' ? `file not found: ${path}` : `cannot read or write ${path}`;
   }
-  return `unexpected ${error.name}: ${error.message} → set DVAC_DEBUG=1 to see where it comes from, and report it as a bug of the tool`;
+  return `unexpected ${error.name}: ${error.message} → set DVAC_DEBUG=1 to see where it comes from, and report it at https://github.com/tchinnin/dataverse-as-code/issues`;
 }
 
 /** STATUS: error footer for a refusal or a failure; the fix follows the `→` of the message. */
@@ -82,17 +99,23 @@ export function printFailure(error: Error): void {
 // ------------------------------------------------------------------------- //
 // Commands shown to the user
 // ------------------------------------------------------------------------- //
-function posixQuote(arg: string): string {
-  if (!arg) return "''";
-  return /^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", `'"'"'`)}'`;
+/** Quoted for the shells that agents and users run: sh, PowerShell and cmd. */
+function shellQuote(arg: string): string {
+  if (/^[\w@+=:,./-]+$/.test(arg)) return arg;
+  if (process.platform !== 'win32') return `'${arg.replaceAll("'", `'"'"'`)}'`;
+  return `"${arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`;
 }
 
-function windowsQuote(arg: string): string {
-  if (arg && !/[ \t"]/.test(arg)) return arg;
-  return `"${arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`;
+/** A path as the command needs it from the current folder: relative when it is inside, and with `/`,
+ * which every shell and Windows itself read the same way. */
+function shownPath(arg: string): string {
+  if (!path.isAbsolute(arg)) return arg;
+  const relative = path.relative(process.cwd(), arg);
+  const inside = relative && !relative.startsWith('..') && !path.isAbsolute(relative);
+  return (inside ? relative : arg).replaceAll(path.sep, '/');
 }
 
 /** The exact command to type, for the NEXT line: the version the project pins, never a download. */
 export function commandLine(...args: string[]): string {
-  return ['npx', '--no-install', 'dvac', ...args].map(process.platform === 'win32' ? windowsQuote : posixQuote).join(' ');
+  return ['npx', '--no-install', 'dvac', ...args.map(shownPath)].map(shellQuote).join(' ');
 }

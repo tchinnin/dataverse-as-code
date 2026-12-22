@@ -30,7 +30,7 @@
    "DOUBLE CONFIRMATION:",
    "  - deactivate prfx_parameter[prfx_code=\"OLD1\"]",
    "  - deactivate prfx_parameter[prfx_code=\"OLD2\"]",
-   "NEXT (only after the user confirms): npx --no-install dvac data apply <root>/dataverse/data --stage dev --plan-file <root>/.dv-data/dev/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac data apply dataverse/data --stage dev --plan-file .dv-data/dev/plan.json",
    ""
   ],
   "err": [
@@ -52,6 +52,11 @@
    "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
   ],
   "files": {
+   ".dv-data/.gitignore": [
+    "# Plan files of dvac: local, never committed.",
+    "*",
+    ""
+   ],
    ".dv-data/dev/plan.json": [
     "{",
     "  \"plan_version\": 2,",

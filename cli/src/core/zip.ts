@@ -12,6 +12,8 @@ interface Entry {
 
 const END = 0x06054b50;
 const CENTRAL = 0x02014b50;
+/** Nothing this tool reads from an archive comes near it. */
+const MAX_ENTRY = 256 * 1024 * 1024;
 const LOCAL = 0x04034b50;
 const END_SIZE = 22;
 const MAX_COMMENT = 0xffff;
@@ -56,7 +58,7 @@ export class Zip {
     let content: Buffer;
     try {
       if (method !== 0 && method !== 8) throw new Error(`compression method ${method} is not supported`);
-      content = method === 0 ? data : zlib.inflateRawSync(data);
+      content = method === 0 ? data : zlib.inflateRawSync(data, { maxOutputLength: MAX_ENTRY });
     } catch (error) {
       throw bad(`cannot read '${name}': ${error instanceof Error ? error.message : String(error)}`);
     }

@@ -109,7 +109,7 @@
    "Written <root>/dataverse/security/roles/clerk.dv.security.yaml — 9 privilege(s).",
    "",
    "STATUS: written",
-   "NEXT (only after the user confirms): npx --no-install dvac security plan <root>/dataverse/security --env-url <url> --stage dev",
+   "NEXT (only after the user confirms): npx --no-install dvac security plan dataverse/security --env-url <url> --stage dev",
    ""
   ],
   "err": [
@@ -199,7 +199,7 @@
    "Written <root>/dataverse/security/roles/odd.dv.security.yaml — 1 privilege(s).",
    "",
    "STATUS: written",
-   "NEXT (only after the user confirms): npx --no-install dvac security plan <root>/dataverse/security --env-url <url> --stage dev",
+   "NEXT (only after the user confirms): npx --no-install dvac security plan dataverse/security --env-url <url> --stage dev",
    ""
   ],
   "err": [

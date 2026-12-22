@@ -1,6 +1,8 @@
 /** The plan: computed from the model and the environment, shown to the user, saved, compared at apply. */
 import { ExitError } from './errors.ts';
-import { readText } from './files.ts';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { readText, writeNativeText } from './files.ts';
 import { dumps, loads } from './json.ts';
 import type { Json } from './json.ts';
 import type { Status } from './output.ts';
@@ -46,6 +48,15 @@ export function canonical(plan: Dict | { [field: string]: Json }, target = 'solu
   );
   // As read back from the plan file: a JSON key is text, and sorts differently from a number (LCIDs).
   return dumps(loads(dumps(compared, { defaultStr: true })), { sortKeys: true });
+}
+
+/** Saves a plan. In the folder of the tool, the plan stays out of git: it names the account and the
+ * environment. */
+export function writePlan(file: string, text: string, ownFolder: string | null): void {
+  writeNativeText(file, text);
+  if (ownFolder === null) return;
+  const ignore = path.join(ownFolder, '.gitignore');
+  if (!fs.existsSync(ignore)) writeNativeText(ignore, '# Plan files of dvac: local, never committed.\n*\n');
 }
 
 /** The saved plan of an apply. */

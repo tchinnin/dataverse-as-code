@@ -23,7 +23,7 @@
    "STATUS: changes-pending",
    "PLAN FILE: <root>/.dv-data/dev/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): npx --no-install dvac data apply <root>/dataverse/data --stage dev --plan-file <root>/.dv-data/dev/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac data apply dataverse/data --stage dev --plan-file .dv-data/dev/plan.json",
    ""
   ],
   "err": [
@@ -40,6 +40,11 @@
    "GET | /api/data/v9.2/prfx_regions?$select=prfx_regionid,prfx_code,prfx_rank&$filter=(prfx_code%20eq%20'a'%20and%20prfx_rank%20eq%201)%20or%20(prfx_code%20eq%20'A'%20and%20prfx_rank%20eq%202) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data"
   ],
   "files": {
+   ".dv-data/.gitignore": [
+    "# Plan files of dvac: local, never committed.",
+    "*",
+    ""
+   ],
    ".dv-data/dev/plan.json": [
     "{",
     "  \"plan_version\": 2,",
@@ -198,7 +203,7 @@
    "STATUS: changes-pending",
    "PLAN FILE: <root>/.dv-data/dev/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): npx --no-install dvac data apply <root>/dataverse/data --stage dev --plan-file <root>/.dv-data/dev/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac data apply dataverse/data --stage dev --plan-file .dv-data/dev/plan.json",
    ""
   ],
   "err": [

@@ -91,6 +91,12 @@ describe('core Web API client', () => {
     assert.deepEqual(waits, [7]);
   });
 
+  test('a next page elsewhere is not followed', async () => {
+    const { api, sent } = open(() => ({ body: JSON.stringify({ value: [1], '@odata.nextLink': 'https://a-dev.crm4.dynamics.com.evil.example/x' }) }));
+    await assert.rejects(() => api.getAll('x'), /refusing to follow/);
+    assert.equal(sent.length, 1);
+  });
+
   test('reads every page', async () => {
     const next = 'https://a-dev.crm4.dynamics.com/api/data/v9.2/x?$skiptoken=%3Ccookie%3E';
     const { api, sent } = open(({ url }) => ({

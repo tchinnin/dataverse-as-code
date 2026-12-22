@@ -1,6 +1,6 @@
 /** State of the environment, normalised to the vocabulary of the model. */
 import type { Api } from '../core/api.ts';
-import { checkSolution } from '../core/api.ts';
+import { checkSolution, odataText } from '../core/api.ts';
 import {
   elements, entries, equal, get, isDict, item, lower, setItem, sortText, str, toInt, truthy,
 } from '../core/python.ts';
@@ -216,14 +216,14 @@ export async function readServer(api: ServerApi, model: Model): Promise<ServerSt
     const exists =
       existing.has(logical) ||
       (!logical.startsWith(`${prefix}_`) &&
-        (await api.getOrNull(`EntityDefinitions(LogicalName='${logical}')?$select=MetadataId`)) !== null);
+        (await api.getOrNull(`EntityDefinitions(LogicalName=${odataText(logical)})?$select=MetadataId`)) !== null);
     if (exists) state.tables.set(logical, await readTable(api, logical, table, prefix));
   }
   return state;
 }
 
 async function readTable(api: ServerApi, logical: string, model: Dict, prefix: string): Promise<ServerTable> {
-  const base = `EntityDefinitions(LogicalName='${logical}')`;
+  const base = `EntityDefinitions(LogicalName=${odataText(logical)})`;
   const e = await api.get(
     `${base}?$select=MetadataId,LogicalName,DisplayName,DisplayCollectionName,Description,OwnershipType,` +
       'IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute',

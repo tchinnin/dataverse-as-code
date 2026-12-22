@@ -15,7 +15,7 @@
    "STATUS: changes-pending",
    "PLAN FILE: <root>/.dv-security/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): npx --no-install dvac security apply <root>/dataverse/security --plan-file <root>/.dv-security/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac security apply dataverse/security --plan-file .dv-security/plan.json",
    ""
   ],
   "err": [
@@ -35,6 +35,11 @@
    "GET | /api/data/v9.2/privileges?$select=privilegeid,name,canbebasic,canbelocal,canbedeep,canbeglobal&$filter=name%20eq%20'prvbulkdelete'%20or%20name%20eq%20'prvexporttoexcel' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security"
   ],
   "files": {
+   ".dv-security/.gitignore": [
+    "# Plan files of dvac: local, never committed.",
+    "*",
+    ""
+   ],
    ".dv-security/plan.json": [
     "{",
     "  \"plan_version\": 2,",
@@ -207,7 +212,7 @@
    "STATUS: changes-pending",
    "PLAN FILE: <root>/.dv-security/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): npx --no-install dvac security apply <root>/dataverse/security --plan-file <root>/.dv-security/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac security apply dataverse/security --plan-file .dv-security/plan.json",
    ""
   ],
   "err": [
@@ -328,6 +333,7 @@
   "waits": [],
   "requests": [],
   "files": {
+   ".dv-security/.gitignore": null,
    ".dv-security/plan.json": null
   }
  }

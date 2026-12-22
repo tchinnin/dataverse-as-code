@@ -6,6 +6,7 @@
  * alone; that row is then sent on its own request, which gives the real error. Deletes and
  * cleared lookups always go row by row.
  */
+import { odataText } from '../core/api.ts';
 import type { Api } from '../core/api.ts';
 import { ApiError, NetworkError } from '../core/errors.ts';
 import type { Json } from '../core/json.ts';
@@ -229,10 +230,10 @@ export class Applier {
     if (known) return known;
     let found = { pk: '', messages: new Set<string>() };
     try {
-      const definition = await this.api.get(`EntityDefinitions(LogicalName='${table}')?$select=PrimaryIdAttribute,TableType`);
+      const definition = await this.api.get(`EntityDefinitions(LogicalName=${odataText(table)})?$select=PrimaryIdAttribute,TableType`);
       const filters = await this.api.get(this.api.query('sdkmessagefilters', {
         select: 'sdkmessagefilterid',
-        filter: `primaryobjecttypecode eq '${table}' and (sdkmessageid/name eq 'CreateMultiple' or sdkmessageid/name eq 'UpdateMultiple')`,
+        filter: `primaryobjecttypecode eq ${odataText(table)} and (sdkmessageid/name eq 'CreateMultiple' or sdkmessageid/name eq 'UpdateMultiple')`,
         expand: 'sdkmessageid($select=name)',
       }));
       const type = get(definition, 'TableType');

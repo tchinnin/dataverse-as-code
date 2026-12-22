@@ -60,6 +60,11 @@
    "GET | /api/data/v9.2/privileges?$select=privilegeid,name,canbebasic,canbelocal,canbedeep,canbeglobal&$filter=name%20eq%20'prvbulkdelete'%20or%20name%20eq%20'prvexporttoexcel'%20or%20name%20eq%20'prvnope'%20or%20name%20eq%20'prvreadprfx_crm_order' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security"
   ],
   "files": {
+   ".dv-security/.gitignore": [
+    "# Plan files of dvac: local, never committed.",
+    "*",
+    ""
+   ],
    ".dv-security/plan.json": [
     "{",
     "  \"plan_version\": 2,",

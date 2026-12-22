@@ -8,10 +8,10 @@ import { checkAccess, startDoctor } from '../core/doctor.ts';
 import { DEV, findRepoRoot } from '../core/env.ts';
 import type { EnvFlags } from '../core/env.ts';
 import { ExitError, GuardError } from '../core/errors.ts';
-import { isDir, plainPath, resolvePath, writeNativeText } from '../core/files.ts';
+import { isDir, plainPath, resolvePath } from '../core/files.ts';
 import { dumps } from '../core/json.ts';
 import { bold, commandLine, green, print, printError, printStatus, red } from '../core/output.ts';
-import { planExitCode, planStatus, readPlan } from '../core/plan.ts';
+import { planExitCode, planStatus, readPlan, writePlan } from '../core/plan.ts';
 import { equal, get, item, str } from '../core/python.ts';
 import { connect, printValidation } from '../core/reconcile.ts';
 import type { Connect } from '../core/reconcile.ts';
@@ -91,8 +91,9 @@ async function planCommand(args: Args): Promise<number> {
   const flags = envFlags(args);
   const { plan } = await computePlan(given, flags, open);
   const chosen = args.text('out');
-  const out = chosen ? plainPath(chosen) : path.join(findRepoRoot(given), PLAN_FOLDER, plan.stage, 'plan.json');
-  writeNativeText(out, dumps(plan, { indent: 2 }));
+  const planFolder = path.join(findRepoRoot(given), PLAN_FOLDER);
+  const out = chosen ? plainPath(chosen) : path.join(planFolder, plan.stage, 'plan.json');
+  writePlan(out, dumps(plan, { indent: 2 }), chosen ? null : planFolder);
   if (args.flag('json')) print(dumps({ ...plan, plan_file: out }, { indent: 2 }));
   else {
     renderPlan(plan);
@@ -214,6 +215,9 @@ async function doctorCommand(args: Args): Promise<number> {
     line(true, `WhoAmI: user ${str(get(who, 'UserId'))}, organization ${str(get(who, 'OrganizationId'))}`);
     if (root === null || !isDir(root)) return;
     const infos: ServerState['infos'] = new Map();
+    const { errors } = validateRoot(root, env.stage);
+    line(!errors.length, 'the model is valid', `${errors.length} error(s): run validate and fix them first`);
+    if (errors.length) return;
     const tables = compose(root, env.stage);
     for (const [name, spec] of tables) {
       const error = tableError(await readTable(api, name, infos), spec);

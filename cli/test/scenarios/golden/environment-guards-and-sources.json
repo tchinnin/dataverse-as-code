@@ -56,6 +56,11 @@
    "GET | /api/data/v9.2/RetrieveProvisionedLanguages() | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata"
   ],
   "files": {
+   ".dv-metadata/.gitignore": [
+    "# Plan files of dvac: local, never committed.",
+    "*",
+    ""
+   ],
    ".dv-metadata/plan.json": [
     "{",
     "  \"plan_version\": 3,",
@@ -287,7 +292,7 @@
   "out": [
    "",
    "STATUS: error",
-   "REASON: DATAVERSE_URL=https://<org>.crm<n>.dynamics.com is missing in command-line flags",
+   "REASON: DATAVERSE_URL in command-line flags must be https://<org>.crm<n>.dynamics.com, without credentials, path or query (found 'http://localhost')",
    "FIX: change what the reason names, then re-run plan — never work around the guard",
    ""
   ],
@@ -315,7 +320,7 @@
    "STATUS: changes-pending",
    "PLAN FILE: <root>/.dv-metadata/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): npx --no-install dvac metadata apply <root>/dataverse/metadata --plan-file <root>/.dv-metadata/plan.json --env-url <url>/ --stage DEV --tenant tenant-1",
+   "NEXT (only after the user confirms): npx --no-install dvac metadata apply dataverse/metadata --plan-file .dv-metadata/plan.json --env-url <url>/ --stage DEV --tenant tenant-1",
    ""
   ],
   "err": [

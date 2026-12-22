@@ -362,10 +362,9 @@
   "command": "metadata validate .",
   "code": 1,
   "out": [
+   "  ✗ [.] no _meta.dv.metadata.yaml in this folder — give the folder of the model, or one of its files",
    "",
-   "STATUS: error",
-   "REASON: cannot read or write .",
-   "FIX: fix what the reason names, then re-run plan",
+   "Invalid — 1 error(s), 0 warning(s).",
    ""
   ],
   "err": [
