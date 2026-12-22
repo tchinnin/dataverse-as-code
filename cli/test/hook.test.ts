@@ -26,6 +26,21 @@ describe('dvac-metadata TestHook', () => {
   });
 });
 
+describe('dvac-security TestHook', () => {
+  test('test_ignores_other_files', () => {
+    assert.deepEqual(edited('/somewhere/app.dv.metadata.yaml'), { code: 0, out: '', err: '' });
+  });
+
+  test('test_blocks_invalid_model', (t) => {
+    const model = new SampleModel(t, 'security');
+    model.edit('roles/order-clerk.dv.security.yaml', 'read: business_unit', 'read: everyone');
+    const { code, err } = edited(path.join(model.dir, 'roles', 'order-clerk.dv.security.yaml'));
+    assert.equal(code, 2);
+    assert.match(err, /^dv-security model invalid after editing order-clerk\.dv\.security\.yaml/);
+    assert.ok(err.includes('everyone'), err);
+  });
+});
+
 describe('hook', () => {
   test('gives warnings as context, and never blocks on an unknown event', (t) => {
     const model = new SampleModel(t);

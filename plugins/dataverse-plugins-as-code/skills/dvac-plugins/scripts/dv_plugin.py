@@ -483,7 +483,7 @@ def check_solution(api, solution):
                          f"(official skill: dataverse:dv-solution)")
     if rows[0].get("ismanaged"):
         raise GuardError(f"solution '{solution}' is MANAGED in {api.url} — this is not a dev "
-                         f"environment. Metadata changes are only allowed on an unmanaged dev solution.")
+                         f"environment. Changes are only allowed on an unmanaged dev solution.")
     return rows[0]["solutionid"]
 
 

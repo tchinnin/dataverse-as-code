@@ -1,52 +1,19 @@
-/** `import`: aligns the model files with unpacked solutions. Diff first, never reduces the model. */
-import * as fs from 'node:fs';
-import * as os from 'node:os';
+/** `import`: the model files aligned with unpacked solutions. */
 import * as path from 'node:path';
-import { unifiedDiff } from '../../core/difflib.ts';
-import { isDir, isFile, isInside, plainPath, readText, resolvePath, writeText } from '../../core/files.ts';
-import { bold, commandLine, green, grey, print, printError, printStatus, red, yellow } from '../../core/output.ts';
+import { isFile, readText } from '../../core/files.ts';
+import { loadYamlFile } from '../../core/model.ts';
 import {
-  PyError, deepCopy, dict, entries, equal, get, has, isDict, item, lower, sortBy, sortText, splitLines, str, strip,
-  truthy,
+  deepCopy, dict, entries, equal, get, has, isDict, item, lower, sortBy, sortText, splitLines, str, truthy,
 } from '../../core/python.ts';
 import type { Dict, Value } from '../../core/python.ts';
-import type { Report } from '../../core/report.ts';
+import { SolutionError, headerOf, splitNames } from '../../core/solution.ts';
+import type { Built, FileChange, ImportOptions } from '../../core/solution.ts';
 import { dumpYaml } from '../../core/yaml/dump.ts';
 import { loadYaml } from '../../core/yaml/load.ts';
-import {
-  CHOICES_FILE, EXT, LOCALE_LCID, META_FILE, TABLES_DIR, loadYamlFile, localizeModel, tableFiles,
-} from '../model.ts';
-import { validateModel } from '../validate.ts';
+import { CHOICES_FILE, EXT, LOCALE_LCID, META_FILE, TABLES_DIR, localizeModel, tableFiles } from '../model.ts';
 import { Builder } from './builder.ts';
-import { SolutionError, byName, mergeSolutions, readSolution } from './read.ts';
+import { byName, mergeSolutions, readSolution } from './read.ts';
 import type { Solution } from './read.ts';
-
-export interface SolutionOptions {
-  solutions: readonly string[];
-  model: string;
-  tables?: string | undefined;
-  detailedExitCode: boolean;
-}
-
-export interface ImportOptions extends SolutionOptions {
-  write: boolean;
-  diff: boolean;
-}
-
-/** `before` is null for a new file, equal to `after` when nothing changes. */
-interface FileChange {
-  file: string;
-  before: string | null;
-  after: string;
-}
-
-interface Built {
-  changes: FileChange[];
-  builder: Builder;
-}
-
-export const splitNames = (value: string | undefined): string[] | null =>
-  value ? value.split(',').map(strip).filter(Boolean) : null;
 
 /** Lowercase names of a `--tables` filter, null without one. */
 export const wantedTables = (value: string | undefined): Set<string> | null => {
@@ -58,17 +25,6 @@ export const wantedTables = (value: string | undefined): Set<string> | null => {
 // Files
 // ------------------------------------------------------------------------- //
 const dump = (doc: Value, header: string): string => header + dumpYaml(doc, { handwritten: true });
-
-/** Leading comment block of a YAML file (kept when the file is rewritten). */
-function headerOf(text: string): string {
-  const lines: string[] = [];
-  for (const line of text.split(/(?<=\n)/)) {
-    if (!line.startsWith('#') && !(lines.length && !strip(line))) break;
-    lines.push(line);
-  }
-  while (lines.length && !strip(lines.at(-1) ?? '')) lines.pop();
-  return lines.join('');
-}
 
 /** The yaml-language-server line of an existing file of the same kind, if any. */
 function schemaDirective(files: readonly string[], schema: string): string {
@@ -115,7 +71,7 @@ function newMeta(first: Solution): Dict {
   return meta;
 }
 
-function build(options: ImportOptions, modelDir: string): Built {
+export function build(options: ImportOptions, modelDir: string): Built {
   const solutions = options.solutions.map(readSolution);
   const metaFile = path.join(modelDir, META_FILE);
   const choicesFile = path.join(modelDir, CHOICES_FILE);
@@ -136,7 +92,7 @@ function build(options: ImportOptions, modelDir: string): Built {
     tables: new Map([...existingTables].map(([k, { doc }]) => [k, doc])),
     choices: new Map(existingChoices.map(([k, v]) => [lower(k), v])),
   });
-  const wanted = wantedTables(options.tables);
+  const wanted = wantedTables(options.only);
   const isWanted = (name: string): boolean => wanted === null || wanted.has(name.toLowerCase());
   const modelKeys = new Map([...merged.tables.keys()].filter((k) => builder.owned(k)).map((k) => [k.toLowerCase(), k]));
   for (const [k, { doc }] of existingTables) modelKeys.set(k, str(get(doc, 'key')));
@@ -183,130 +139,5 @@ function build(options: ImportOptions, modelDir: string): Built {
       builder.kept.push([`table ${str(item(doc, 'key'))}`, 'not in the solution — file left as is']);
     }
   }
-  return { changes, builder };
+  return { changes, kept: builder.kept, skipped: builder.skipped };
 }
-
-/** Validates the model as it would be after the write, in a scratch copy. */
-function validateResult(modelDir: string, changes: readonly FileChange[]): Report {
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'dvac-'));
-  try {
-    const copy = path.join(scratch, 'metadata');
-    if (isDir(modelDir)) fs.cpSync(modelDir, copy, { recursive: true, dereference: true });
-    for (const { file, after } of changes) writeText(path.join(copy, path.relative(modelDir, file)), after);
-    return validateModel(copy);
-  } finally {
-    fs.rmSync(scratch, { recursive: true, force: true });
-  }
-}
-
-// ------------------------------------------------------------------------- //
-// Report
-// ------------------------------------------------------------------------- //
-function showDiff(before: string, after: string): void {
-  for (const line of unifiedDiff(splitLines(before), splitLines(after), 2)) {
-    const colour = line.startsWith('+') ? green : line.startsWith('-') ? red : grey;
-    print(`    ${colour(line)}`);
-  }
-}
-
-/** Prints the files (paths relative to the model folder) and returns how many would be written. */
-function report({ changes, builder }: Built, modelDir: string, diff: boolean): number {
-  const base = resolvePath(modelDir);
-  const display = (file: string): string => {
-    const resolved = resolvePath(file);
-    return isInside(resolved, base) ? path.relative(base, resolved).replaceAll(path.sep, '/') : file;
-  };
-  let pending = 0;
-  for (const { file, before, after } of sortBy(changes, (c) => c.file)) {
-    if (before === after) {
-      print(grey(`= ${display(file)}`));
-      continue;
-    }
-    pending++;
-    print(before === null ? green(`+ ${display(file)}`) : yellow(`~ ${display(file)}`));
-    if (before !== null && diff) showDiff(before, after);
-  }
-  const list = (title: string, items: readonly [string, string][]): void => {
-    if (!items.length) return;
-    print(bold(`\n${title}:`));
-    for (const [where, what] of items) print(`  · ${where}: ${what}`);
-  };
-  list('Only in the model (kept)', builder.kept);
-  list('In the solution but not describable by the format (skipped)', builder.skipped);
-  return pending;
-}
-
-/** Unpacked solutions are read only: refuses a write target inside one. True when refused. */
-function refuseInsideSolution(targets: readonly string[], solutions: readonly string[]): boolean {
-  for (const target of targets) {
-    const resolved = resolvePath(target);
-    const folder = solutions
-      .map(resolvePath)
-      .find((d) => isFile(path.join(d, 'Other', 'Solution.xml')) && isInside(resolved, d));
-    if (folder === undefined) continue;
-    printStatus('refused', {
-      reason: `${target} is inside the unpacked solution ${folder} — an unpacked solution is read only`,
-      fix: 'pass a --model folder outside every unpacked solution',
-    });
-    return true;
-  }
-  return false;
-}
-
-/** The import of the same solutions, every path absolute. */
-export function importCommand(options: SolutionOptions, write: boolean): string {
-  return commandLine(
-    'metadata', 'import', ...options.solutions.map(resolvePath), '--model', resolvePath(options.model),
-    ...(options.tables ? ['--tables', options.tables] : []), ...(write ? ['--write'] : []),
-  );
-}
-
-export function importSolutions(options: ImportOptions): number {
-  const modelDir = plainPath(options.model);
-  if (refuseInsideSolution([modelDir], options.solutions)) return 1;
-  let built: Built;
-  try {
-    built = build(options, modelDir);
-  } catch (error) {
-    let reason = error instanceof SolutionError ? error.message : null;
-    if (error instanceof PyError && ['AttributeError', 'KeyError', 'TypeError', 'ValueError'].includes(error.kind)) {
-      // A value of the wrong type in the model: the validation says which one.
-      const errors = isFile(path.join(modelDir, META_FILE)) ? validateModel(modelDir).errors : [];
-      if (errors.length) {
-        reason = `the model is invalid (${errors.length} error(s): ${errors[0] ?? ''}) — run validate with dvac-metadata`;
-      }
-    }
-    if (reason === null) throw error;
-    printStatus('error', { reason, fix: 'fix what the reason names, then run the import again' });
-    return 1;
-  }
-  const { changes } = built;
-  if (refuseInsideSolution(changes.map((c) => c.file), options.solutions)) return 1;
-  const pending = report(built, modelDir, options.diff);
-  const { errors, warnings } = validateResult(modelDir, changes);
-  for (const w of warnings) print(yellow('  ⚠ ') + w);
-  if (errors.length) {
-    for (const e of errors) printError(red('  ✗ ') + e);
-    printError(red(`\nThe aligned model would be invalid (${errors.length} error(s)) — nothing written.`));
-    printStatus('error', {
-      reason: 'the aligned model would be invalid — nothing written',
-      fix: 'fix the errors listed above, then run the import again',
-    });
-    return 1;
-  }
-  if (!pending) {
-    print(green('\nThe model already matches the solution.'));
-    printStatus('no-changes');
-    return 0;
-  }
-  if (!options.write) {
-    print(bold(`\n${pending} file(s) to write — review, then run again with --write.`));
-    printStatus('changes-pending', { next: importCommand(options, true) });
-    return options.detailedExitCode ? 2 : 0;
-  }
-  for (const { file, before, after } of changes) if (before !== after) writeText(file, after);
-  print(green(`\nWritten: ${pending} file(s). Next: plan.`));
-  printStatus('written', { next: commandLine('metadata', 'plan', resolvePath(modelDir)) });
-  return 0;
-}
-

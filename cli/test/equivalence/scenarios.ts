@@ -2,6 +2,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { CHOICES, CUSTOMER, META, ORDER } from '../support.ts';
+import type { DomainName } from '../support.ts';
 import type { FakeDataverse, Fault } from './server.ts';
 
 const ACCOUNT = {
@@ -11,8 +12,9 @@ const OTHER = { ...ACCOUNT, id: 'sub-0', name: 'Sub 0', tenantId: 'tenant-0', us
 
 /** Where a scenario runs. */
 export interface World {
-  /** Folder of the project; the model is in dataverse/metadata. */
+  /** Folder of the project; the model is in dataverse/<domain>. */
   root: string;
+  model: string;
   server: FakeDataverse;
   env: Record<string, string>;
   /** Runs a command. The words are the arguments after `dvac`; `<model>`, `<plan>` and `<url>` are replaced. */
@@ -28,6 +30,8 @@ export interface World {
 
 export interface Scenario {
   name: string;
+  /** `metadata` by default. */
+  domain?: DomainName;
   /** The environment already holds the samples. */
   applied?: boolean;
   run: (w: World) => Promise<void>;
@@ -38,6 +42,12 @@ const APPLY = 'metadata apply <model> --plan-file <plan>';
 
 const edit = (w: World, file: string, changes: [string, string][]): void => {
   for (const [before, after] of changes) w.edit(file, before, after);
+};
+
+/** Drops the header that names the tool: the plan holds a hash of the file. */
+const withoutComments = (w: World, file: string): void => {
+  const target = path.join(w.model, file);
+  fs.writeFileSync(target, fs.readFileSync(target, 'utf8').replace(/^#.*\r?\n/gm, ''));
 };
 
 /** Every column type, with and without its options. */
@@ -82,7 +92,7 @@ keys:
 
 const FRENCH: [string, string] = ['locale: en', 'locale: en\nlanguages: [1033, 1036]'];
 
-export const SCENARIOS: readonly Scenario[] = [
+const METADATA: readonly Scenario[] = [
   {
     name: 'create everything, then nothing to do',
     run: async (w) => {
@@ -430,6 +440,207 @@ export const SCENARIOS: readonly Scenario[] = [
       await w.run('hook validate', event(ORDER));
     },
   },
+];
+
+const ROLES = (command: string): string => `security ${command} <model>`;
+const APPLY_ROLES = `${ROLES('apply')} --plan-file <plan>`;
+const CLERK = 'roles/order-clerk.dv.security.yaml';
+const MANAGER = 'roles/order-manager.dv.security.yaml';
+
+const SECURITY: readonly Omit<Scenario, 'domain'>[] = [
+  {
+    name: 'create the roles, then nothing to do',
+    run: async (w) => {
+      await w.run(ROLES('doctor'));
+      await w.planAndApply();
+      await w.planAndApply();
+      await w.run(`${ROLES('plan')} --json`);
+      await w.run(`${ROLES('plan')} --detailed-exitcode --out out/other.json`);
+    },
+  },
+  {
+    name: 'grant, change levels, revoke and update',
+    applied: true,
+    run: async (w) => {
+      edit(w, CLERK, [
+        ['description: Creates', 'description: Opens "é"'],
+        ['member_inheritance: direct_and_team', 'member_inheritance: team_only'],
+        ['    create: user\n', '    create: none\n    delete: user\n    assign: parent_child\n'],
+        ['    write: user', '    write: organization'],
+        ['prvExportToExcel: organization', 'prvactonbehalf: business_unit'],
+      ]);
+      edit(w, MANAGER, [['name: Order Manager', 'name: order MANAGER'], ['  prvBulkDelete: organization\n', '']]);
+      w.write('roles/empty.dv.security.yaml', 'name: Empty\n');
+      w.server.state.components = w.server.state.components.filter((c) => c.objectid !== w.server.role('Order Manager').roleid);
+      await w.run(`${ROLES('plan')} --detailed-exitcode`);
+      await w.run(APPLY_ROLES);
+      await w.planAndApply();
+    },
+  },
+  {
+    name: 'blocked roles and privileges',
+    applied: true,
+    run: async (w) => {
+      const { server } = w;
+      edit(w, CLERK, [
+        ['  account:', '  currency:\n    read: user\n    assign: organization\n  absent:\n    read: organization\n  account:'],
+        ['prvExportToExcel: organization', 'prvExportToExcel: user\n  prvNope: user\n  prvReadprfx_crm_Order: user'],
+      ]);
+      server.role('Order Manager').ismanaged = true;
+      w.write('roles/twin.dv.security.yaml', 'name: Twin\n');
+      w.write('roles/locked.dv.security.yaml', 'name: Locked\ndescription: A\n');
+      const role = server.role('Order Clerk');
+      server.state.roles.push(
+        { ...role, roleid: 't1', name: 'Twin' }, { ...role, roleid: 't2', name: 'twin ' },
+        { ...role, roleid: 'l1', name: 'Locked', iscustomizable: { Value: false } },
+        { ...role, roleid: 'c1', name: 'Order Clerk', _businessunitid_value: 'child' },
+      );
+      await w.run(ROLES('plan'));
+      await w.run(APPLY_ROLES);
+      await w.run(`${ROLES('plan')} --detailed-exitcode`);
+    },
+  },
+  {
+    name: 'what the environment holds in other forms',
+    applied: true,
+    run: async (w) => {
+      const { server } = w;
+      const role = server.role('Order Clerk');
+      const [first, second, third] = role.Privileges;
+      delete first.PrivilegeName;
+      first.Depth = 0;
+      second.Depth = 3;
+      third.Depth = 'RecordFilter';
+      role.Privileges.push({ ...second, PrivilegeId: 'x', RecordFilterId: '11111111-1111-1111-1111-111111111111' });
+      role.description = null;
+      for (let i = 0; i < 9; i++) {
+        server.state.roles.push({ ...role, roleid: `u${i}`, name: `Unmanaged ${i}` });
+        server.state.components.push({ objectid: `U${i}`, componenttype: 20 });
+      }
+      await w.planAndApply();
+    },
+  },
+  {
+    name: 'stale plans',
+    applied: true,
+    run: async (w) => {
+      w.edit(CLERK, 'write: user', 'write: organization');
+      await w.run(ROLES('plan'));
+      w.edit(CLERK, 'write: organization', 'write: business_unit');
+      await w.run(APPLY_ROLES);
+      await w.run(ROLES('plan'));
+      w.server.role('Order Clerk').Privileges.pop();
+      await w.run(APPLY_ROLES);
+      w.write('../../.dv-security/plan.json', '{"plan_version": 0}');
+      await w.run(APPLY_ROLES);
+      fs.rmSync(path.join(w.root, '.dv-security'), { recursive: true });
+      await w.run(APPLY_ROLES);
+    },
+  },
+  {
+    name: 'errors in the middle of an apply',
+    run: async (w) => {
+      await w.run(ROLES('plan'));
+      w.fail({ method: 'POST', path: 'ReplacePrivilegesRole', code: '0x80040220', status: 403 });
+      await w.run(APPLY_ROLES);
+      await w.run(ROLES('plan'));
+      w.fail({ method: 'POST', path: 'AddPrivilegesRole', ignore: true });
+      await w.run(APPLY_ROLES);
+      await w.run(ROLES('plan'));
+      w.fail({ method: 'POST', path: 'roles', ignore: true });
+      await w.run(APPLY_ROLES);
+      await w.planAndApply();
+    },
+  },
+  {
+    name: 'limits, guards and Web API errors',
+    run: async (w) => {
+      w.fail({ path: 'roles', status: 429, headers: { 'Retry-After': '3' }, code: '0x80072322' });
+      await w.run(ROLES('plan'));
+      w.fail({ path: 'businessunits', body: '{"value": []}', status: 200, times: 2 });
+      await w.run(ROLES('plan'));
+      await w.run(ROLES('doctor'));
+      w.fail({ path: 'EntityDefinitions', status: 403, code: '0x80040220' });
+      await w.run(ROLES('plan'));
+      await w.run(`${ROLES('plan')} --env-url <url> --stage uat`);
+      w.server.state.managed = true;
+      await w.run(ROLES('plan'));
+      await w.run(ROLES('doctor'));
+      w.server.state.hasSolution = false;
+      await w.run(ROLES('plan'));
+      await w.run('security doctor');
+    },
+  },
+  {
+    name: 'adopt',
+    applied: true,
+    run: async (w) => {
+      await w.run(`${ROLES('adopt')} order-clerk`);
+      await w.run(`${ROLES('adopt')} Clerk`);
+      const { server } = w;
+      const role = server.role('Order Clerk');
+      const held = { PrivilegeId: 'p-unknown', Depth: 'Deep' };
+      server.state.roles.push(
+        { ...role, roleid: 'a1', name: 'Clerk', description: 'Reads: "all"\n#1', isinherited: 0, Privileges: role.Privileges.toReversed() },
+        { ...role, roleid: 'a2', name: 'Bare é', description: null, isinherited: null, Privileges: [] },
+        { ...role, roleid: 'a3', name: 'Twin' }, { ...role, roleid: 'a4', name: 'TWIN' },
+        { ...role, roleid: 'a5', name: 'Odd', Privileges: [held] },
+      );
+      for (const [name, file] of [['clerk', 'roles/clerk'], ['Twin', ''], ['Odd', '']] as const) {
+        await w.run(`${ROLES('adopt')} ${name} --env-url <url> --stage dev`);
+        if (file) withoutComments(w, `${file}.dv.security.yaml`);
+      }
+      await w.run(`${ROLES('adopt')} Clerk`);
+      await w.run(`${ROLES('adopt')} Odd --out <model>/${CLERK}`);
+      await w.run('security adopt . Odd');
+      await w.run(ROLES('plan'));
+    },
+  },
+  {
+    name: 'documentation',
+    run: async (w) => {
+      await w.run(ROLES('doc'));
+      await w.run(`${ROLES('doc')} --out docs/roles.md`);
+      await w.run(`${ROLES('doc')} --out docs/roles.md --check`);
+      w.edit(CLERK, 'write: user', 'write: parent_child');
+      await w.run(`${ROLES('doc')} --out docs/roles.md --check`);
+      await w.run(`${ROLES('doc')} --check`);
+      await w.run(`security doc <model>/${CLERK} --tables prfx_crm_ORDER,nope --roles order-clerk`);
+      await w.run(`${ROLES('doc')} --tables account`);
+      await w.run('security doc .');
+      await w.run('security doc absent');
+      w.write(CLERK, 'name: Clerk (A&B) é_1 - x\ndescription: |\n  a | b\n  c\n');
+      await w.run(ROLES('doc'));
+    },
+  },
+  {
+    name: 'models that are not valid, and the hook',
+    run: async (w) => {
+      const event = (file: string): string => JSON.stringify({ tool_input: { path: path.join(w.model, file) } });
+      await w.run('hook validate', event(CLERK));
+      await w.run('hook validate', event('roles/absent.dv.security.yaml'));
+      w.edit(CLERK, 'read: business_unit', 'read: everyone');
+      await w.run('hook validate', event(CLERK));
+      for (const command of ['validate', 'plan', 'doctor', 'doc', 'adopt']) {
+        await w.run(command === 'adopt' ? `${ROLES(command)} x` : ROLES(command));
+      }
+      await w.run(`security validate <model>/${MANAGER}`);
+      w.write(CLERK, 'name: [a\nb: c');
+      await w.run('hook validate', event(CLERK));
+      for (const command of ['validate', 'plan', 'doctor', 'doc']) await w.run(ROLES(command));
+      await w.run('security validate .');
+      await w.run('security plan .');
+      fs.rmSync(path.join(w.model, 'roles'), { recursive: true });
+      for (const command of ['validate', 'plan', 'doc']) await w.run(ROLES(command));
+      fs.copyFileSync(path.join(w.model, '_meta.dv.security.yaml'), path.join(w.root, 'alone.dv.security.yaml'));
+      await w.run('security validate alone.dv.security.yaml');
+    },
+  },
+];
+
+/** Every scenario; those of security are named after it. */
+export const SCENARIOS: readonly Scenario[] = [
+  ...METADATA, ...SECURITY.map((s): Scenario => ({ ...s, name: `security: ${s.name}`, domain: 'security' })),
 ];
 
 export const DEFAULT_ACCOUNTS = { accounts: [ACCOUNT] };

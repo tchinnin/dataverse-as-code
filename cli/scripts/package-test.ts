@@ -5,7 +5,6 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 const CLI = path.resolve(import.meta.dirname, '..');
-const SAMPLES = path.join(CLI, '..', 'plugins', 'dataverse-metadata-as-code', 'skills', 'dvac-metadata', 'references', 'samples');
 
 const folder = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dvac-package-')));
 /** npm and npx are scripts on Windows: they need a shell. Nothing here comes from outside. */
@@ -24,8 +23,11 @@ try {
 
   const version = sh('npx --no-install dvac --version').trim();
   if (version !== pack.version) throw new Error(`dvac --version prints ${version}, the package is ${pack.version}`);
-  fs.cpSync(SAMPLES, path.join(folder, 'dataverse', 'metadata'), { recursive: true });
-  console.log(sh('npx --no-install dvac metadata validate dataverse/metadata').trim());
+  for (const domain of ['metadata', 'security']) {
+    const samples = path.join(CLI, '..', 'plugins', `dataverse-${domain}-as-code`, 'skills', `dvac-${domain}`, 'references', 'samples');
+    fs.cpSync(samples, path.join(folder, 'dataverse', domain), { recursive: true });
+    console.log(domain, sh(`npx --no-install dvac ${domain} validate dataverse/${domain}`).trim());
+  }
 } finally {
   fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
 }

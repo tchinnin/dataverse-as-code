@@ -193,6 +193,7 @@ export class Builder {
     }
     const oldOrder = old.map(nameOf);
     const rank = (k: Value): number => (oldOrder.includes(nameOf(k)) ? oldOrder.indexOf(nameOf(k)) : oldOrder.length);
+    for (const k of keys) item(k, 'schema_name'); // its absence stops the import
     return keys.sort((a, b) => rank(a) - rank(b) || compareText(nameOf(a), nameOf(b)));
   }
 

@@ -204,7 +204,7 @@ export async function checkSolution(api: Pick<Api, 'getAll' | 'url'>, solution: 
   if (truthy(get(row, 'ismanaged'))) {
     throw new GuardError(
       `solution '${solution}' is MANAGED in ${api.url} — this is not a dev environment. ` +
-        'Metadata changes are only allowed on an unmanaged dev solution.',
+        'Changes are only allowed on an unmanaged dev solution.',
     );
   }
   return str(item(row, 'solutionid'));

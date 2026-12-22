@@ -1,5 +1,6 @@
-/** A small stateful Dataverse: the part of the metadata Web API that dvac uses, over HTTPS. */
+/** A small stateful Dataverse: the part of the Web API that dvac uses, over HTTPS. */
 import { execFileSync } from 'node:child_process';
+import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as https from 'node:https';
 import type { AddressInfo } from 'node:net';
@@ -29,7 +30,7 @@ export interface Fault {
   ignore?: boolean;
 }
 
-interface State {
+export interface State {
   nextId: number;
   managed: boolean;
   hasSolution: boolean;
@@ -37,6 +38,8 @@ interface State {
   components: { objectid: string; componenttype: number }[];
   choices: Row[];
   tables: Row[];
+  /** Rows of the root business unit, with their `Privileges`. */
+  roles: Row[];
 }
 
 const TYPE_NAMES: Row = {
@@ -49,8 +52,38 @@ const TYPE_NAMES: Row = {
 const PAGE = 7;
 
 const emptyState = (): State => ({
-  nextId: 1, managed: false, hasSolution: true, languages: [1033], components: [], choices: [], tables: [],
+  nextId: 1, managed: false, hasSolution: true, languages: [1033], components: [], choices: [], tables: [], roles: [],
 });
+
+const BUSINESS_UNIT = 'bbbbbbbb-0000-0000-0000-000000000001';
+const guidOf = (name: string): string =>
+  crypto.createHash('sha256').update(name.toLowerCase()).digest('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*$/, '$1-$2-$3-$4-$5');
+
+/** The privileges of a table: an organization-owned one is not assigned nor shared, and has one level. */
+function tablePrivileges({ SchemaName, OwnershipType }: Row): Row[] {
+  const owned = OwnershipType !== 'OrganizationOwned';
+  return ['Create', 'Read', 'Write', 'Delete', 'Append', 'AppendTo', ...(owned ? ['Assign', 'Share'] : [])].map((type) => ({
+    PrivilegeType: type, PrivilegeId: guidOf(`prv${type}${SchemaName}`).toUpperCase(), Name: `prv${type}${SchemaName}`,
+    CanBeBasic: owned, CanBeLocal: owned, CanBeDeep: owned, CanBeGlobal: true,
+  }));
+}
+
+/** The privileges that belong to no table. */
+const OTHER_PRIVILEGES: Row[] = [
+  ...['prvExportToExcel', 'prvBulkDelete', 'prvPublishCustomization'].map((Name) => ({ Name, CanBeGlobal: true })),
+  { Name: 'prvActOnBehalf', CanBeBasic: true, CanBeLocal: true, CanBeDeep: true, CanBeGlobal: true },
+].map((p) => ({ CanBeBasic: false, CanBeLocal: false, CanBeDeep: false, ...p, PrivilegeId: guidOf(p.Name) }));
+
+/** The same environment with two tables of Dataverse that the roles use. */
+export function withStandardTables(state: State): State {
+  const standard = (SchemaName: string, OwnershipType: string): Row => ({
+    SchemaName, LogicalName: SchemaName.toLowerCase(), OwnershipType, MetadataId: guidOf(SchemaName), Attributes: [], Keys: [],
+    Relationships: [],
+  });
+  const copy = structuredClone(state);
+  copy.tables.push(standard('Account', 'UserOwned'), standard('Currency', 'OrganizationOwned'));
+  return copy;
+}
 
 const isLabel = (v: any): boolean => Array.isArray(v?.LocalizedLabels);
 
@@ -131,6 +164,23 @@ export class FakeDataverse {
     return choice;
   }
 
+  role(id: string): Row {
+    const role = this.state.roles.find((r) => r.roleid === id || r.name === id);
+    if (!role) throw new Missing(`role ${id}`);
+    return role;
+  }
+
+  private allPrivileges(): Row[] {
+    return [...this.state.tables.flatMap(tablePrivileges), ...OTHER_PRIVILEGES];
+  }
+
+  /** As the role holds it. */
+  private held({ PrivilegeId, Depth }: Row): Row {
+    const known = this.allPrivileges().find((p) => p.PrivilegeId.toLowerCase() === PrivilegeId.toLowerCase());
+    if (!known) throw new Missing(`privilege ${PrivilegeId}`);
+    return { PrivilegeId, PrivilegeName: known.Name, Depth, BusinessUnitId: BUSINESS_UNIT };
+  }
+
   addColumn(table: Row, body: Row): Row {
     const type = String(body['@odata.type'] ?? '').split('.').at(-1) ?? '';
     const row: Row = {
@@ -173,15 +223,36 @@ export class FakeDataverse {
     const many = (rows: Row[]): Row => {
       const skip = Number(/\$skiptoken=(\d+)/.exec(query)?.[1] ?? 0);
       const more = skip + PAGE < rows.length;
-      const next = `${this.url}/api/data/v9.2/${encodeURI(resource)}?$skiptoken=${skip + PAGE}`;
+      const kept = query.replace(/&?\$skiptoken=\d+/, '');
+      const next = `${this.url}/api/data/v9.2/${encodeURI(`${resource}?${kept}`)}&$skiptoken=${skip + PAGE}`;
       return one({ value: rows.slice(skip, skip + PAGE), ...(more ? { '@odata.nextLink': next } : {}) });
     };
     if (resource === 'WhoAmI') return one({ UserId: 'user-1' });
     if (resource === 'RetrieveProvisionedLanguages()') return one({ RetrieveProvisionedLanguages: state.languages });
     if (resource === 'solutions') return many(state.hasSolution ? [{ solutionid: 'sol-1', ismanaged: state.managed }] : []);
-    if (resource === 'solutioncomponents') return many(state.components);
+    if (resource === 'solutioncomponents') {
+      const types = [...query.matchAll(/componenttype eq (\d+)/g)].map((found) => Number(found[1]));
+      return many(state.components.filter((c) => types.includes(c.componenttype)));
+    }
+    if (resource === 'businessunits') return many([{ businessunitid: BUSINESS_UNIT, name: 'contoso' }]);
+    if (resource === 'roles') {
+      const unit = /_businessunitid_value eq (\S+)/.exec(query)?.[1];
+      return many(state.roles.filter((r) => r._businessunitid_value === unit).map(({ Privileges: _p, ...r }) => r));
+    }
+    if (resource === 'privileges') {
+      const names = new Set([...query.matchAll(/name eq '(.*?)'/g)].map((found) => found[1]?.toLowerCase()));
+      return many(this.allPrivileges().filter((p) => names.has(p.Name.toLowerCase())).map((p) => ({
+        privilegeid: p.PrivilegeId, name: p.Name, canbebasic: p.CanBeBasic, canbelocal: p.CanBeLocal, canbedeep: p.CanBeDeep,
+        canbeglobal: p.CanBeGlobal,
+      })));
+    }
+    const privilege = /^privileges\((.*)\)$/.exec(resource)?.[1];
+    if (privilege) return one({ name: this.held({ PrivilegeId: privilege }).PrivilegeName });
+    const roleId = /^RetrieveRolePrivilegesRole\(RoleId=(.*)\)$/.exec(resource)?.[1];
+    if (roleId) return one({ RolePrivileges: this.role(roleId).Privileges });
+    const privilegesOf = (table: Row): Row => (/\$select=[^&]*\bPrivileges\b/.test(query) ? { Privileges: tablePrivileges(table) } : {});
     if (resource === 'GlobalOptionSetDefinitions') return many(state.choices);
-    if (resource === 'EntityDefinitions') return many(state.tables.map(({ Attributes: _a, Keys: _k, Relationships: _r, ...t }) => t));
+    if (resource === 'EntityDefinitions') return many(state.tables.map(({ Attributes: _a, Keys: _k, Relationships: _r, ...t }) => ({ ...t, ...privilegesOf(t) })));
     let m = /^GlobalOptionSetDefinitions\((?:Name='(.*)'|(.*))\)$/.exec(resource);
     if (m) return one(this.choice(m[1] ?? m[2] ?? ''));
     m = /^RelationshipDefinitions\(SchemaName='(.*)'\)/.exec(resource);
@@ -194,7 +265,7 @@ export class FakeDataverse {
     if (!m) throw new Missing(resource);
     const [, name = '', part, column, type] = m;
     const { Attributes, Keys, Relationships, ...table } = this.table(name);
-    if (!part) return one(table);
+    if (!part) return one({ ...table, ...privilegesOf(table) });
     if (part === 'Keys') return many(Keys);
     if (part === 'ManyToOneRelationships') return many(Relationships);
     if (column) {
@@ -255,6 +326,25 @@ export class FakeDataverse {
       return null;
     }
     if (target === 'PublishXml') return null;
+    if (target === 'roles') {
+      const { 'businessunitid@odata.bind': unit, ...row } = body;
+      const roleid = this.id();
+      state.roles.push({
+        description: null, isinherited: 1, ...row, roleid, _businessunitid_value: /\((.*)\)/.exec(unit)?.[1], ismanaged: false,
+        iscustomizable: { Value: true, CanBeChanged: true },
+        Privileges: [this.held({ PrivilegeId: guidOf('prvPublishCustomization'), Depth: 'Global' })], // a new role is not empty
+      });
+      return roleid;
+    }
+    const action = /^roles\((.*?)\)\/Microsoft\.Dynamics\.CRM\.(\w+)$/.exec(target);
+    if (action) {
+      const role = this.role(action[1] ?? '');
+      const same = (a: Row, b: Row): boolean => a.PrivilegeId.toLowerCase() === b.PrivilegeId.toLowerCase();
+      const given: Row[] = action[2] === 'RemovePrivilegeRole' ? [body] : body.Privileges;
+      const kept = action[2] === 'ReplacePrivilegesRole' ? [] : role.Privileges.filter((p: Row) => !given.some((g) => same(g, p)));
+      role.Privileges = action[2] === 'RemovePrivilegeRole' ? kept : [...kept, ...given.map((g) => this.held(g))];
+      return null;
+    }
     const m = /^EntityDefinitions\(LogicalName='(.*?)'\)\/(Attributes|Keys)$/.exec(target);
     if (!m) throw new Missing(target);
     const table = this.table(m[1] ?? '');
@@ -266,9 +356,9 @@ export class FakeDataverse {
 
   private change(target: string, body: Row): null {
     const id = /\(([^()]*)\)$/.exec(target)?.[1];
-    const { tables, choices } = this.state;
+    const { tables, choices, roles } = this.state;
     const all = [...choices, ...tables, ...tables.flatMap((t) => [...t.Attributes, ...t.Relationships])];
-    const row = all.find((r) => r.MetadataId === id);
+    const row = all.find((r) => r.MetadataId === id) ?? roles.find((r) => r.roleid === id);
     if (!row) throw new Missing(target);
     update(row, body);
     return null;

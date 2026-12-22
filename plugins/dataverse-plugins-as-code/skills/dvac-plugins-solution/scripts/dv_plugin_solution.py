@@ -133,6 +133,8 @@ def read_solution(sol_dir: Path):
     if not sol_xml.is_file():
         raise ImportError_(f"{sol_dir}: no Other/Solution.xml — not an unpacked solution")
     manifest = xml_root(sol_xml).find("SolutionManifest")
+    if manifest is None:
+        raise ImportError_(f"{sol_dir}: no <SolutionManifest> in Other/Solution.xml — not an unpacked solution")
     sol = {"dir": sol_dir, "unique_name": manifest.findtext("UniqueName"),
            "prefix": (manifest.findtext("Publisher/CustomizationPrefix") or "").lower(),
            "units": {}, "type_ids": {}, "steps": [], "apis": {}}

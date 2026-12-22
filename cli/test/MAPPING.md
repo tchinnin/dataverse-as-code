@@ -1,6 +1,6 @@
 # Tests of the Python tools and their equivalent
 
-Written by `npm run test-map`. 157 Python tests, 152 ported, 5 without an equivalent.
+Written by `npm run test-map`. 234 Python tests, 228 ported, 6 without an equivalent.
 
 ## dvac-metadata
 
@@ -151,6 +151,7 @@ Written by `npm run test-map`. 157 Python tests, 152 ported, 5 without an equiva
 | TestAlign | test_diff_shows_lines_that_look_like_a_header | `metadata/solution.test.ts`, same name |
 | TestAlign | test_value_of_the_wrong_type_is_a_model_error | `metadata/solution.test.ts`, same name |
 | TestAlign | test_invalid_xml_names_the_file | `metadata/solution.test.ts`, same name |
+| TestAlign | test_solution_without_manifest_is_refused | `metadata/solution.test.ts`, same name |
 | TestAlign | test_invalid_yaml_is_an_error_status | `metadata/solution.test.ts`, same name |
 | TestAlign | test_changed_file_shows_diff_and_keeps_others | `metadata/solution.test.ts`, same name |
 | TestAlign | test_model_only_entries_are_kept | `metadata/solution.test.ts`, same name |
@@ -173,3 +174,94 @@ Written by `npm run test-map`. 157 Python tests, 152 ported, 5 without an equiva
 | TestCompare | test_no_model | `metadata/solution.test.ts`, same name |
 | TestSolutionReadOnly | test_no_subcommand_touches_the_solution | `metadata/solution.test.ts`, same name |
 | TestSolutionReadOnly | test_model_inside_the_solution_is_refused | `metadata/solution.test.ts`, same name |
+
+## dvac-security
+
+| Python class | Python test | dvac |
+|---|---|---|
+| TestValidate | test_samples_are_valid | `security/validate.test.ts`, same name |
+| TestValidate | test_duplicate_role_name_case_insensitive | `security/validate.test.ts`, same name |
+| TestValidate | test_unknown_level | `security/validate.test.ts`, same name |
+| TestValidate | test_unknown_verb | `security/validate.test.ts`, same name |
+| TestValidate | test_table_key_must_be_a_logical_name | `security/validate.test.ts`, same name |
+| TestValidate | test_privilege_name_pattern | `security/validate.test.ts`, same name |
+| TestValidate | test_names_must_be_text | `security/validate.test.ts`, same name |
+| TestValidate | test_privilege_listed_twice_with_other_case | `security/validate.test.ts`, same name |
+| TestValidate | test_name_with_spaces_around | `security/validate.test.ts`, same name |
+| TestValidate | test_role_file_outside_roles_dir | `security/validate.test.ts`, same name |
+| TestValidate | test_single_file_without_meta | `security/validate.test.ts`, same name |
+| TestDiff | test_new_roles_are_created_with_their_full_privilege_set | `security/diff.test.ts`, same name |
+| TestDiff | test_mirror_is_empty | `security/diff.test.ts`, same name |
+| TestDiff | test_grant_depth_and_revoke | `security/diff.test.ts`, same name |
+| TestDiff | test_none_level_means_no_access | `security/diff.test.ts`, same name |
+| TestDiff | test_role_update_and_solution_membership | `security/diff.test.ts`, same name |
+| TestDiff | test_unmanaged_attributes_are_left_alone | `security/diff.test.ts`, same name |
+| TestDiff | test_unknown_table_and_privilege_are_blocked | `security/diff.test.ts`, same name |
+| TestDiff | test_level_not_supported_is_blocked | `security/diff.test.ts`, same name |
+| TestDiff | test_missing_verb_on_table_is_blocked | `security/diff.test.ts`, same name |
+| TestDiff | test_same_privilege_declared_twice_is_blocked | `security/diff.test.ts`, same name |
+| TestDiff | test_managed_role_is_blocked | `security/diff.test.ts`, same name |
+| TestDiff | test_duplicate_server_names_are_blocked | `security/diff.test.ts`, same name |
+| TestDiff | test_solution_roles_outside_the_model_are_unmanaged | `security/diff.test.ts`, same name |
+| TestReadServer | test_normalises_roles_privileges_and_levels | `security/diff.test.ts`, same name |
+| TestApply | test_batches_group_grants_of_one_role | `security/apply.test.ts`, same name |
+| TestApply | test_create_sets_the_exact_privilege_set | `security/apply.test.ts`, same name |
+| TestApply | test_grant_and_revoke_calls | `security/apply.test.ts`, same name |
+| TestApply | test_stale_plan_is_refused | `security/apply.test.ts`, same name |
+| TestDevGuard | test_stage_must_be_dev | `security/apply.test.ts`, same name |
+| TestDevGuard | test_same_url_as_uat | `security/apply.test.ts`, same name |
+| TestDevGuard | test_managed_solution_is_refused | `security/apply.test.ts`, same name |
+| TestSharedBlock | test_shared_code_is_identical | not ported: the domains share src/core instead of copies |
+| TestFailures | test_missing_plan_file | `security/validate.test.ts`, same name |
+| TestFailures | test_value_of_the_wrong_type_is_reported_by_the_schema | `security/validate.test.ts`, same name |
+| TestHook | test_ignores_other_files | `hook.test.ts`, same name |
+| TestHook | test_blocks_invalid_model | `hook.test.ts`, same name |
+| TestAdopt | test_adopted_file_plans_empty | `security/apply.test.ts`, same name |
+| TestAdopt | test_refuses_to_overwrite | `security/apply.test.ts`, same name |
+
+## dvac-security-docs
+
+| Python class | Python test | dvac |
+|---|---|---|
+| TestDocument | test_example_is_up_to_date | `security/doc.test.ts`, same name |
+| TestDocument | test_deterministic | `security/doc.test.ts`, same name |
+| TestDocument | test_summary | `security/doc.test.ts`, same name |
+| TestDocument | test_matrix | `security/doc.test.ts`, same name |
+| TestDocument | test_role_diagram | `security/doc.test.ts`, same name |
+| TestDocument | test_role_grid | `security/doc.test.ts`, same name |
+| TestDocument | test_empty_role | `security/doc.test.ts`, same name |
+| TestDocument | test_file_path_finds_model | `security/doc.test.ts`, same name |
+| TestFilters | test_roles_filter | `security/doc.test.ts`, same name |
+| TestFilters | test_unknown_role_is_an_error | `security/doc.test.ts`, same name |
+| TestFilters | test_tables_filter | `security/doc.test.ts`, same name |
+| TestModel | test_invalid_model_is_refused | `security/doc.test.ts`, same name |
+| TestModel | test_no_model | `security/doc.test.ts`, same name |
+| TestModel | test_no_role | `security/doc.test.ts`, same name |
+| TestOutput | test_write_then_check | `security/doc.test.ts`, same name |
+| TestOutput | test_check_needs_out | `security/doc.test.ts`, same name |
+
+## dvac-security-solution
+
+| Python class | Python test | dvac |
+|---|---|---|
+| TestImport | test_diff_shows_lines_that_look_like_a_header | `security/solution.test.ts`, same name |
+| TestImport | test_value_of_the_wrong_type_is_a_model_error | `security/solution.test.ts`, same name |
+| TestImport | test_invalid_xml_names_the_file | `security/solution.test.ts`, same name |
+| TestImport | test_solution_without_manifest_is_refused | `security/solution.test.ts`, same name |
+| TestImport | test_invalid_yaml_is_an_error_status | `security/solution.test.ts`, same name |
+| TestImport | test_samples_already_match | `security/solution.test.ts`, same name |
+| TestImport | test_import_into_empty_model | `security/solution.test.ts`, same name |
+| TestImport | test_level_change_keeps_the_layout | `security/solution.test.ts`, same name |
+| TestImport | test_model_only_privilege_is_kept | `security/solution.test.ts`, same name |
+| TestImport | test_new_privilege_on_a_known_table | `security/solution.test.ts`, same name |
+| TestImport | test_roles_filter | `security/solution.test.ts`, same name |
+| TestImport | test_not_an_unpacked_solution | `security/solution.test.ts`, same name |
+| TestCompare | test_samples_are_in_sync | `security/solution.test.ts`, same name |
+| TestCompare | test_differences_by_section | `security/solution.test.ts`, same name |
+| TestCompare | test_role_only_on_one_side | `security/solution.test.ts`, same name |
+| TestCompare | test_table_outside_the_solution_is_not_guessed | `security/solution.test.ts`, same name |
+| TestCompare | test_no_model | `security/solution.test.ts`, same name |
+| TestOptionalRoleFields | test_undeclared_and_different | `security/solution.test.ts`, same name |
+| TestOptionalRoleFields | test_not_carried_keeps_the_file | `security/solution.test.ts`, same name |
+| TestSolutionReadOnly | test_no_subcommand_touches_the_solution | `security/solution.test.ts`, same name |
+| TestSolutionReadOnly | test_model_inside_the_solution_is_refused | `security/solution.test.ts`, same name |

@@ -1,5 +1,6 @@
 /** Helpers shared by the tests: samples, temporary models, captured output. */
 import * as assert from 'node:assert/strict';
+import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -11,11 +12,24 @@ import { loads } from '../src/core/json.ts';
 import type { Dict } from '../src/core/python.ts';
 
 export const CLI = path.resolve(fileURLToPath(import.meta.url), '..', '..');
-const SKILLS = path.join(CLI, '..', 'plugins', 'dataverse-metadata-as-code', 'skills');
-export const SAMPLES = path.join(SKILLS, 'dvac-metadata', 'references', 'samples');
-export const PLUGIN_SCHEMAS = path.join(SKILLS, 'dvac-metadata', 'references', 'schemas');
-export const ERD_EXAMPLE = path.join(SKILLS, 'dvac-metadata-docs', 'references', 'examples', 'data-model.md');
-export const SOLUTION_FIXTURE = path.join(SKILLS, 'dvac-metadata-solution', 'tests', 'fixtures', 'prfx_crm_Core');
+export type DomainName = 'metadata' | 'security';
+export const DOMAINS: readonly DomainName[] = ['metadata', 'security'];
+
+/** The files of a plugin that both versions use. */
+export function pluginFiles(domain: DomainName) {
+  const skills = path.join(CLI, '..', 'plugins', `dataverse-${domain}-as-code`, 'skills');
+  const skill = path.join(skills, `dvac-${domain}`);
+  return {
+    skills,
+    samples: path.join(skill, 'references', 'samples'),
+    schemas: path.join(skill, 'references', 'schemas'),
+    examples: path.join(skills, `dvac-${domain}-docs`, 'references', 'examples'),
+    solution: path.join(skills, `dvac-${domain}-solution`, 'tests', 'fixtures', 'prfx_crm_Core'),
+  };
+}
+export const SAMPLES = pluginFiles('metadata').samples;
+export const ERD_EXAMPLE = path.join(pluginFiles('metadata').examples, 'data-model.md');
+export const SOLUTION_FIXTURE = pluginFiles('metadata').solution;
 
 export const ORDER = 'tables/prfx_crm_Order.dv.metadata.yaml';
 export const CUSTOMER = 'tables/prfx_crm_Customer.dv.metadata.yaml';
@@ -39,21 +53,23 @@ export function editFile(root: string, file: string, before: string, after: stri
   fs.writeFileSync(target, text.replace(before, () => after));
 }
 
-/** The samples copied in `<tmp>/dataverse/metadata`. */
+/** The samples of a domain copied in `<tmp>/dataverse/<domain>`. */
 export class SampleModel {
   readonly root: string;
   readonly dir: string;
-  constructor(t: TestContext) {
+  private readonly samples: string;
+  constructor(t: TestContext, domain: DomainName = 'metadata') {
     this.root = tempDir(t);
-    this.dir = path.join(this.root, 'dataverse', 'metadata');
-    copyDir(SAMPLES, this.dir);
+    this.dir = path.join(this.root, 'dataverse', domain);
+    this.samples = pluginFiles(domain).samples;
+    copyDir(this.samples, this.dir);
   }
   edit(file: string, before: string, after: string): void {
     editFile(this.dir, file, before, after);
   }
   reset(): void {
     fs.rmSync(this.dir, { recursive: true });
-    copyDir(SAMPLES, this.dir);
+    copyDir(this.samples, this.dir);
   }
 }
 
@@ -107,6 +123,23 @@ export function fakeHttp(answer: (request: HttpRequest) => Partial<HttpResponse>
     },
   };
 }
+
+/** Every file below a folder. */
+export const filesOf = (folder: string): string[] =>
+  fs.readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name)).sort();
+
+/** Name and text of every file below a folder. */
+export const snapshot = (folder: string): string[][] => filesOf(folder).map((f) => [f, fs.readFileSync(f, 'utf8')]);
+
+/** sha256 and mtime of every file below a folder. */
+export const digest = (folder: string): unknown[] =>
+  filesOf(folder).map((f) => [
+    f, crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'), fs.statSync(f, { bigint: true }).mtimeNs,
+  ]);
+
+export const includes = (text: string, part: string): void => { assert.ok(text.includes(part), `${part}\nnot in:\n${text}`); };
+export const excludes = (text: string, part: string): void => { assert.ok(!text.includes(part), `${part}\nis in:\n${text}`); };
 
 /** A JSON text as a mapping of Python values. */
 export const json = (value: unknown): Dict => loads(JSON.stringify(value)) as Dict;

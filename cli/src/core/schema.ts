@@ -6,7 +6,7 @@
  * schema can't silently check less than it says.
  */
 import {
-  PyFloat, compareText, findKey, get, isDict, isNumber, length, numericCompare, repr, sortText, str, typeName,
+  PyFloat, compareText, findKey, get, isDict, isNumber, length, numericCompare, repr, sortBy, str, typeName,
 } from './python.ts';
 import type { Dict, Value } from './python.ts';
 
@@ -127,20 +127,19 @@ export class Schema {
       case 'properties':
         if (!isDict(v)) return;
         for (const [name, sub] of rule as Dict) {
-          if (v.has(name)) yield* this.check(v.get(name) ?? null, sub, [...path, str(name)]);
+          if (v.has(name)) yield* this.check(v.get(name) ?? null, sub, [...path, ...step(name)]);
         }
         return;
       case 'additionalProperties': {
         if (!isDict(v)) return;
         const known = schema.get('properties');
-        const extras = [...v.keys()].map(String).filter((k) => !(isDict(known) && known.has(k)));
+        const extras = sortBy([...v.keys()].filter((k) => !(isDict(known) && known.has(k))), str);
         if (rule === false) {
           if (extras.length) {
-            const names = sortText(extras).map(repr).join(', ');
             const verb = extras.length === 1 ? 'was' : 'were';
-            yield error(`Additional properties are not allowed (${names} ${verb} unexpected)`);
+            yield error(`Additional properties are not allowed (${extras.map(repr).join(', ')} ${verb} unexpected)`);
           }
-        } else for (const name of extras) yield* this.check(v.get(name) ?? null, rule, [...path, name]);
+        } else for (const name of extras) yield* this.check(v.get(name) ?? null, rule, [...path, ...step(name)]);
         return;
       }
       case 'propertyNames':
@@ -216,6 +215,9 @@ export class Schema {
     }
   }
 }
+
+/** The path step of a property; as in the reference validator, none for a null name. */
+const step = (name: Value): string[] => (name === null ? [] : [str(name)]);
 
 function comparePaths(a: (string | number)[], b: (string | number)[]): number {
   for (let i = 0; i < Math.min(a.length, b.length); i++) {

@@ -7,8 +7,9 @@ import { parseArgs } from '../../src/core/args.ts';
 import { tokenAccount } from '../../src/core/az.ts';
 import { ExitError, GuardError } from '../../src/core/errors.ts';
 import { commandLine, printFailure, printStatus } from '../../src/core/output.ts';
-import { metadata, planCommand } from '../../src/metadata/commands.ts';
-import { planExitCode } from '../../src/metadata/plan.ts';
+import { planExitCode } from '../../src/core/plan.ts';
+import { planCommand } from '../../src/core/reconcile.ts';
+import { metadata, tool } from '../../src/metadata/commands.ts';
 import { SampleModel, capture, cleanEnv, fakeHttp, json } from '../support.ts';
 
 const windows = process.platform === 'win32';
@@ -75,6 +76,7 @@ describe('dvac-metadata TestRuntime', () => {
     const plan = (...options: string[]) =>
       capture(() =>
         planCommand(
+          tool,
           parseArgs('plan', spec, [model.dir, '--out', file, '--env-url', url, '--stage', 'dev', ...options]),
           (env) =>
             new Api(env, {

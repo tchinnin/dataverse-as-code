@@ -12,12 +12,14 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { parseArgs } from 'node:util';
-import { CLI, SAMPLES, copyDir, editFile } from '../support.ts';
-import { compareCorpus } from './corpus.ts';
+import { CLI, DOMAINS, copyDir, editFile, pluginFiles } from '../support.ts';
+import type { DomainName } from '../support.ts';
+import { compareCorpus, firstDifference } from './corpus.ts';
 import { PYTHON, asDvac, pythonCommand } from './python.ts';
 import { DEFAULT_ACCOUNTS, SCENARIOS } from './scenarios.ts';
 import type { Scenario } from './scenarios.ts';
-import { FakeDataverse } from './server.ts';
+import { FakeDataverse, withStandardTables } from './server.ts';
+import type { State } from './server.ts';
 
 const HERE = import.meta.dirname;
 const DVAC = path.join(CLI, 'dist', 'dvac.mjs');
@@ -33,7 +35,7 @@ const comparablePlan = (text: string): string =>
 
 /** doctor checks the runtime of the tool: Python and its packages, or Node.js. */
 const comparableDoctor = (text: string): string =>
-  text.replace(/^(?:dv_metadata|dvac metadata) doctor$/m, 'doctor').replace(/^ {2}✓ (?:Python|pyyaml|jsonschema|Node\.js) .*\n/gm, '');
+  text.replace(/^(?:dv_|dvac )(?:metadata|security) doctor$/m, 'doctor').replace(/^ {2}✓ (?:Python|pyyaml|jsonschema|Node\.js) .*\n/gm, '');
 
 const temporary = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dvac-equivalence-')));
 const bin = path.join(temporary, 'bin');
@@ -126,14 +128,15 @@ async function removeDir(folder: string): Promise<void> {
 
 /** Everything that can be observed of a scenario, step by step. */
 async function observe(
-  { work, server }: Worker, version: Version, scenario: Pick<Scenario, 'run'>, state: FakeDataverse['state'] | null,
+  { work, server }: Worker, version: Version, { domain = 'metadata', run: play }: Pick<Scenario, 'domain' | 'run'>, state: State | null,
 ): Promise<{ steps: Step[]; requests: number }> {
   // The same path for both versions: it appears in the plan and in the output.
   const root = path.join(work, 'project');
-  const model = path.join(root, 'dataverse', 'metadata');
+  const model = path.join(root, 'dataverse', domain);
+  const plan = path.join(root, `.dv-${domain}`, 'plan.json');
   const waits = path.join(work, 'waits.log');
   await removeDir(root);
-  copyDir(SAMPLES, model);
+  copyDir(pluginFiles(domain).samples, model);
   fs.mkdirSync(path.join(root, '.git'));
   server.reset(state);
   fs.writeFileSync(path.join(root, '.env.dev'), `ENVIRONMENT_STAGE=dev\nDATAVERSE_URL=${server.url}\n`);
@@ -145,10 +148,10 @@ async function observe(
     fs.writeFileSync(waits, '');
     server.log = [];
     const words = command.split(' ').map((word) =>
-      word.replace('<model>', model).replace('<plan>', path.join(root, '.dv-metadata', 'plan.json')).replace('<url>', server.url),
+      word.replace('<model>', model).replace('<plan>', plan).replace('<url>', server.url),
     );
     const [file, args] = version === 'python'
-      ? [PYTHON, pythonCommand(words)]
+      ? [PYTHON, pythonCommand(words, input)]
       : [process.execPath, ['--import', new URL('no-wait/preload.mjs', import.meta.url).href, DVAC, ...words]];
     const { code, out, err } = await execute(file, args, root, env, input);
     const newlines = (text: string): string => text.replaceAll('\r\n', '\n');
@@ -163,15 +166,15 @@ async function observe(
       files: Object.fromEntries(
         fs.readdirSync(root, { recursive: true, encoding: 'utf8' }).sort()
           .filter((f) => fs.statSync(path.join(root, f)).isFile())
-          .map((f) => [f, comparablePlan(fs.readFileSync(path.join(root, f), 'utf8')).split('\n')]),
+          .map((f) => [f, asDvac(comparablePlan(fs.readFileSync(path.join(root, f), 'utf8'))).split('\n')]),
       ),
     });
   };
-  await scenario.run({
-    root, server, env, run,
+  await play({
+    root, model, server, env, run,
     planAndApply: async () => {
-      await run('metadata plan <model>');
-      await run('metadata apply <model> --plan-file <plan>');
+      await run(`${domain} plan <model>`);
+      await run(`${domain} apply <model> --plan-file <plan>`);
     },
     edit: (file, before, after) => { editFile(model, file, before, after); },
     write: (file, text) => { fs.writeFileSync(path.join(model, file), text); },
@@ -181,33 +184,20 @@ async function observe(
   return { steps, requests };
 }
 
-function firstDifference(a: unknown, b: unknown, at = ''): string | null {
-  if (JSON.stringify(a) === JSON.stringify(b)) return null;
-  if (a && b && typeof a === 'object' && typeof b === 'object') {
-    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
-      const found = firstDifference((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key], `${at}/${key}`);
-      if (found) return found;
-    }
-  }
-  return `${at}\n    python: ${JSON.stringify(a)}\n    dvac  : ${JSON.stringify(b)}`;
-}
-
 /** A plan of the other version is refused, both ways. */
-async function crossVersions(worker: Worker): Promise<string | null> {
-  const plan = 'metadata plan <model>';
-  const apply = 'metadata apply <model> --plan-file <plan>';
-  const root = path.join(worker.work, 'project');
+async function crossVersions(worker: Worker, domain: DomainName, state: State | null): Promise<string | null> {
+  const folder = path.join(worker.work, 'project', `.dv-${domain}`);
   const saved = path.join(worker.work, 'plan.json');
   for (const [first, second] of [['python', 'dvac'], ['dvac', 'python']] as const) {
-    await observe(worker, first, { run: async (w) => {
-      await w.run(plan);
-      fs.copyFileSync(path.join(root, '.dv-metadata', 'plan.json'), saved);
-    } }, null);
-    const { steps } = await observe(worker, second, { run: async (w) => {
-      fs.mkdirSync(path.join(root, '.dv-metadata'));
-      fs.copyFileSync(saved, path.join(root, '.dv-metadata', 'plan.json'));
-      await w.run(apply);
-    } }, null);
+    await observe(worker, first, { domain, run: async (w) => {
+      await w.run(`${domain} plan <model>`);
+      fs.copyFileSync(path.join(folder, 'plan.json'), saved);
+    } }, state);
+    const { steps } = await observe(worker, second, { domain, run: async (w) => {
+      fs.mkdirSync(folder);
+      fs.copyFileSync(saved, path.join(folder, 'plan.json'));
+      await w.run(`${domain} apply <model> --plan-file <plan>`);
+    } }, state);
     const [step] = steps;
     if (!step || step.code !== 1 || !step.out.includes('STATUS: stale-plan') || step.requests.length) {
       return `${second} doesn't refuse a plan of ${first}: ${JSON.stringify(step?.out)}`;
@@ -227,20 +217,32 @@ const workers: Worker[] = [];
 try {
   const first = await startWorker('worker-0');
   workers.push(first);
-  await observe(first, 'python', { run: (w) => w.planAndApply() }, null);
-  const applied = structuredClone(first.server.state);
-  if (applied.tables.length !== 2) throw new Error('the samples were not applied by the Python tool');
+  const applySamples = async (domain: DomainName, state: State | null): Promise<State> => {
+    await observe(first, 'python', { domain, run: (w) => w.planAndApply() }, state);
+    return structuredClone(first.server.state);
+  };
+  const schema = await applySamples('metadata', null);
+  const withRoles = await applySamples('security', withStandardTables(schema));
+  if (schema.tables.length !== 2 || withRoles.roles.length !== 2) throw new Error('the samples were not applied by the Python tool');
+  /** What a scenario starts from: the roles need the tables of the metadata samples. */
+  const states: Record<DomainName, Record<'empty' | 'applied', State | null>> = {
+    metadata: { empty: null, applied: schema }, security: { empty: withStandardTables(schema), applied: withRoles },
+  };
 
   const tasks: ((worker: Worker) => Promise<void>)[] = SCENARIOS.filter((s) => s.name.includes(options.only)).map((scenario) =>
     async (worker) => {
-      const state = scenario.applied ? applied : null;
+      const state = states[scenario.domain ?? 'metadata'][scenario.applied ? 'applied' : 'empty'];
       const python = await observe(worker, 'python', scenario, state);
       const dvac = await observe(worker, 'dvac', scenario, state);
       report(scenario.name, firstDifference(python.steps, dvac.steps), ` (${dvac.steps.length} commands, ${dvac.requests} requests)`);
       if (options.verbose) for (const step of dvac.steps) console.log(summary(step));
     });
   if (!options.only) {
-    tasks.push(async (worker) => { report('a plan of the other version is refused', await crossVersions(worker)); });
+    for (const domain of DOMAINS) {
+      tasks.push(async (worker) => {
+        report(`${domain}: a plan of the other version is refused`, await crossVersions(worker, domain, states[domain].empty));
+      });
+    }
     tasks.unshift(async () => {
       const corpus = await compareCorpus(Number(options.seed), Number(options.count));
       for (const [kind, count] of Object.entries(corpus)) report(`${count} random inputs: ${kind}`, null);

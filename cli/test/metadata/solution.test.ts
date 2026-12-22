@@ -1,15 +1,15 @@
 import * as assert from 'node:assert/strict';
-import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { beforeEach, describe, test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { dict, get, item } from '../../src/core/python.ts';
 import type { Dict } from '../../src/core/python.ts';
-import { loadYamlFile } from '../../src/metadata/model.ts';
+import { loadYamlFile } from '../../src/core/model.ts';
 import { validateModel } from '../../src/metadata/validate.ts';
 import {
-  CHOICES, CUSTOMER, META, ORDER, SAMPLES, SOLUTION_FIXTURE, copyDir, dvac, editFile, tempDir,
+  CHOICES, CUSTOMER, META, ORDER, SAMPLES, SOLUTION_FIXTURE, copyDir, digest, dvac, editFile, excludes, includes,
+  snapshot as snapshotOf, tempDir,
 } from '../support.ts';
 
 const ORDER_XML = 'Entities/prfx_crm_Order/Entity.xml';
@@ -32,20 +32,7 @@ const importInto = (options: string[] = [], solutions = [solution]) =>
 const compare = (...options: string[]) => dvac('metadata', 'compare', solution, '--model', model, ...options);
 const read = (file: string): string => fs.readFileSync(path.join(model, file), 'utf8');
 const columnsOf = (file: string): Dict => item(loadYamlFile(path.join(model, file)), 'columns') as Dict;
-const includes = (text: string, part: string): void => { assert.ok(text.includes(part), `${part}\nnot in:\n${text}`); };
-const excludes = (text: string, part: string): void => { assert.ok(!text.includes(part), `${part}\nis in:\n${text}`); };
-
-function filesOf(folder: string): string[] {
-  return fs.readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name)).sort();
-}
-const snapshot = (): string[][] => filesOf(model).map((f) => [f, fs.readFileSync(f, 'utf8')]);
-/** sha256 and mtime of every file below a folder. */
-const digest = (folder: string): unknown[] =>
-  filesOf(folder).map((f) => [
-    f, crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'),
-    fs.statSync(f, { bigint: true }).mtimeNs,
-  ]);
+const snapshot = (): string[][] => snapshotOf(model);
 
 const addAttribute = (xml: string, folder = solution): void => { editFile(folder, ORDER_XML, '      </attributes>', `${xml}\n      </attributes>`); };
 const attribute = (name: string, type: string, label: string, body = ''): string =>
@@ -127,6 +114,15 @@ describe('dvac-metadata-solution TestAlign', () => {
     for (const { code, out } of [await importInto(), await compare()]) {
       assert.equal(code, 1);
       assert.match(out, /STATUS: error\nREASON: .*Solution\.xml is not valid XML: /);
+    }
+  });
+
+  test('test_solution_without_manifest_is_refused', async () => {
+    withSamples();
+    fs.writeFileSync(path.join(solution, 'Other', 'Solution.xml'), '<ImportExportXml />');
+    for (const { code, out } of [await importInto(), await compare()]) {
+      assert.equal(code, 1);
+      includes(out, 'no <SolutionManifest> in Other/Solution.xml — not an unpacked solution');
     }
   });
 

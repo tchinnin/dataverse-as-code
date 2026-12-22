@@ -7,8 +7,7 @@ import type { Dict } from '../../src/core/python.ts';
 import { Applier, makeLabel } from '../../src/metadata/apply.ts';
 import { diff, languageBlocks } from '../../src/metadata/diff.ts';
 import { loadModel } from '../../src/metadata/model.ts';
-import { canonical } from '../../src/metadata/plan.ts';
-import type { Plan } from '../../src/metadata/plan.ts';
+import { canonical } from '../../src/core/plan.ts';
 import { validateModel } from '../../src/metadata/validate.ts';
 import { CHOICES, META, ORDER, SampleModel } from '../support.ts';
 import { columnOf, fakeApplyApi, label, mirrorServer, serverTable, tableOf } from './support.ts';
@@ -92,7 +91,7 @@ describe('dvac-metadata TestLocalization', () => {
     assert.deepEqual(actions[0]?.changes, { label: [label('Ordre', 1036), label('Commande', 1036)] });
     // A saved plan (JSON, string keys) still matches the fresh one.
     const plan = { env_url: 'u', solution: 's', actions, blocked: [] };
-    assert.equal(canonical(loads(dumps(plan)) as Dict), canonical(plan as unknown as Plan));
+    assert.equal(canonical(loads(dumps(plan)) as Dict), canonical(plan));
   });
 
   test('test_payloads_write_every_language', async () => {
