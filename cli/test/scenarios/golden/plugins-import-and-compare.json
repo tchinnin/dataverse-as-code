@@ -523,7 +523,7 @@
    "Written: 2 file(s). Next: plan.",
    "",
    "STATUS: written",
-   "NEXT (only after the user confirms): npx --no-install dvac plugins plan <root>",
+   "NEXT (only after the user confirms): npx --no-install dvac plugins plan .",
    ""
   ],
   "err": [

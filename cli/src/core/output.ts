@@ -111,8 +111,8 @@ function shellQuote(arg: string): string {
 function shownPath(arg: string): string {
   if (!path.isAbsolute(arg)) return arg;
   const relative = path.relative(process.cwd(), arg);
-  const inside = relative && !relative.startsWith('..') && !path.isAbsolute(relative);
-  return (inside ? relative : arg).replaceAll(path.sep, '/');
+  const inside = !relative.startsWith('..') && !path.isAbsolute(relative);
+  return (inside ? relative || '.' : arg).replaceAll(path.sep, '/');
 }
 
 /** The exact command to type, for the NEXT line: the version the project pins, never a download. */
