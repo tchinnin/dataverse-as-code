@@ -15,16 +15,15 @@ export const CLI = path.resolve(fileURLToPath(import.meta.url), '..', '..');
 export type DomainName = 'metadata' | 'security' | 'plugins' | 'data';
 export const DOMAINS: readonly DomainName[] = ['metadata', 'security', 'plugins', 'data'];
 
-/** The files of a plugin that both versions use. */
+/** The samples and examples of the skills, and the unpacked solution that matches them. */
 export function pluginFiles(domain: DomainName) {
   const skills = path.join(CLI, '..', 'plugins', `dataverse-${domain}-as-code`, 'skills');
   const skill = path.join(skills, `dvac-${domain}`);
   return {
     skills,
     samples: path.join(skill, 'references', 'samples'),
-    schemas: path.join(skill, 'references', 'schemas'),
     examples: path.join(skills, `dvac-${domain}-docs`, 'references', 'examples'),
-    solution: path.join(skills, `dvac-${domain}-solution`, 'tests', 'fixtures', 'prfx_crm_Core'),
+    solution: path.join(CLI, 'test', 'fixtures', domain, 'prfx_crm_Core'),
   };
 }
 export const SAMPLES = pluginFiles('metadata').samples;

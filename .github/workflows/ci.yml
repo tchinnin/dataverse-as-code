@@ -26,8 +26,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -36,14 +36,12 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - name: Every Python test has its equivalent
-        run: npm run test-map -- --check
       - run: npm run build
       - name: Install the package in an empty folder
         run: npm run test:package
 
-  equivalence:
-    name: same behaviour as Python
+  scenarios:
+    name: recorded scenarios
     strategy:
       fail-fast: false
       matrix:
@@ -51,16 +49,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: cli/package-lock.json
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-      - run: python -m pip install -r test/equivalence/requirements.txt
       - run: npm ci
       - run: npm run build
-      - run: npm run equivalence -- --count 200
+      - run: npm run scenarios

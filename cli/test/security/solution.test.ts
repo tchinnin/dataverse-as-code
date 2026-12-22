@@ -184,7 +184,7 @@ describe('dvac-security-solution TestCompare', () => {
     includes(out, '- role Order Clerk: prfx_crm_customer.write: user');
     includes(out, 'STATUS: drift');
     includes(out, 'REASON: 3 difference(s)');
-    assert.match(out, /NEXT \(only after the user confirms\): dvac security import /);
+    assert.match(out, /NEXT \(only after the user confirms\): npx --no-install dvac security import /);
     assert.equal((await compare('--detailed-exitcode')).code, 2);
   });
 

@@ -1,7 +1,7 @@
 /** `dvac security`: doctor, validate, plan, apply, adopt, doc, import, compare. */
 import * as path from 'node:path';
 import type { Domain } from '../core/command.ts';
-import { DEV_ENV_OPTIONS } from '../core/command.ts';
+import { ENV_OPTIONS } from '../core/command.ts';
 import { writeOrCheck } from '../core/doc.ts';
 import { connect, folderTool, reconcileCommands } from '../core/reconcile.ts';
 import { folderSolutionTool, solutionCommands, splitNames } from '../core/solution.ts';
@@ -21,7 +21,7 @@ import { validateModel, validatePath } from './validate.ts';
 export const tool = folderTool<Model, ServerState, Action, Blocked, Unmanaged>({
   domain: 'security',
   debugVariable: 'DV_SECURITY_DEBUG',
-  planVersion: 2, // 1 was the last one of dv_security.py
+  planVersion: 2,
   metaFile: META_FILE,
   files: (dir) => [path.join(dir, META_FILE), ...roleFiles(dir)],
   validate: validateModel,
@@ -54,7 +54,7 @@ export const security: Domain = {
         ],
         options: [
           { flag: '--out', type: 'text', help: `role file (default <model>/${ROLES_DIR}/<slug>${EXT})` },
-          ...DEV_ENV_OPTIONS,
+          ...ENV_OPTIONS,
         ],
       },
       run: (args) => adoptCommand(args, connect(tool)),

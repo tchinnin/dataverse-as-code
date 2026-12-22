@@ -86,7 +86,7 @@ describe('dvac-metadata TestValidate', () => {
     model.edit(
       ORDER, '    cascade: restrict',
       '    cascade: parental\n  prfx_OwnerCustomerId:\n    label: Owner\n    type: lookup\n' +
-        '    target: prfx_crm_Customer\n    description: Owner.\n    cascade: {delete: restrict, share: active}',
+        '    target: prfx_crm_Customer\n    cascade: {delete: restrict, share: active}',
     );
     includes(errors(), 'only one parental relationship');
   });

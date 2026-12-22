@@ -1,7 +1,7 @@
 /** What the environment holds for the tables of a model: columns, keys, rows, references, and the
  * business logic that a bypass skips. */
 import type { Api } from '../core/api.ts';
-import { quote } from '../core/api.ts';
+import { quote, odataText } from '../core/api.ts';
 import { ApiError } from '../core/errors.ts';
 import { compareText, elements, equal, get, isDict, item, lower, sortText, str, truthy } from '../core/python.ts';
 import type { Dict, Value } from '../core/python.ts';
@@ -116,7 +116,7 @@ export async function readTable(api: ServerApi, table: string, known: ServerStat
   const found = known.get(table);
   if (found !== undefined) return found;
   const raw = await api.getOrNull(
-    `EntityDefinitions(LogicalName='${table}')?$select=LogicalName,EntitySetName,PrimaryIdAttribute` +
+    `EntityDefinitions(LogicalName=${odataText(table)})?$select=LogicalName,EntitySetName,PrimaryIdAttribute` +
       '&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),' +
       'Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),' +
       'ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName)',
@@ -212,7 +212,7 @@ async function readRows(api: ServerApi, info: TableInfo, spec: TableSpec): Promi
 
 async function readStates(api: ServerApi, table: string): Promise<States | null> {
   const raw = await api.get(
-    `EntityDefinitions(LogicalName='${table}')/Attributes(LogicalName='statecode')` +
+    `EntityDefinitions(LogicalName=${odataText(table)})/Attributes(LogicalName='statecode')` +
       '/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet',
   );
   const options = elements(get(orEmpty(get(raw, 'OptionSet')), 'Options'))
@@ -226,7 +226,7 @@ async function readStates(api: ServerApi, table: string): Promise<States | null>
 /** Custom relationships through which a delete reaches the rows of other tables. */
 async function deleteCascades(api: ServerApi, table: string): Promise<Cascade[]> {
   const relations = await api.getAll(
-    `EntityDefinitions(LogicalName='${table}')/OneToManyRelationships` +
+    `EntityDefinitions(LogicalName=${odataText(table)})/OneToManyRelationships` +
       '?$select=ReferencingEntity,ReferencingAttribute,CascadeConfiguration,IsCustomRelationship',
   );
   return relations.flatMap((relation): Cascade[] => {
@@ -245,7 +245,7 @@ async function bypassedLogic(api: ServerApi, table: string, modes: readonly stri
     const steps = await api.getAll(
       'sdkmessageprocessingsteps?$select=name,mode,stage' +
         '&$filter=statecode eq 0 and customizationlevel eq 1' +
-        ` and sdkmessagefilterid/primaryobjecttypecode eq '${table}'` +
+        ` and sdkmessagefilterid/primaryobjecttypecode eq ${odataText(table)}` +
         '&$expand=sdkmessageid($select=name)',
     );
     logic.steps = steps.map((s) => ({
@@ -256,7 +256,7 @@ async function bypassedLogic(api: ServerApi, table: string, modes: readonly stri
     })).filter((s) => STEP_MESSAGES.includes(s.message) && modes.includes(s.mode))
       .sort((a, b) => compareText(a.mode, b.mode) || compareText(a.message, b.message) || compareText(a.name, b.name));
     const workflows = await api.getAll(
-      `workflows?$select=name,mode&$filter=primaryentity eq '${table}' and category eq 0 and type eq 1 and statecode eq 1`,
+      `workflows?$select=name,mode&$filter=primaryentity eq ${odataText(table)} and category eq 0 and type eq 1 and statecode eq 1`,
     );
     logic.workflows = workflows
       .map((w) => ({ name: str(item(w, 'name')), mode: equal(get(w, 'mode'), 1) ? 'sync' : 'async' }))
@@ -265,7 +265,7 @@ async function bypassedLogic(api: ServerApi, table: string, modes: readonly stri
   }
   if (modes.includes('flows')) {
     try {
-      const triggers = await api.getAll(`callbackregistrations?$select=name&$filter=entityname eq '${table}'`);
+      const triggers = await api.getAll(`callbackregistrations?$select=name&$filter=entityname eq ${odataText(table)}`);
       logic.flows = sortText(new Set(triggers.map((t) => (truthy(get(t, 'name')) ? str(get(t, 'name')) : '?'))));
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
@@ -282,7 +282,7 @@ export const skipsCustomLogic = ({ bypass }: Pick<TableSpec, 'bypass'>): boolean
 export async function hasBypassPrivilege(api: Pick<Api, 'get'>, userId: string): Promise<boolean | null> {
   try {
     const answer = await api.get(
-      `systemusers(${userId})/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='${BYPASS_PRIVILEGE}')`,
+      `systemusers(${userId})/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName=${odataText(BYPASS_PRIVILEGE)})`,
     );
     return truthy(get(answer, 'RolePrivileges'));
   } catch (error) {

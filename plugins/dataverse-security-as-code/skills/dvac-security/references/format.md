@@ -1,6 +1,6 @@
 # Model format — `*.dv.security.yaml`
 
-The JSON Schemas in [`schemas/`](schemas/) are the formal definition. This page explains each attribute. Annotated samples are in [`samples/`](samples/).
+The JSON Schemas in [`schemas/`](https://github.com/tchinnin/dataverse-as-code/tree/main/cli/schemas/security) are the formal definition. This page explains each attribute. Annotated samples are in [`samples/`](samples/).
 
 ## Files
 
@@ -19,7 +19,7 @@ dataverse/security/
 | Key | Required | Meaning |
 |---|---|---|
 | `version` | yes | Format version, `"1.0"` |
-| `solution` | yes | Unique name of the unmanaged solution in dev. Every role of the model is added to it (component type 20). |
+| `solution` | yes | Unique name of the unmanaged solution. Every role of the model is added to it (component type 20). |
 
 ## Role file
 
@@ -62,9 +62,9 @@ Each privilege accepts only some levels (its `canbebasic`, `canbelocal`, `canbed
 
 ## A complete privilege set
 
-A role file lists **every** privilege the role holds. Anything else the role holds in dev is planned as `- revoke`. Consequences:
+A role file lists **every** privilege the role holds. Anything else the role holds in the environment is planned as `- revoke`. Consequences:
 
-- To bring an existing role under the model, run `dv_security.py adopt <model-dir> "<role name>"`: it writes the role file with every privilege the role holds (read-only on the server), so the next plan is empty. Then make your change.
+- To bring an existing role under the model, run `npx --no-install dvac security adopt <model-dir> "<role name>"`: it writes the role file with every privilege the role holds (read-only on the server), so the next plan is empty. Then make your change.
 - A new role is created with exactly the listed privileges (`ReplacePrivilegesRole`), so the default privileges Dataverse gives a new role are not kept unless listed.
 - To open a model-driven app, users usually need privileges on system tables besides the project's own. The official skill `dataverse:dv-security` owns that list; write them in the role file like any other privilege.
 - The same privilege may not be declared twice (for example `account.read` in `tables` and `prvReadAccount` in `privileges`): the plan blocks it.
@@ -72,6 +72,6 @@ A role file lists **every** privilege the role holds. Anything else the role hol
 
 ## Identity and renames
 
-The tool finds a role by its `name` in the root business unit and never writes its GUID in the model. Renaming a role in the YAML therefore plans a **new** role; the old one shows up as `? unmanaged`. To rename, rename the role in dev first (the role editor), then update the YAML so the plan is empty.
+The tool finds a role by its `name` in the root business unit and never writes its GUID in the model. Renaming a role in the YAML therefore plans a **new** role; the old one shows up as `? unmanaged`. To rename, rename the role in the environment first (the role editor), then update the YAML so the plan is empty.
 
 Roles in child business units are copies Dataverse maintains from the root role; the tool only reads and writes the root role.

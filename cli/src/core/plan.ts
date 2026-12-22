@@ -1,6 +1,8 @@
 /** The plan: computed from the model and the environment, shown to the user, saved, compared at apply. */
 import { ExitError } from './errors.ts';
-import { readText } from './files.ts';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { readText, writeNativeText } from './files.ts';
 import { dumps, loads } from './json.ts';
 import type { Json } from './json.ts';
 import type { Status } from './output.ts';
@@ -22,6 +24,7 @@ export type PlanHeader = {
   created: string;
   env_url: string;
   env_source: string;
+  env_stage: string | null;
   az_account: string;
 };
 
@@ -33,6 +36,10 @@ export type Plan<A, B, U> = PlanHeader & PlanDiff<A, B, U> & {
   double_confirmation: string[];
 };
 
+/** Where a plan was computed, as shown to the user. */
+export const environmentLabel = ({ env_url: url, env_stage: stage, env_source: source }: PlanHeader): string =>
+  `${url} (${stage === null ? '' : `${stage}, `}${source})`;
+
 /** What must not have changed between the plan and the apply. `target`: the field that says what
  * the plan is about. */
 export function canonical(plan: Dict | { [field: string]: Json }, target = 'solution'): string {
@@ -41,6 +48,15 @@ export function canonical(plan: Dict | { [field: string]: Json }, target = 'solu
   );
   // As read back from the plan file: a JSON key is text, and sorts differently from a number (LCIDs).
   return dumps(loads(dumps(compared, { defaultStr: true })), { sortKeys: true });
+}
+
+/** Saves a plan. In the folder of the tool, the plan stays out of git: it names the account and the
+ * environment. */
+export function writePlan(file: string, text: string, ownFolder: string | null): void {
+  writeNativeText(file, text);
+  if (ownFolder === null) return;
+  const ignore = path.join(ownFolder, '.gitignore');
+  if (!fs.existsSync(ignore)) writeNativeText(ignore, '# Plan files of dvac: local, never committed.\n*\n');
 }
 
 /** The saved plan of an apply. */

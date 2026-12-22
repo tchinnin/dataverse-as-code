@@ -1,0 +1,209 @@
+[
+ {
+  "command": "data validate <model>/typo",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: <root>/dataverse/data/typo does not exist",
+   "FIX: give the data folder, or a file in it",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   ".env.dev": [
+    "ENVIRONMENT_STAGE=dev",
+    "DATAVERSE_URL=<url>",
+    ""
+   ],
+   "dataverse/data/prfx_parameter.dv.data.yaml": [
+    "# Example only — table and column names follow one illustrative scheme; use your own.",
+    "# Base file: applied to every stage; prod/prfx_parameter.dv.data.yaml overrides some values.",
+    "table: prfx_parameter",
+    "key: prfx_code",
+    "deletion: deactivate                       # rows of this file that disappear are deactivated",
+    "delete_filter: \"prfx_origin eq 100000000\"  # only rows with this origin belong to the file",
+    "bypass: [sync]                             # custom synchronous plug-ins don't run during apply",
+    "rows:",
+    "  - prfx_code: MAX_RETRY",
+    "    prfx_value: \"3\"",
+    "    prfx_origin: 100000000",
+    "    prfx_regionid: {ref: prfx_region, key: {prfx_code: EU}}",
+    "  - prfx_code: SUPPORT_EMAIL",
+    "    prfx_value: support-test@contoso.com",
+    "    prfx_origin: 100000000",
+    ""
+   ],
+   "dataverse/data/prfx_region.dv.data.yaml": [
+    "# Example only — table and column names follow one illustrative scheme; use your own.",
+    "# Base file: applied to every stage.",
+    "table: prfx_region",
+    "key: prfx_code            # an Active alternate key on prfx_code must exist",
+    "deletion: none            # rows not in this file are left alone",
+    "rows:",
+    "  - {prfx_code: EU, prfx_name: Europe}",
+    "  - {prfx_code: NA, prfx_name: North America}",
+    ""
+   ],
+   "dataverse/data/prod/prfx_parameter.dv.data.yaml": [
+    "# Example only. Stage overlay: merged over the base file when planning --stage prod.",
+    "# Rows match base rows by key; listed columns replace the base values.",
+    "table: prfx_parameter",
+    "rows:",
+    "  - prfx_code: SUPPORT_EMAIL",
+    "    prfx_value: support@contoso.com",
+    "    ownerid: {ref: team, match: {name: Config Admins}}   # owner differs per stage",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "data plan <model>/typo --stage dev",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: <root>/dataverse/data/typo does not exist",
+   "FIX: give the data folder, or a file in it",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data doctor <model>/typo --stage dev",
+  "code": 1,
+  "out": [
+   "dvac data doctor",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "",
+   "STATUS: error",
+   "REASON: <root>/dataverse/data/typo does not exist",
+   "FIX: give the data folder, or a file in it",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data validate <model>/prod/absent.dv.data.yaml",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: <root>/dataverse/data/prod/absent.dv.data.yaml does not exist",
+   "FIX: give the data folder, or a file in it",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data plan <model>/prod/absent.dv.data.yaml --stage dev",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: <root>/dataverse/data/prod/absent.dv.data.yaml does not exist",
+   "FIX: give the data folder, or a file in it",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data doctor <model>/prod/absent.dv.data.yaml --stage dev",
+  "code": 1,
+  "out": [
+   "dvac data doctor",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "",
+   "STATUS: error",
+   "REASON: <root>/dataverse/data/prod/absent.dv.data.yaml does not exist",
+   "FIX: give the data folder, or a file in it",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data validate nope",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: nope does not exist",
+   "FIX: give the data folder, or a file in it",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data plan nope --stage dev",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: nope does not exist",
+   "FIX: give the data folder, or a file in it",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "data doctor nope --stage dev",
+  "code": 1,
+  "out": [
+   "dvac data doctor",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "",
+   "STATUS: error",
+   "REASON: nope does not exist",
+   "FIX: give the data folder, or a file in it",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ }
+]

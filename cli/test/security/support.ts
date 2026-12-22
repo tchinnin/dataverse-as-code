@@ -79,7 +79,7 @@ export function fakeApi(responses: Record<string, unknown> = {}): { connect: Con
   });
   const connect: Connect = (env) =>
     new Api(env, { agent: 'dvac-test', debugVariable: 'DVAC_TEST_DEBUG', send, getToken: () => [json({ accessToken: 't' }), 'fake'] });
-  return { connect, api: connect({ url: URL, tenant: null, source: 'test' }), sent };
+  return { connect, api: connect({ url: URL, tenant: null, source: 'test', stage: 'dev' }), sent };
 }
 
 /** `[method, path, body]` of the requests that change something. */

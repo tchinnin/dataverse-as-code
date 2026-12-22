@@ -1,18 +1,19 @@
-# Prerequisites for `dv_data.py`
+# Prerequisites of `dvac data`
 
-`validate` runs offline and only needs the Python dependencies. `doctor`, `plan` and `apply` also need an Azure CLI session and the inputs of the target stage.
+`validate` runs offline and only needs the CLI. `doctor`, `plan` and `apply` also need an Azure CLI session and the inputs of the target stage.
 
-## 1. Python + dependencies
+## 1. The CLI
 
-Python ≥ 3.9. Nothing to install by hand: when `pyyaml` or `jsonschema` is missing, the script creates a cached venv on its first run (`~/.cache/dataverse-as-code/venv-<hash>`, `%LOCALAPPDATA%\dataverse-as-code\…` on Windows; with `uv` when it's installed, else `venv` + `pip`), installs `scripts/requirements.txt` into it and runs again inside it. Every dataverse-as-code tool with the same requirements shares that venv, and the validation hook reuses it.
-
-To manage the dependencies yourself instead (offline machine, corporate mirror):
+Node.js ≥ 22. The CLI is pinned in the `package.json` at the root of the project, even when the project has no JavaScript, so everyone and every pipeline runs the same version. From the repo root:
 
 ```sh
-pip install -r <plugin>/skills/dvac-data/scripts/requirements.txt
+npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+npx --no-install dvac --version
 ```
 
-`pyyaml` reads the model and `jsonschema` validates it. No Dataverse SDK or auth package is needed.
+- `package.json` and `package-lock.json` are created when they don't exist: commit both. `node_modules/` goes in `.gitignore`.
+- On another machine, or after a `git pull` that changes the version: `npm ci`.
+- The other ways to install it (GitHub Packages, single file) are in the [README](https://github.com/tchinnin/dataverse-as-code#installation).
 
 ## 2. Azure CLI session
 
@@ -42,13 +43,14 @@ Every `doctor`, `plan` and `apply` names its stage: `--stage dev`, `--stage uat`
 
 1. **Command-line flags**: `--env-url https://<org>.crm4.dynamics.com [--tenant <tenant-guid>]`. The stage is the one given by `--stage`.
 2. **Environment variables** `DATAVERSE_URL`, `ENVIRONMENT_STAGE`, `TENANT_ID`. `ENVIRONMENT_STAGE` must equal `--stage`.
-3. **A `<repo-root>/.env.<stage>` file** with the same keys. It holds no secrets and can be committed. One way to create them: the `ppbp-init` skill of the `powerplatform-bestpractices` marketplace.
+3. **A `<repo-root>/.env.<stage>` file** with the same keys. It holds no secrets and can be committed.
 
 ```dotenv
 # .env.prod
 ENVIRONMENT_STAGE=prod
 DATAVERSE_URL=https://<org>.crm4.dynamics.com
 TENANT_ID=<tenant-guid>
+ENVIRONMENT_ID=<environment-guid>   # optional, not read by the CLI
 ```
 
 `--tenant` overrides the tenant of any source. The tool ignores `.env`, the local file `dataverse:dv-connect` writes for its own tooling.
@@ -67,13 +69,7 @@ Each managed table must exist in the target environment with an **Active** alter
 ## 5. Check
 
 ```sh
-python3 <plugin>/skills/dvac-data/scripts/dv_data.py doctor dataverse/data --stage dev
+npx --no-install dvac data doctor dataverse/data --stage dev --min-cli 1.0.0
 ```
 
-Every line must show ✓ before you run `plan`.
-
-## 6. Offline tests (tool maintainers)
-
-```sh
-python3 -m unittest discover -s <plugin>/skills/dvac-data/tests -v
-```
+Every line must show ✓ before you run `plan`. `--min-cli` is the CLI version these skills were written for: `doctor` says so when the pinned one is older, or of another major version.

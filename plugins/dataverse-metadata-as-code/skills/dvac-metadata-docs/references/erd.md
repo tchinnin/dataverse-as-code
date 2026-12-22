@@ -1,6 +1,6 @@
 # ERD reference
 
-`dv_metadata_docs.py erd` turns the `dvac-metadata` model into a Mermaid [`erDiagram`](https://mermaid.js.org/syntax/entityRelationshipDiagram.html). GitHub, Azure DevOps and VS Code (with a Mermaid extension) render it in Markdown.
+`dvac metadata erd` turns the `dvac-metadata` model into a Mermaid [`erDiagram`](https://mermaid.js.org/syntax/entityRelationshipDiagram.html). GitHub, Azure DevOps and VS Code (with a Mermaid extension) render it in Markdown.
 
 ## Entities
 
@@ -37,7 +37,7 @@ Labels are written in the model's base language (`locale` in `_meta`). With `--l
 ## CI check
 
 ```sh
-python3 <skill>/scripts/dv_metadata_docs.py erd dataverse/metadata --out docs/dataverse/data-model.md --check
+npx --no-install dvac metadata erd dataverse/metadata --out docs/dataverse/dvac-erd.md --check
 ```
 
-Exit code `0` — the file is up to date. Exit code `1` — the file is missing or differs, or the model is invalid. The path `docs/dataverse/data-model.md` is the suggested location; use the project's own when it has one. The check compares bytes, so use the same options as the command that wrote the file.
+Exit code `0` — the file is up to date. Exit code `1` — the file is missing or differs, or the model is invalid. The path `docs/dataverse/dvac-erd.md` is the suggested location; use the project's own when it has one. The check compares bytes, so use the same options as the command that wrote the file.

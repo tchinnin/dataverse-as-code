@@ -33,4 +33,6 @@ const notices = [...new Set(bundled)].sort().map((folder) => {
 notices.unshift(`PyYAML (src/core/yaml is a port of it)\n\n${fs.readFileSync(path.join(root, 'src/core/yaml/LICENSE-PyYAML'), 'utf8').trim()}`);
 fs.appendFileSync(out, `\n/*\nThird-party licences\n\n${notices.join('\n\n---\n\n').replaceAll('*/', '* /').replaceAll('\r\n', '\n')}\n*/\n`);
 fs.chmodSync(out, 0o755);
+// npm packs the licence of the package folder: the one of the repository.
+fs.copyFileSync(path.join(root, '..', 'LICENSE'), path.join(root, 'LICENSE'));
 console.log(`${path.relative(process.cwd(), out)}: ${(fs.statSync(out).size / 1024).toFixed(0)} kB`);

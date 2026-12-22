@@ -1,21 +1,15 @@
 ---
 name: dvac-plugins-docs
-description: >
-  Generates documentation of the Dataverse plug-in registrations: the execution
-  pipeline of each table and message (steps in the order Dataverse runs them,
-  around the main operation) and the Custom APIs with their signatures, as
-  Markdown with Mermaid diagrams, built offline and deterministically from every
-  *.dv.plugin.yaml file. Use when the user wants to see or document which
-  plug-in steps run on a table, in what order, which Custom APIs exist, or wants
-  to keep that documentation in sync with the model (CI check).
+description: "Use when documenting which Dataverse plug-in steps run on a table and in what order, or which Custom APIs exist. Built offline from the .dv.plugin.yaml files."
 license: MIT
+compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+.
 user-invocable: true
 model: sonnet
-allowed-tools: Read, Write, Bash, Grep
+allowed-tools: Read, Write, Grep
 argument-hint: "[path] [--out <file>]"
 metadata:
   author: dataverse-as-code
-  version: "1.1.1"
+  version: "2.0.0"
 ---
 
 ## Official skill
@@ -24,7 +18,7 @@ The official `dataverse` plugin owns how plug-ins, steps and Custom APIs work (`
 
 ## Best practices
 
-This skill is convention-neutral: the document shows the registrations as written and only states platform facts (execution order, steps whose order is not guaranteed). It never judges step design. Where the documentation lives and how it is reviewed are the project's best practices: follow the ones already in your context (the project's instructions, loaded skills) — don't search for them. If there are none, suggest `docs/dataverse/plugins.md` (see [Suggested location](#suggested-location)) or ask the user for a path, and offer best-practice skills as an option — for example the `powerplatform-bestpractices` marketplace (`ppbp-*` skills).
+This skill is convention-neutral: the document shows the registrations as written and only states platform facts (execution order, steps whose order is not guaranteed). It never judges step design. Where the documentation lives and how it is reviewed are the project's best practices: follow the ones already in your context (the project's instructions, loaded skills) — don't search for them. If there are none, suggest `docs/dataverse/dvac-plugins.md` (see [Suggested location](#suggested-location)) or ask the user for a path, and offer best-practice skills as an option — for example the `powerplatform-bestpractices` marketplace (`ppbp-*` skills).
 
 ## Connection
 
@@ -48,21 +42,28 @@ When the project has no documentation location of its own, store the document ne
 <repo-root>/
 └── docs/
     └── dataverse/
-        ├── data-model.md  # dvac-metadata-docs
-        └── plugins.md     # dv_plugin_docs.py doc . --out docs/dataverse/plugins.md
+        ├── dvac-erd.md    # dvac-metadata-docs
+        └── dvac-plugins.md     # npx --no-install dvac plugins doc . --out docs/dataverse/dvac-plugins.md
 ```
 
 The document is Markdown, like the ERD: it holds several diagrams and the detail tables, and GitHub, Azure DevOps and VS Code render its `mermaid` blocks. It is a suggestion, not a requirement: the project's own location wins.
 
 ## What this skill adds
 
-One tool, `scripts/dv_plugin_docs.py`, with one subcommand:
+The workflow of one command, `dvac plugins doc`:
 
 ```sh
-python3 <base directory>/scripts/dv_plugin_docs.py doc <path> [--out <file>] [--check] [--tables <a,b>]
+npx --no-install dvac plugins doc <path> [--out <file>] [--check] [--tables <a,b>]
 ```
 
-`<base directory>` is the absolute path given when this skill was loaded (`Base directory for this skill: …`); never search the disk for the script. The script installs its own Python dependencies on its first run.
+**The CLI.** Every command is `npx --no-install dvac …`, run from the repo root: the version pinned in the project's `package.json` (1.0.0 or later). When it isn't found, stop and give the user the fix; never run another version, never drop `--no-install`:
+
+- `package.json` already lists `@tchinnin/dataverse-as-code` → `npm ci`
+- otherwise → add `node_modules/` to `.gitignore`, then run this from the repo root and commit `package.json` and `package-lock.json`, even when the project has no JavaScript:
+
+  ```sh
+  npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+  ```
 
 | Option | Effect |
 |---|---|
@@ -72,7 +73,7 @@ python3 <base directory>/scripts/dv_plugin_docs.py doc <path> [--out <file>] [--
 
 The document has three parts: the source files, the **execution pipeline** (one Mermaid diagram and one table per table × message) and the **Custom APIs** (a diagram of bound tables → APIs → plug-in classes, then each signature). What each element means is in [`references/doc.md`](references/doc.md); a generated example is in [`references/examples/plugins.md`](references/examples/plugins.md).
 
-It loads and validates the files with the `dvac-plugins` tool of the same plugin; its dependencies are installed on the first run. An invalid file is refused; a missing build output is not needed.
+It validates the files first. An invalid file is refused; a missing build output is not needed.
 
 ## Workflow: generate → review
 
@@ -102,7 +103,7 @@ Dataverse orders the steps of one table and message by stage, then rank. Sync st
 
 ## Skill boundaries
 
-- Writing or changing registrations, plan and apply → `dvac-plugins` / agent `dvac-plugins-planner`
+- Writing or changing registrations, plan and apply → `dvac-plugins`
 - Documentation of the data model (ERD) → `dvac-metadata-docs` (plugin `dataverse-metadata-as-code`)
 - How plug-ins, steps and Custom APIs work → the official `dataverse` skills
 - Step design reviews and documentation conventions → the project's best practices

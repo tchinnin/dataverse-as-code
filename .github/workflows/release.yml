@@ -1,0 +1,79 @@
+# Pushing the tag v<version> publishes the package to GitHub Packages, then creates the GitHub release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+    working-directory: cli
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag is on main
+        working-directory: .
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::tag $TAG is not on main: a release is cut from main only"
+            exit 1
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+      - name: The tag matches the version of the package
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::tag $TAG, but cli/package.json is $version: expected v$version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run scenarios
+      - run: npm run test:package
+      - name: Files of the release
+        run: |
+          mkdir release
+          npm pack --ignore-scripts --pack-destination release
+          cp dist/dvac.mjs release/
+          cd release && sha256sum *.tgz dvac.mjs | tee SHA256SUMS
+      - name: Publish to GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if npm view "@tchinnin/dataverse-as-code@$VERSION" version 2>/dev/null | grep -qx "$VERSION"; then
+            echo "Already published: this is a re-run."
+          else
+            case "$VERSION" in *-*) channel=next ;; *) channel=latest ;; esac
+            npm publish ./release/*.tgz --tag "$channel"
+          fi
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          case "$VERSION" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
+          gh release create "$TAG" release/* --verify-tag --generate-notes --title "dvac $VERSION" "$kind"

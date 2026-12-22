@@ -5,7 +5,7 @@ import { beforeEach, describe, test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { parseArgs } from '../../src/core/args.ts';
 import { Api, SOLUTION_HEADER, checkSolution } from '../../src/core/api.ts';
-import { devEnvironment } from '../../src/core/env.ts';
+import { targetEnvironment } from '../../src/core/env.ts';
 import { ApiError, GuardError, OperationError } from '../../src/core/errors.ts';
 import { loadYamlFile } from '../../src/core/model.ts';
 import { get, item } from '../../src/core/python.ts';
@@ -231,7 +231,7 @@ describe('dvac-plugins TestDevGuard', () => {
     cleanEnv(t);
     const root = tempDir(t);
     fs.writeFileSync(path.join(root, '.env.dev'), 'ENVIRONMENT_STAGE=prod\nDATAVERSE_URL=https://a.crm4.dynamics.com\n');
-    assert.throws(() => devEnvironment(root), (error) => error instanceof GuardError && error.message.includes("stage 'dev'"));
+    assert.throws(() => targetEnvironment(root), (error) => error instanceof GuardError && error.message.includes("stage 'dev'"));
   });
 
   test('test_managed_solution_is_refused', async () => {

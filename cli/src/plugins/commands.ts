@@ -2,7 +2,7 @@
 import * as path from 'node:path';
 import { checkSolution } from '../core/api.ts';
 import type { Domain } from '../core/command.ts';
-import { DEV_ENV_OPTIONS } from '../core/command.ts';
+import { ENV_OPTIONS } from '../core/command.ts';
 import { writeOrCheck } from '../core/doc.ts';
 import { findRepoRoot } from '../core/env.ts';
 import { ExitError, NetworkError } from '../core/errors.ts';
@@ -108,12 +108,12 @@ export const tool: Tool<Unit[], ServerState, PluginPlan> = {
   domain: 'plugins',
   planFolder: '.dv-plugin',
   debugVariable: 'DV_PLUGIN_DEBUG',
-  planVersion: 3, // 2 was the last one of dv_plugin.py
+  planVersion: 3,
   argument: {
     name: 'path', help: `a *${EXT} file, or a folder searched recursively`,
     doctorHelp: 'model file or folder (enables solution and build checks)', validateHelp: `a *${EXT} file, or a folder searched recursively`,
   },
-  doctorHelp: 'check tooling, az and pac sessions, dev guard, solutions, build output',
+  doctorHelp: 'check tooling, az and pac sessions, environment, solutions, build output',
   open: (given) => {
     const model = loadUnits(given);
     return { model, folder: path.dirname(model[0]?.file ?? given), path: resolvePath(given) };
@@ -199,11 +199,11 @@ export const plugins: Domain = {
         help: 'print the YAML of an existing package or assembly (adoption)',
         positionals: [],
         options: [
-          { flag: '--solution', type: 'text', required: true, help: 'unmanaged dev solution the registrations belong to' },
+          { flag: '--solution', type: 'text', required: true, help: 'unmanaged solution the registrations belong to' },
           { flag: '--package', type: 'text', help: 'plug-in package unique name' },
           { flag: '--assembly', type: 'text', help: 'plug-in assembly name' },
           { flag: '--out', type: 'text', help: 'write to this file instead of stdout' },
-          ...DEV_ENV_OPTIONS,
+          ...ENV_OPTIONS,
         ],
         oneOf: ['--package', '--assembly'],
       },

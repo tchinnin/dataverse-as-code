@@ -1,12 +1,12 @@
 # Plan / apply semantics
 
-`dv_plugin.py` works like Terraform. `plan` compares the model with the dev environment and saves the result in `<repo-root>/.dv-plugin/plan.json`, which is gitignored. `apply` runs exactly that result.
+`dvac plugins` works like Terraform. `plan` compares the model with the environment and saves the result in `<repo-root>/.dv-plugin/plan.json`, which is gitignored. `apply` runs exactly that result.
 
 ## Subcommands
 
 | Subcommand | Touches the server | Purpose |
 |---|---|---|
-| `doctor [path]` | read | Checks deps, the `az` session, the `pac` profile, the dev guard, each solution (unmanaged) and the build output |
+| `doctor [path]` | read | Checks the CLI, the `az` session, the `pac` profile, the environment, each solution (unmanaged) and the build output |
 | `validate <file\|dir>` | no | Structural (JSON Schema) and semantic checks, plus a scan of the project's `.cs` files for the plug-in classes |
 | `plan <file\|dir> [--json]` | read | Diff: `+ create`, `~ update` (`field: old → new`), `↑ push`, `- delete`, `! blocked`, `? unmanaged` |
 | `apply <file\|dir> --plan-file <f>` | write | Runs exactly the saved plan. Aborts if the plan is stale. |
@@ -17,7 +17,7 @@
 
 ```
 Dataverse plug-in plan
-  env      : https://contoso-dev.crm4.dynamics.com (/repo/.env.dev — or command-line flags / environment variables)
+  env      : https://contoso-dev.crm4.dynamics.com (dev, /repo/.env.dev)
   az user  : dev@contoso.com (tenant 0000…)
   package  : prfx_Contoso.Crm.Plugins → prfx_crm_Core (unmanaged)  dataverse/plugins/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml
              dataverse/plugins/Contoso.Crm.Plugins/bin/Release/Contoso.Crm.Plugins.1.0.3.nupkg  sha256 1f0c9a7e5b21
@@ -46,18 +46,18 @@ Every `plan` and `apply` ends with a fixed footer, in plain text, for agents to 
 STATUS: changes-pending        # no-changes | blocked | error | applied | stale-plan
 PLAN FILE: /repo/.dv-plugin/plan.json
 DOUBLE CONFIRMATION: none      # or one "  - <item>" line per item to confirm twice
-NEXT (only after the user confirms): python3 /…/scripts/dv_plugin.py apply /repo/dataverse/plugins/Contoso.Crm.Plugins --plan-file /repo/.dv-plugin/plan.json
+NEXT (only after the user confirms): npx --no-install dvac plugins apply /repo/dataverse/plugins/Contoso.Crm.Plugins --plan-file /repo/.dv-plugin/plan.json
 ```
 
-- `NEXT` is the exact command to run after the user confirms, with absolute paths and the environment flags of the `plan` run.
-- On `STATUS: error` (or `stale-plan`, `blocked`), `REASON:` and `FIX:` replace `NEXT`. `FIX` names the next action — often a question for the user (dev URL, tenant). Before relaying an `az login`, check `az account list` for an existing session in the tenant (see `prerequisites.md`).
+- `NEXT` is the exact command to run after the user confirms, with paths relative to the folder where `plan` ran (the repo root) and the environment flags of the `plan` run.
+- On `STATUS: error` (or `stale-plan`, `blocked`), `REASON:` and `FIX:` replace `NEXT`. `FIX` names the next action — often a question for the user (environment URL, tenant). Before relaying an `az login`, check `az account list` for an existing session in the tenant (see `prerequisites.md`).
 - `--json` prints the plan as JSON instead, for CI.
 
 ## Action kinds
 
 | Kind | `+ create` | `~ update` | Other |
 |---|---|---|---|
-| package | `POST pluginpackages` with the `.nupkg` as base64; the `id` is recorded in the YAML | `id` recorded in the YAML when missing | `↑ push` when the content differs: `pac plugin push --pluginId <id> --pluginFile <nupkg> --type Nuget --environment <dev url>` |
+| package | `POST pluginpackages` with the `.nupkg` as base64; the `id` is recorded in the YAML | `id` recorded in the YAML when missing | `↑ push` when the content differs: `pac plugin push --pluginId <id> --pluginFile <nupkg> --type Nuget --environment <environment url>` |
 | assembly | `POST pluginassemblies` (base64, sandbox, database) | same as package | `↑ push` with `--type Assembly` |
 | plugintype | assembly only — one per referenced class missing on the server | — | — |
 | customapi | deep insert with its request parameters and response properties | `display_name`, `name`, `description`, `is_private`, `execute_privilege`, `plugin` | never deleted |
@@ -84,7 +84,7 @@ Every kind can also have an `~ update … solution: absent → <solution>` actio
    - assembly unit: assembly → Custom APIs → parameters → properties → steps → images
 8. Post-apply check: `plan` runs again with `Consistency: Strong` and must be empty. Because the read bypasses the cache, a remaining difference is real: investigate it rather than retrying.
 
-Updates use `PATCH` with `If-Match: *`, so an update never creates a record by accident. Transient errors are retried as in `dv_metadata.py`: lock contention, the metadata cache, and HTTP 429. Set `DV_PLUGIN_DEBUG=1` to print every Web API call with its duration.
+Updates use `PATCH` with `If-Match: *`, so an update never creates a record by accident. Transient errors are retried as in `dvac metadata`: lock contention, the metadata cache, and HTTP 429. Set `DV_PLUGIN_DEBUG=1` to print every Web API call with its duration.
 
 ## Solution membership
 
@@ -152,12 +152,12 @@ A blocked change is never run. The plan exits with code 1, and `apply` refuses a
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `pac plugin push failed` … types used by steps | The new code removes a class still used by a step or Custom API | Remove those steps from the YAML in the same change (deletes run before the push) |
-| `pac plugin push failed` … authentication | The pac profile has no access to the dev environment | Authenticate the PAC CLI (`dataverse:dv-connect`), then re-plan |
+| `pac plugin push failed` … authentication | The pac profile has no access to the environment | Authenticate the PAC CLI (`dataverse:dv-connect`), then re-plan |
 | `pac plugin push failed` after a major or minor version change of an assembly | Dataverse treats it as a different assembly | Go back to the registered major.minor; bump build or revision only |
 | `plugin type '…' not found … after upload` | Namespace or class name wrong, or the class doesn't implement `IPlugin` | Fix the YAML or the code, rebuild, re-plan |
 | `message '…' is not available on table '…'` | The message doesn't support that table | Check the message/table pair |
 | Package create fails on the name | The name doesn't carry the solution publisher's prefix | Use `{prefix}_{NuGet id}` |
-| `REFUSED: … MANAGED` | The target is not the dev environment | Check the dev environment inputs (flags, environment variables or `.env.dev`); never change a managed solution |
+| `REFUSED: … MANAGED` | The solution was imported as managed there | Target the environment where the solution is developed; never change a managed solution |
 | `az … failed` / `no usable az session` | No `az` session in the target tenant | First `az account list --all --query "[?tenantId=='<TENANT_ID>']" -o table`: a row → re-run with `--tenant <TENANT_ID>`; none → the user runs `az login --tenant <TENANT_ID>` |
 
 ## To verify on the first real run

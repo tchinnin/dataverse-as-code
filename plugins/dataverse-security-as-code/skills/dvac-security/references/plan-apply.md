@@ -1,12 +1,12 @@
 # Plan / apply semantics
 
-`dv_security.py` works like Terraform without `destroy`. `plan` compares the model with the dev environment and saves the result. `apply` runs exactly that result.
+`dvac security` works like Terraform without `destroy`. `plan` compares the model with the environment and saves the result. `apply` runs exactly that result.
 
 ## Subcommands
 
 | Subcommand | Touches the server | Purpose |
 |---|---|---|
-| `doctor [model-dir]` | read | Checks deps, the `az` session, the dev guard, the root business unit and that the solution is unmanaged |
+| `doctor [model-dir]` | read | Checks the CLI, the `az` session, the environment, the root business unit and that the solution is unmanaged |
 | `validate <dir\|file>` | no | Structural (JSON Schema) + semantic checks (unique role names, duplicates) |
 | `plan <model-dir> [--json]` | read | Diff → `+ create` / `~ update` / `+ grant` / `~ depth` / `- revoke` / `! blocked` / `? unmanaged` |
 | `apply <model-dir> --plan-file <f>` | write | Runs exactly the saved plan. Aborts if the plan is stale. Never deletes a role. |
@@ -17,7 +17,7 @@
 
 ```
 Dataverse security plan
-  env      : https://contoso-dev.crm4.dynamics.com (/repo/.env.dev)
+  env      : https://contoso-dev.crm4.dynamics.com (dev, /repo/.env.dev)
   solution : prfx_crm_Core (unmanaged)
   az user  : dev@contoso.com (tenant 0000…)
 
@@ -51,11 +51,11 @@ Every `plan` and `apply` ends with a fixed footer, in plain text, for agents to 
 STATUS: changes-pending        # no-changes | blocked | error | applied | stale-plan
 PLAN FILE: /repo/.dv-security/plan.json
 DOUBLE CONFIRMATION: none      # or one "  - <item>" line per item to confirm twice
-NEXT (only after the user confirms): python3 /…/scripts/dv_security.py apply /repo/dataverse/security --plan-file /repo/.dv-security/plan.json
+NEXT (only after the user confirms): npx --no-install dvac security apply /repo/dataverse/security --plan-file /repo/.dv-security/plan.json
 ```
 
-- `NEXT` is the exact command to run after the user confirms, with absolute paths and the environment flags of the `plan` run.
-- On `STATUS: error` (or `stale-plan`, `blocked`), `REASON:` and `FIX:` replace `NEXT`. `FIX` names the next action — often a question for the user (dev URL, tenant). Before relaying an `az login`, check `az account list` for an existing session in the tenant (see `prerequisites.md`).
+- `NEXT` is the exact command to run after the user confirms, with paths relative to the folder where `plan` ran (the repo root) and the environment flags of the `plan` run.
+- On `STATUS: error` (or `stale-plan`, `blocked`), `REASON:` and `FIX:` replace `NEXT`. `FIX` names the next action — often a question for the user (environment URL, tenant). Before relaying an `az login`, check `az account list` for an existing session in the tenant (see `prerequisites.md`).
 - `--json` prints the plan as JSON instead, for CI.
 
 ## Action kinds
@@ -73,7 +73,7 @@ A blocked change is never run. The plan exits with code 1, and `apply` refuses a
 
 | Change | Why | What to do |
 |---|---|---|
-| Table not found | No table with that logical name in dev | Fix the name, or create the table first (`dvac-metadata`) |
+| Table not found | No table with that logical name in the environment | Fix the name, or create the table first (`dvac-metadata`) |
 | Verb missing on the table | Organization-owned tables have no Assign/Share, some system tables have fewer privileges | Remove the verb |
 | Privilege not found | No privilege with that name | Fix the name |
 | Level not accepted | The privilege's `canbe*` flags don't allow it | Use one of the levels listed in the message |
@@ -111,7 +111,7 @@ These complement the official skill `dataverse:dv-security`.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Privilege error on `AddPrivilegesRole` / `ReplacePrivilegesRole` | Dataverse doesn't let a user grant a privilege above the level they hold themselves | Apply with an account that holds System Administrator (or the same privileges) |
-| `REFUSED: … MANAGED` | The target is not the dev environment | Check the dev environment inputs; never change a managed solution |
+| `REFUSED: … MANAGED` | The solution was imported as managed there | Target the environment where the solution is developed; never change a managed solution |
 | `REFUSED: solution … not found` | The solution hasn't been created yet | Create it with `dataverse:dv-solution` |
 | `az … failed` / `no usable az session` | No `az` session in the target tenant | First `az account list --all --query "[?tenantId=='<TENANT_ID>']" -o table`: a row → re-run with `--tenant <TENANT_ID>`; none → the user runs `az login --tenant <TENANT_ID>` |
 | Post-apply check lists a `~ depth` | The level of a held privilege was not changed in place | Report it upstream; meanwhile revoke then grant in two plans |

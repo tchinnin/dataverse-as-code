@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../../schemas/table.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/table.schema.json
 key: prfx_crm_Order
 label: Order
 label_plural: Orders

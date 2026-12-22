@@ -1,6 +1,6 @@
 # Plug-in documentation reference
 
-`dv_plugin_docs.py doc` reads every `*.dv.plugin.yaml` below a path and writes one Markdown document with Mermaid [flowcharts](https://mermaid.js.org/syntax/flowchart.html). GitHub, Azure DevOps and VS Code (with a Mermaid extension) render it.
+`dvac plugins doc` reads every `*.dv.plugin.yaml` below a path and writes one Markdown document with Mermaid [flowcharts](https://mermaid.js.org/syntax/flowchart.html). GitHub, Azure DevOps and VS Code (with a Mermaid extension) render it.
 
 ## Source files
 
@@ -41,7 +41,7 @@ A diagram links each bound table to its Custom APIs (`-- collection -->` for an 
 ## CI check
 
 ```sh
-python3 <skill>/scripts/dv_plugin_docs.py doc . --out docs/dataverse/plugins.md --check
+npx --no-install dvac plugins doc . --out docs/dataverse/dvac-plugins.md --check
 ```
 
-Exit code `0` — the file is up to date. Exit code `1` — the file is missing or differs, or a model file is invalid. The path `docs/dataverse/plugins.md` is the suggested location; use the project's own when it has one. Run the check from the same path and with the same options as the command that wrote the file.
+Exit code `0` — the file is up to date. Exit code `1` — the file is missing or differs, or a model file is invalid. The path `docs/dataverse/dvac-plugins.md` is the suggested location; use the project's own when it has one. Run the check from the same path and with the same options as the command that wrote the file.

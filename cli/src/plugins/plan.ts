@@ -1,6 +1,7 @@
 /** The plan of the plug-in registrations, and how it is shown. */
 import { dumps } from '../core/json.ts';
 import { bold, cyan, green, grey, print, red, yellow } from '../core/output.ts';
+import { environmentLabel } from '../core/plan.ts';
 import type { PlanHeader } from '../core/plan.ts';
 import type { Value } from '../core/python.ts';
 import type { Action, Op, PluginDiff } from './diff.ts';
@@ -32,7 +33,7 @@ function renderAction({ op, kind, name, detail, changes = {} }: Action): void {
 export function renderPlan(plan: PluginPlan): void {
   const { units, actions, blocked, unmanaged, notes } = plan;
   print(bold('Dataverse plug-in plan'));
-  print(`  env      : ${plan.env_url} (${plan.env_source})`);
+  print(`  env      : ${environmentLabel(plan)}`);
   if (plan.az_account) print(`  az user  : ${plan.az_account}`);
   for (const { kind, name, solution, file, artifact } of units) {
     print(`  ${kind.padEnd(8)} : ${name} → ${solution} (unmanaged)  ${grey(file)}`);

@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../schemas/meta.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/meta.schema.json
 version: "1.0"
 publisher:
   prefix: prfx                 # permanent — 2-8 lowercase alphanumeric characters

@@ -1,6 +1,6 @@
 # `.dv.plugin.yaml` format reference
 
-[`schemas/plugin.schema.json`](schemas/plugin.schema.json) is authoritative, and this page explains it. Annotated examples are in [`samples/`](samples/):
+[`schemas/plugin.schema.json`](https://github.com/tchinnin/dataverse-as-code/blob/main/cli/schemas/plugins/plugin.schema.json) is authoritative, and this page explains it. Annotated examples are in [`samples/`](samples/):
 
 - a package with steps, images and a Custom API
 - an assembly
@@ -8,13 +8,13 @@
 Start every file with the `yaml-language-server` directive, so VS Code validates it as you type:
 
 ```yaml
-# yaml-language-server: $schema=<relative path to the skill>/references/schemas/plugin.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json
 ```
 
 ## File
 
 - **One file per plug-in project, in the same folder as its `.csproj`**: `<PluginName>.dv.plugin.yaml`. That is the only location rule; where the project folder lives is the project's choice.
-- **`dv_plugin.py <command> <folder>`** reads every `*.dv.plugin.yaml` below the folder, skipping `bin/` and `obj/`.
+- **`dvac plugins <command> <folder>`** reads every `*.dv.plugin.yaml` below the folder, skipping `bin/` and `obj/`.
 - **The `package.name` / `assembly.name` must be unique** across files.
 - **Names are compared case-insensitively.** The YAML keeps the case Dataverse displays.
 
@@ -24,7 +24,7 @@ Start every file with the `yaml-language-server` directive, so VS Code validates
 |---|---|---|
 | `version` | yes | `"1.0"` |
 | `publisher.prefix` | yes | Customization prefix of the solution publisher |
-| `publisher.solution` | yes | Unique name of the **unmanaged** dev solution that receives every component |
+| `publisher.solution` | yes | Unique name of the **unmanaged** solution that receives every component |
 | `package` / `assembly` | exactly one | See below |
 | `steps` | no | List of steps |
 | `custom_apis` | no | Map keyed by Custom API unique name |

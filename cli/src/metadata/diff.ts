@@ -164,6 +164,24 @@ export function diff(model: Model, server: ServerState): Diff {
   }
   for (const name of server.scopeTables) if (!tableNames.has(name)) out.unmanaged.push({ kind: 'table', name });
 
+  // A component a managed solution installed changes in its source environment: here the change
+  // would only add an unmanaged layer over it. Adding it to the solution, or a column to it, is fine.
+  const managed = (a: Action): boolean => {
+    if (a.kind === 'choice') return server.choices.get(a.name.toLowerCase())?.managed === true;
+    if (a.kind === 'option') return server.choices.get((a.choice ?? '').toLowerCase())?.managed === true;
+    const table = server.tables.get((a.table ?? a.name).toLowerCase());
+    if (a.kind === 'table') return table?.managed === true;
+    return a.table !== undefined && table?.managedColumns?.has(a.name.toLowerCase()) === true;
+  };
+  const refused = out.actions.filter((a) => a.solution_component === undefined && (a.op === 'update' || a.kind === 'option') && managed(a));
+  out.actions = out.actions.filter((a) => !refused.includes(a));
+  for (const a of refused) {
+    out.blocked.push({
+      kind: a.kind, name: a.table === undefined ? a.name : `${a.table}.${a.name}`, field: 'managed', server: 'managed', model: 'changed',
+      reason: 'installed by a managed solution: change it in its source environment, not here',
+    });
+  }
+
   // Stable: keeps the model order within a phase.
   out.actions.sort((a, b) => PHASES.indexOf(a.kind) - PHASES.indexOf(b.kind));
   return out;

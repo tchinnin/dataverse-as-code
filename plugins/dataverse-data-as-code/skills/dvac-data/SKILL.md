@@ -1,29 +1,32 @@
 ---
 name: dvac-data
-description: >
-  Dataverse data as code: rows of configuration and reference tables are described
-  in dataverse/data/*.dv.data.yaml (a base shared by every stage plus per-stage
-  overlays), identified by alternate key, and reconciled with the dev, UAT or prod
-  environment through a Terraform-style plan → confirm → apply loop, with opt-in
-  deactivate/delete and business-logic bypass. Use when the user wants to seed,
-  align or promote Dataverse data rows across environments, write or fix
-  .dv.data.yaml files, preview data changes (plan), or apply them.
+description: "Use when seeding, aligning or promoting Dataverse configuration or reference rows across dev, UAT and prod as code, writing .dv.data.yaml files, or previewing (plan) or applying data changes."
 license: MIT
+compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+, the Azure CLI.
 user-invocable: true
 model: sonnet
-allowed-tools: Read, Write, Edit, Bash, Grep, WebSearch
+allowed-tools: Read, Write, Edit, Grep, WebSearch
 argument-hint: "<data change request>"
 metadata:
   author: dataverse-as-code
-  version: "2.1.0"
+  version: "3.0.0"
 ---
 
 ## Run
 
-Every step is one command; your only job is the YAML. `DV` means `python3 <base directory>/scripts/dv_data.py`, where `<base directory>` is the absolute path given when this skill was loaded (`Base directory for this skill: …`). **Never search the disk for the script** — other copies may be stale. The script installs its own Python dependencies on its first run.
+Every step is one command; your only job is the YAML.
+
+**The CLI.** Every command is `npx --no-install dvac …`, run from the repo root: the version pinned in the project's `package.json` (1.0.0 or later). When it isn't found, stop and give the user the fix; never run another version, never drop `--no-install`:
+
+- `package.json` already lists `@tchinnin/dataverse-as-code` → `npm ci`
+- otherwise → add `node_modules/` to `.gitignore`, then run this from the repo root and commit `package.json` and `package-lock.json`, even when the project has no JavaScript:
+
+  ```sh
+  npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+  ```
 
 1. Edit the YAML under `dataverse/data/` ([format](references/format.md)).
-2. Run `DV plan dataverse/data --stage <stage>`, adding `--env-url <url> [--tenant <id>]` when the user gave the environment. The stage never defaults: ask the user if it isn't clear.
+2. Run `npx --no-install dvac data plan dataverse/data --stage <stage>`, adding `--env-url <url> [--tenant <id>]` when the user gave the environment. The stage never defaults: ask the user if it isn't clear.
 3. Show the output to the user **unchanged**, then act on its `STATUS:` line:
 
 | STATUS | Do |
@@ -37,9 +40,9 @@ Every step is one command; your only job is the YAML. `DV` means `python3 <base 
 
 **Outside dev**, the `NEXT` line holds `<URL TYPED BY THE USER>` (and `<COUNT TYPED BY THE USER>` when rows are deleted). Show the environment URL, ask the user to type it (and the delete count), and put exactly what they typed in place of the placeholders. Never fill them in yourself.
 
-Not in this loop: `validate` (plan validates; in Claude Code the hook also validates on save), `doctor` (only to diagnose an `error`), `--json`, and any other read of Dataverse or ad-hoc script — the plan is the only read of the environment.
+Not in this loop: `validate` (plan validates; where the plugin's hook runs, it also validates on save), `doctor --min-cli 1.0.0` (only to diagnose an `error`: tooling, sessions, environment, and whether the CLI suits this skill), `--json`, and any other read of Dataverse or ad-hoc script — the plan is the only read of the environment.
 
-**Large changes.** Delegate the YAML to the `dvac-data-planner` agent. Its prompt must hold `DV=<the absolute command>`, the stage, the request and the project conventions to apply. It returns the plan output; you run steps 3–4.
+**Large changes.** For many tables or rows at once, delegate steps 1–2 to the `dvac-data-planner` agent (or, where it isn't available, to a general sub-agent, or do them here): the YAML and its corrections stay out of this conversation. It starts with nothing, so its prompt holds the path of this skill's folder, the request, the stage, the rows, the conventions to apply, and the environment flags. It returns the files it changed and the last plan output, unchanged; steps 3–4 stay here, because only you can ask the user. For a small change, delegating costs more than it saves.
 
 ## Official skill
 
@@ -56,7 +59,7 @@ Apply the conventions already in your context (the project's instructions, loade
 - **Azure CLI token only.** Sign in with `az login`, adding `--tenant <TENANT_ID>` when the account spans several tenants.
 - **Wrong active `az` tenant ≠ new login.** When `az account show` is on another tenant or the tool reports an `az` failure, first run `az account list --all --query "[?tenantId=='<TENANT_ID>']" -o table`. If a row exists, pass `--tenant <TENANT_ID>`: the tool reuses that session. Ask the user for `az login --tenant <TENANT_ID>` only when no row exists. Details in [`references/prerequisites.md`](references/prerequisites.md#2-azure-cli-session).
 - **Every command names its stage** with `--stage <dev|uat|prod|…>`; it never defaults. The URL comes from one source: `--env-url/--tenant` flags, else the `DATAVERSE_URL` / `ENVIRONMENT_STAGE` / `TENANT_ID` environment variables, else `<repo-root>/.env.<stage>`. The source must declare the same stage. Details in [`references/prerequisites.md`](references/prerequisites.md).
-- If no source is available, ask the user for the URL and tenant. Suggest committed `.env.<stage>` files as a convenient option (for example created by `ppbp-init`), never require them.
+- If no source is available, ask the user for the URL and tenant. Offer to create the committed `.env.<stage>` files ([format](references/prerequisites.md#3-stage-inputs)).
 
 ## Repository layout
 
@@ -74,7 +77,7 @@ One file per table, named after its logical name. An overlay row matches a base 
 
 ## What this skill adds
 
-A declarative model (`dataverse/data/**/*.dv.data.yaml`), one tool (`scripts/dv_data.py`; every subcommand is in [`references/plan-apply.md`](references/plan-apply.md#subcommands)), a validation hook for Claude Code, and an optional planner agent for large YAML changes.
+A declarative model (`dataverse/data/**/*.dv.data.yaml`) and the workflow of `dvac data` (every subcommand is in [`references/plan-apply.md`](references/plan-apply.md#subcommands)). A hook validates the files an agent edits, on the platforms that run it; nothing depends on it.
 
 ## Workflow: plan → confirm → apply
 
@@ -89,7 +92,7 @@ Never run `apply` without a plan the user has just seen, and never edit the `NEX
 ## Safety model
 
 - **Every stage, guarded.** The tool refuses to run unless the source declares the requested stage, the URL differs from every other `.env.<stage>` file, and the plan's organization id matches at apply. There is no flag to override the guard.
-- **Typed confirmation outside dev.** `apply` refuses a non-dev stage unless `--confirm-url` equals the environment URL and, when the plan deletes rows, `--confirm-deletes` equals their count. Both values come from the user, never from the agent.
+- **Typed confirmation outside dev.** `apply` refuses a non-dev stage unless `--confirm-url` equals the environment URL and, when the plan deletes rows, `--confirm-deletes` equals their count. Both values come from the user, never from the agent. Dev means the URL of the project's `.env.dev`: a stage named `dev` with any other URL (`--env-url`, environment variables) is confirmed the same way.
 - **No GUIDs, no write-back.** Rows are identified by an Active alternate key; the model files are never written by the tool.
 - **Never destructive by default.** `deletion: none` is the default. `deactivate` sets rows inactive (and reactivates rows that come back). `delete` deletes rows and is listed in the plan with its cascades; it needs a double confirmation. Both act only on rows inside `delete_filter` that are not in the files.
 - **Bypass with consent.** `bypass: [sync, async, flows]` skips custom plug-ins and classic workflows (needs `prvBypassCustomBusinessLogic`) and Power Automate flows. The plan lists what will not run.
@@ -116,18 +119,11 @@ A failed batch writes nothing; `apply` halves it until the failing row is alone 
 | `deletion: delete` with `delete_filter: all` on a table users also write to | Filter the rows the file owns, or keep `deletion: none` |
 | Bypassing business logic without listing it to the user | Show the plan's bypass section and get consent |
 | Copying the base file into each stage folder | Put shared rows in the base; overlays hold only what differs |
-| Editing `dv_data.py` or the schema in a project | Edit only the model files; propose tooling changes upstream |
+| Editing the CLI in `node_modules/`, or running another version of it | Edit only the model files; update the version pinned in `package.json`; propose tooling changes upstream |
 
 ## Skill boundaries
 
-- Large data changes → agent `dvac-data-planner` (optional; apply stays in the main thread)
 - Tables, columns, alternate keys → `dvac-metadata` or `dataverse:dv-metadata`
 - One-off record writes, CSV imports, sample data → `dataverse:dv-data`
 - Queries and reports → `dataverse:dv-query`
 - Which data to manage and how → the project's best practices
-
-## Migration from 1.x
-
-- `plan` exits 0 once the plan is computed and ends with a `STATUS:` footer. CI that relied on exit code 2 must pass `--detailed-exitcode`.
-- The planner agent no longer applies (`approved:`, `confirm-url:` and `confirm-deletes:` in its prompt are gone): the main thread runs the printed `NEXT` command with the values the user typed.
-- The tool installs its Python dependencies in a cached venv on its first run.

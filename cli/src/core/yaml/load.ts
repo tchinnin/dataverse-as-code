@@ -12,13 +12,42 @@ import type { Token } from './scanner.ts';
  * Parser and composer in one: recursive descent over the grammar PyYAML walks with a state
  * machine. The order in which tokens are read, hence which error comes first, is the same.
  */
+/** No model comes near these: a file past them is a mistake or an attack (aliases of aliases). */
+const MAX_DEPTH = 200;
+const MAX_VALUES = 1_000_000;
+
+/** How many values a node gives once its aliases are followed. */
+function expandedSize(node: YamlNode, known = new Map<YamlNode, number>()): number {
+  const size = known.get(node);
+  if (size !== undefined) return size;
+  known.set(node, 1); // a node inside itself: counted once
+  let total = 1;
+  if (node.kind === 'sequence') for (const child of node.value) total += expandedSize(child, known);
+  if (node.kind === 'mapping') for (const [key, value] of node.value) total += expandedSize(key, known) + expandedSize(value, known);
+  known.set(node, total);
+  return total;
+}
+
 class Composer {
   private readonly scanner: Scanner;
   private anchors = new Map<string, YamlNode>();
   private handles = new Map<string, string>();
+  private depth = 0;
 
   constructor(text: string, name: string | null) {
     this.scanner = new Scanner(text, name);
+  }
+
+  /** Unquoted values that YAML 1.1 reads as something else than they look. */
+  readonly notes: string[] = [];
+
+  private note(value: string, mark: Mark): void {
+    const tag = resolvePlain(value).slice(TAG.length);
+    let read = '';
+    if (tag === 'bool' && !/^(?:true|false)$/i.test(value)) read = /^(?:y|yes|on)$/i.test(value) ? 'true' : 'false';
+    else if (tag === 'int' && /^[-+]?0[0-7_]+$/.test(value) && !/^[-+]?0+$/.test(value)) read = 'an octal number';
+    else if ((tag === 'int' || tag === 'float') && value.includes(':')) read = 'a base-60 number';
+    if (read) this.notes.push(`line ${mark.line + 1}: ${value} is read as ${read}, not as text — quote it if text is meant`);
   }
 
   /** The node of the only document, or null for an empty stream. */
@@ -88,6 +117,17 @@ class Composer {
   }
 
   private node(block: boolean, indentless: boolean): YamlNode {
+    if (++this.depth > MAX_DEPTH) {
+      throw markedError(null, null, `nested deeper than ${MAX_DEPTH} levels`, this.scanner.peekToken().start);
+    }
+    try {
+      return this.nodeAt(block, indentless);
+    } finally {
+      this.depth--;
+    }
+  }
+
+  private nodeAt(block: boolean, indentless: boolean): YamlNode {
     const s = this.scanner;
     if (s.check('<alias>')) {
       const token = s.getToken();
@@ -142,6 +182,7 @@ class Composer {
     if (s.check('<scalar>')) {
       const token = s.getToken();
       const plain = (token.plain && tag === null) || tag === '!';
+      if (plain && tag === null) this.note(token.value, mark);
       return register({
         kind: 'scalar',
         tag: known ?? (plain ? resolvePlain(token.value) : `${TAG}str`),
@@ -449,6 +490,14 @@ class Constructor {
 
   private fill(node: YamlNode, out: Dict): void {
     if (node.kind !== 'mapping') throw this.wrongKind('mapping', node);
+    // PyYAML keeps the last of two equal keys without a word; in a model that hides a mistake.
+    const seen = new Set<string>();
+    for (const [keyNode] of node.value) {
+      if (keyNode.kind !== 'scalar' || keyNode.tag === `${TAG}merge`) continue;
+      const key = `${keyNode.tag} ${keyNode.value}`;
+      if (seen.has(key)) throw markedError('while constructing a mapping', node.start, `found duplicate key ${repr(keyNode.value)}`, keyNode.start);
+      seen.add(key);
+    }
     this.flatten(node);
     for (const [keyNode, valueNode] of node.value) {
       const key = this.build(keyNode);
@@ -495,8 +544,17 @@ class Constructor {
   }
 }
 
+/** What `validate` warns about, by file read: the reading itself never changes. */
+export const yamlNotes = new Map<string, string[]>();
+
 /** `yaml.safe_load(text)`. `name` is the file shown in errors, null for a text. */
 export function loadYaml(text: string, name: string | null = null): Value {
-  const node = new Composer(text, name).single();
-  return node === null ? null : new Constructor().document(node);
+  const composer = new Composer(text, name);
+  const node = composer.single();
+  if (name !== null) yamlNotes.set(name, composer.notes);
+  if (node === null) return null;
+  if (expandedSize(node) > MAX_VALUES) {
+    throw markedError(null, null, `the aliases of this document expand to more than ${MAX_VALUES} values`, node.start);
+  }
+  return new Constructor().document(node);
 }

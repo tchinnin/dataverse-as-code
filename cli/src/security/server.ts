@@ -1,6 +1,6 @@
 /** The roles and privileges of the environment, in the words of the model. */
 import type { Api } from '../core/api.ts';
-import { checkSolution } from '../core/api.ts';
+import { checkSolution, odataText } from '../core/api.ts';
 import { OperationError } from '../core/errors.ts';
 import { elements, get, isInt, item, lower, sortText, str, truthy } from '../core/python.ts';
 import type { Value } from '../core/python.ts';
@@ -127,7 +127,7 @@ export async function readServer(api: ServerApi, model: Model): Promise<ServerSt
 
   const tables: ServerState['tables'] = new Map();
   for (const table of sortText(tableNames)) {
-    const row = await api.getOrNull(`EntityDefinitions(LogicalName='${table}')?$select=LogicalName,Privileges`);
+    const row = await api.getOrNull(`EntityDefinitions(LogicalName=${odataText(table)})?$select=LogicalName,Privileges`);
     tables.set(table, row === null ? null : new Map(elements(get(row, 'Privileges')).map((p) => [
       str(item(p, 'PrivilegeType')),
       {
@@ -139,7 +139,7 @@ export async function readServer(api: ServerApi, model: Model): Promise<ServerSt
   const named: ServerState['named'] = new Map();
   const names = sortText(privilegeNames);
   for (let i = 0; i < names.length; i += NAMES_PER_REQUEST) {
-    const filter = names.slice(i, i + NAMES_PER_REQUEST).map((n) => `name eq '${n}'`).join(' or ');
+    const filter = names.slice(i, i + NAMES_PER_REQUEST).map((n) => `name eq ${odataText(n)}`).join(' or ');
     for (const row of await api.getAll(
       `privileges?$select=privilegeid,name,canbebasic,canbelocal,canbedeep,canbeglobal&$filter=${filter}`,
     )) {

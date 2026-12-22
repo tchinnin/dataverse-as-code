@@ -2,7 +2,7 @@
 import * as path from 'node:path';
 import metaSchema from '../../schemas/security/meta.schema.json' with { type: 'json' };
 import roleSchema from '../../schemas/security/role.schema.json' with { type: 'json' };
-import { listNames } from '../core/files.ts';
+import { listNames, isDir } from '../core/files.ts';
 import { findModelDir, loadYamlFile, schemaOf, structural } from '../core/model.ts';
 import { get, has, isDict, sortText, str, strip } from '../core/python.ts';
 import type { Dict, Value } from '../core/python.ts';
@@ -72,8 +72,12 @@ export function validatePath(file: string): Report {
   const modelDir = findModelDir(file, META_FILE);
   if (modelDir !== null) return validateModel(modelDir);
   const report = new Report();
-  const data = loadYamlFile(file);
   const name = path.basename(file);
+  if (isDir(file)) {
+    report.error(name, `no ${META_FILE} in this folder — give the folder of the model, or one of its files`);
+    return report;
+  }
+  const data = loadYamlFile(file);
   if (!isDict(data)) {
     report.error(name, 'root must be a YAML mapping');
     return report;

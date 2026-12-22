@@ -1,8 +1,8 @@
 /** `dvac plugins export`: the YAML of registrations that already exist, to adopt them. */
-import { checkSolution } from '../core/api.ts';
+import { checkSolution, odataText } from '../core/api.ts';
 import type { Args } from '../core/args.ts';
 import { envFlags } from '../core/command.ts';
-import { devEnvironment, findRepoRoot } from '../core/env.ts';
+import { targetEnvironment, findRepoRoot } from '../core/env.ts';
 import { ExitError } from '../core/errors.ts';
 import { plainPath, writeNativeText } from '../core/files.ts';
 import { green, print } from '../core/output.ts';
@@ -14,7 +14,9 @@ import { PARAM_SECTIONS, defaultMessageProperty, stepName } from './model.ts';
 import type { CustomApi, Image, Param, Section, Step, UnitKind } from './model.ts';
 import { readCustomApi, readUnit } from './server.ts';
 
-export const SCHEMA_LINE = '# yaml-language-server: $schema=<path to dvac-plugins>/references/schemas/plugin.schema.json\n';
+export const SCHEMA_LINE = '# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json\n';
+
+const UNIT_NAME = /^[A-Za-z][A-Za-z0-9_.]*$/;
 
 /** Steps and Custom APIs with every field, as the server and the unpacked solutions hold them. */
 export type FullStep = Required<Omit<Step, 'images'>> & { images: Map<string, Image> };
@@ -113,18 +115,25 @@ export function exportDocument({ kind, name, id, solution, prefix, steps, apis }
 }
 
 export async function exportCommand(args: Args, open: Connect): Promise<number> {
-  const env = devEnvironment(findRepoRoot(process.cwd()), envFlags(args));
+  const env = targetEnvironment(findRepoRoot(process.cwd()), envFlags(args));
   const api = open(env);
   const solution = args.need('solution');
+  const packageName = args.text('package');
+  const assemblyName = args.text('assembly');
+  // The same names the schema accepts in a file.
+  for (const [option, value, pattern] of [
+    ['--solution', solution, /^[A-Za-z0-9_]+$/], ['--package', packageName, UNIT_NAME], ['--assembly', assemblyName, UNIT_NAME],
+  ] as const) {
+    if (value && !pattern.test(value)) throw new ExitError(`ERROR: ${option} '${value}' is not a valid name`);
+  }
   await checkSolution(api, solution);
   const [row] = await api.getAll(
-    `solutions?$select=uniquename&$expand=publisherid($select=customizationprefix)&$filter=uniquename eq '${solution}'`,
+    `solutions?$select=uniquename&$expand=publisherid($select=customizationprefix)&$filter=uniquename eq ${odataText(solution)}`,
   );
   const publisher = get(row, 'publisherid');
   const prefix = truthy(publisher) ? get(publisher, 'customizationprefix') : null;
-  const packageName = args.text('package');
   const kind: UnitKind = packageName ? 'package' : 'assembly';
-  const name = packageName ? packageName : args.text('assembly') ?? '';
+  const name = packageName ? packageName : assemblyName ?? '';
   const server = await readUnit(api, { kind, name, custom_apis: new Map() });
   if (!server.id) throw new ExitError(`ERROR: no ${kind} named '${name}' in ${env.url}`);
   const shared = [

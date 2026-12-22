@@ -1,11 +1,12 @@
 {
   "name": "dataverse-data-as-code",
-  "version": "2.1.2",
-  "description": "Dataverse data as code: .dv.data.yaml rows (base + stage overlays) identified by alternate key, Terraform-style plan/apply to dev, UAT or prod with a user-typed confirmation outside dev, opt-in deactivate/delete, business-logic bypass with consent, planner agent and validation hook.",
+  "version": "3.0.0",
+  "description": "Dataverse data as code: configuration and reference rows in .dv.data.yaml with stage overlays, plan → confirm → apply to dev, UAT or prod, with typed confirmations outside dev.",
   "author": {
     "name": "Théophile Chin-nin",
     "url": "https://github.com/tchinnin"
   },
   "homepage": "https://github.com/tchinnin/dataverse-as-code",
-  "license": "MIT"
+  "license": "MIT",
+  "repository": "https://github.com/tchinnin/dataverse-as-code"
 }

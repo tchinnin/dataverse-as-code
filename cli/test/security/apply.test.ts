@@ -2,11 +2,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { beforeEach, describe, test } from 'node:test';
-import type { TestContext } from 'node:test';
-import { checkSolution } from '../../src/core/api.ts';
 import { parseArgs } from '../../src/core/args.ts';
-import { devEnvironment } from '../../src/core/env.ts';
-import { GuardError } from '../../src/core/errors.ts';
 import { loadYamlFile } from '../../src/core/model.ts';
 import { applyCommand, planCommand } from '../../src/core/reconcile.ts';
 import { adoptCommand } from '../../src/security/adopt.ts';
@@ -17,7 +13,7 @@ import type { Action } from '../../src/security/diff.ts';
 import { loadModel } from '../../src/security/model.ts';
 import { readServer } from '../../src/security/server.ts';
 import { validateModel } from '../../src/security/validate.ts';
-import { capture, cleanEnv, includes, json, tempDir } from '../support.ts';
+import { capture, cleanEnv, includes, json } from '../support.ts';
 import type { SampleModel } from '../support.ts';
 import { CLERK, MANAGER, URL, fakeApi, inModel, sampleModel, writes } from './support.ts';
 
@@ -82,34 +78,6 @@ describe('dvac-security TestApply', () => {
     assert.equal(code, 1);
     includes(out, 'STATUS: stale-plan\nREASON: the model or the environment changed');
     assert.deepEqual(writes(sent), []);
-  });
-});
-
-describe('dvac-security TestDevGuard', () => {
-  let root: string;
-  beforeEach((t) => {
-    root = tempDir(t as TestContext);
-    cleanEnv(t as TestContext);
-  });
-  const write = (name: string, text: string): void => { fs.writeFileSync(path.join(root, name), text); };
-  const refuses = (message: RegExp): void => {
-    assert.throws(() => devEnvironment(root), (error) => error instanceof GuardError && message.test(error.message));
-  };
-
-  test('test_stage_must_be_dev', () => {
-    write('.env.dev', 'ENVIRONMENT_STAGE=uat\nDATAVERSE_URL=https://a.crm4.dynamics.com\n');
-    refuses(/stage 'dev'/);
-  });
-
-  test('test_same_url_as_uat', () => {
-    write('.env.dev', 'ENVIRONMENT_STAGE=dev\nDATAVERSE_URL=https://a.crm4.dynamics.com\n');
-    write('.env.uat', 'ENVIRONMENT_STAGE=uat\nDATAVERSE_URL=https://a.crm4.dynamics.com/\n');
-    refuses(/\.env\.uat/);
-  });
-
-  test('test_managed_solution_is_refused', async () => {
-    const { api } = fakeApi({ solutions: [{ solutionid: 's1', uniquename: 'x', ismanaged: true }] });
-    await assert.rejects(() => checkSolution(api, 'x'), (error) => error instanceof GuardError && /MANAGED.* Changes are only allowed/.test(error.message));
   });
 });
 

@@ -2,7 +2,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Api } from '../core/api.ts';
-import { SOLUTION_HEADER } from '../core/api.ts';
+import { SOLUTION_HEADER, odataText } from '../core/api.ts';
 import { ApiError, OperationError } from '../core/errors.ts';
 import { readText, writeNativeText } from '../core/files.ts';
 import type { Json } from '../core/json.ts';
@@ -174,13 +174,13 @@ export class Applier {
 
   /** Lookups of a message, and of its filter on a table. */
   private async messageBinds({ message, table }: Step): Promise<{ message: Body; filter: Body }> {
-    const [found] = await this.api.getAll(`sdkmessages?$select=sdkmessageid&$filter=name eq '${message}'`);
+    const [found] = await this.api.getAll(`sdkmessages?$select=sdkmessageid&$filter=name eq ${odataText(message)}`);
     if (found === undefined) throw new OperationError(`SDK message '${message}' not found`);
     const id = str(item(found, 'sdkmessageid'));
     const bind = { 'sdkmessageid@odata.bind': `/sdkmessages(${id})` };
     if (!table) return { message: bind, filter: {} };
     const [filter] = await this.api.getAll(
-      `sdkmessagefilters?$select=sdkmessagefilterid&$filter=_sdkmessageid_value eq ${id} and primaryobjecttypecode eq '${table}'`,
+      `sdkmessagefilters?$select=sdkmessagefilterid&$filter=_sdkmessageid_value eq ${id} and primaryobjecttypecode eq ${odataText(table)}`,
     );
     if (filter === undefined) throw new OperationError(`message '${message}' is not available on table '${table}'`);
     return { message: bind, filter: { 'sdkmessagefilterid@odata.bind': `/sdkmessagefilters(${str(item(filter, 'sdkmessagefilterid'))})` } };

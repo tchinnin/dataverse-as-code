@@ -34,6 +34,21 @@ describe('dvac-metadata TestDiff', () => {
     assert.deepEqual(plan.blocked, []);
   });
 
+  test('a change to a managed table or column is blocked, a new column is not', () => {
+    const table = serverTable(server);
+    table.managed = true;
+    table.managedColumns = new Set(['prfx_amount']);
+    table.label = label('Old');
+    serverColumn(server, 'prfx_amount').set('label', label('Old'));
+    serverColumn(server, 'prfx_statuscode').set('label', label('Old'));
+    table.columns.delete('prfx_customerid');
+    const plan = diff(model, server);
+    assert.deepEqual(plan.blocked.map((b) => [b.kind, b.name, b.field]), [
+      ['table', 'prfx_crm_Order', 'managed'], ['column', 'prfx_crm_Order.prfx_Amount', 'managed'],
+    ]);
+    assert.deepEqual(plan.actions.map((a) => [a.op, a.name]), [['update', 'prfx_StatusCode'], ['create', 'prfx_CustomerId']]);
+  });
+
   test('test_identical_server_has_no_changes', () => {
     assert.deepEqual(diff(model, server), { actions: [], blocked: [], unmanaged: [] });
   });

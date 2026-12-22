@@ -1,6 +1,6 @@
 /** Executes the actions of a plan through the Web API. */
 import type { Api } from '../core/api.ts';
-import { SOLUTION_HEADER } from '../core/api.ts';
+import { SOLUTION_HEADER, odataText } from '../core/api.ts';
 import { OperationError } from '../core/errors.ts';
 import type { Json } from '../core/json.ts';
 import {
@@ -70,7 +70,7 @@ function setProperty(body: Dict, name: string, value: Value): void {
   body.set(name, new Map(truthy(current) ? (current as Dict) : []).set('Value', value));
 }
 
-const tablePath = (table: string): string => `EntityDefinitions(LogicalName='${table.toLowerCase()}')`;
+const tablePath = (table: string): string => `EntityDefinitions(LogicalName=${odataText(table.toLowerCase())})`;
 
 export type ApplyApi = Pick<Api, 'request' | 'requestId' | 'get' | 'getOrNull' | 'sleep'>;
 
@@ -127,7 +127,7 @@ export class Applier {
     const created = this.createdChoices.get(name.toLowerCase());
     if (created) return created; // just created in this run: avoids a read-after-write 404
     // Dataverse stores global Choice names in lowercase, and Name='…' lookups are case-sensitive.
-    const row = await this.api.get(`GlobalOptionSetDefinitions(Name='${name.toLowerCase()}')?$select=MetadataId`);
+    const row = await this.api.get(`GlobalOptionSetDefinitions(Name=${odataText(name.toLowerCase())})?$select=MetadataId`);
     return str(item(row, 'MetadataId'));
   }
 
@@ -355,7 +355,7 @@ export class Applier {
     const table = a.table ?? '';
     const type = `${CRM}.${translate(ODATA_TYPE, a.type ?? null)}`;
     const body = (await this.api.get(
-      `${tablePath(table)}/Attributes(LogicalName='${a.name.toLowerCase()}')/${type}`,
+      `${tablePath(table)}/Attributes(LogicalName=${odataText(a.name.toLowerCase())})/${type}`,
     )) as Dict;
     body.set('@odata.type', type);
     let write = false;
@@ -418,7 +418,7 @@ export class Applier {
     const spec = this.column(table, a.name);
     const want = normaliseFormula(item(spec, 'formula'));
     const path =
-      `${tablePath(table)}/Attributes(LogicalName='${a.name.toLowerCase()}')/` +
+      `${tablePath(table)}/Attributes(LogicalName=${odataText(a.name.toLowerCase())})/` +
       `${CRM}.${translate(ODATA_TYPE, item(desiredColumn(spec), 'result_type'))}` +
       '?$select=LogicalName,SourceType,FormulaDefinition';
     let seen = 'column not readable yet';
@@ -466,7 +466,7 @@ export class Applier {
     }
     const type = `${CRM}.OneToManyRelationshipMetadata`;
     const body = (await this.api.get(
-      `RelationshipDefinitions(SchemaName='${str(a.relationship)}')/${type}`,
+      `RelationshipDefinitions(SchemaName=${odataText(str(a.relationship))})/${type}`,
     )) as Dict;
     body.set('@odata.type', type);
     const configuration = item(body, 'CascadeConfiguration') as Dict;

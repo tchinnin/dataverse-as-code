@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { beforeEach, describe, test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { writeText } from '../../src/core/files.ts';
-import { stageEnvironment } from '../../src/data/environment.ts';
+import { isKnownDev, stageEnvironment } from '../../src/data/environment.ts';
 import { confirmationError } from '../../src/data/plan.ts';
 import { cleanEnv, setEnv, tempDir } from '../support.ts';
 import { DEV_URL, PROD_URL } from './support.ts';
@@ -76,5 +76,22 @@ describe('dvac-data TestConfirmation', () => {
     assert.match(check('uat', 3, PROD_URL) ?? '', /deletes 3 row\(s\)/);
     assert.match(check('uat', 3, PROD_URL, 2) ?? '', /deletes 3 row\(s\)/);
     assert.equal(check('uat', 3, PROD_URL, 3), null);
+  });
+});
+
+describe('dev is the URL of .env.dev', () => {
+  test('a stage named dev with another URL is confirmed like any other stage', (t) => {
+    const root = tempDir(t);
+    cleanEnv(t);
+    const flags = { stage: 'dev', url: PROD_URL };
+    assert.equal(isKnownDev(root, stageEnvironment(root, flags)), false); // no .env.dev: nothing says it is dev
+    writeText(path.join(root, '.env.dev'), `ENVIRONMENT_STAGE=dev\nDATAVERSE_URL=${DEV_URL}\n`);
+    assert.equal(isKnownDev(root, stageEnvironment(root, flags)), false);
+    assert.equal(isKnownDev(root, stageEnvironment(root, { stage: 'dev' })), true);
+    assert.equal(isKnownDev(root, stageEnvironment(root, { stage: 'dev', url: `${DEV_URL.toUpperCase()}/` })), true);
+
+    const plan = { stage: 'dev', env_url: PROD_URL, typed_confirmation: true, actions: [] };
+    assert.match(confirmationError(plan, undefined, undefined) ?? '', /not the one of the project's \.env\.dev.*typed by the user/);
+    assert.equal(confirmationError(plan, PROD_URL, undefined), null);
   });
 });

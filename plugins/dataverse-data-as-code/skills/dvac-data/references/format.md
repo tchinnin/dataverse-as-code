@@ -1,6 +1,6 @@
 # `*.dv.data.yaml` format
 
-JSON Schema: [`schemas/data.schema.json`](schemas/data.schema.json). Samples: [`samples/`](samples/) (names follow one example scheme — use your own).
+JSON Schema: [`schemas/data.schema.json`](https://github.com/tchinnin/dataverse-as-code/blob/main/cli/schemas/data/data.schema.json). Samples: [`samples/`](samples/) (names follow one example scheme — use your own).
 
 ## Files and stages
 

@@ -1,0 +1,702 @@
+[
+ {
+  "command": "hook validate",
+  "code": 0,
+  "out": [
+   "{\"hookSpecificOutput\": {\"hookEventName\": \"PostToolUse\", \"additionalContext\": \"dv-plugin model valid with warnings:\\n- [Contoso.Crm.Plugins.dv.plugin.yaml] package name 'prfx_Contoso.Crm.Plugins' differs from 'prfx_prfx_Contoso.Crm.Plugins' (publisher prefix + NuGet package id)\"}}",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   ".env.dev": [
+    "ENVIRONMENT_STAGE=dev",
+    "DATAVERSE_URL=<url>",
+    ""
+   ],
+   "src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.csproj": [
+    "<Project Sdk=\"Microsoft.NET.Sdk\" />",
+    ""
+   ],
+   "src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml": [
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json",
+    "#",
+    "# Sample — a plug-in package with steps, step images and a Custom API.",
+    "# In a project it sits next to the .csproj, wherever the project lives (example):",
+    "#   dataverse/plugins/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml",
+    "version: \"1.0\"",
+    "publisher:",
+    "  prefix: prfx",
+    "  solution: prfx_crm_Core            # unmanaged dev solution — every registration is added to it",
+    "package:",
+    "  name: prfx_Contoso.Crm.Plugins     # publisher prefix + NuGet package id; permanent once created",
+    "  nupkg: bin/Release/*.nupkg         # relative to this file; the highest version is used",
+    "  id: null                           # written by apply after the first upload — do not edit",
+    "",
+    "steps:",
+    "  # Name defaults to \"<plugin>: <message> of <table>\" — the Plugin Registration Tool format.",
+    "  - plugin: Contoso.Crm.Plugins.OrderPreCreate",
+    "    message: Create",
+    "    table: prfx_crm_order",
+    "    stage: pre-operation",
+    "    description: Sets the order number and the default status.",
+    "",
+    "  - plugin: Contoso.Crm.Plugins.OrderStatusChanged",
+    "    message: Update",
+    "    table: prfx_crm_order",
+    "    stage: post-operation",
+    "    mode: async",
+    "    async_auto_delete: true",
+    "    filtering_attributes: [prfx_statuscode]    # only these columns trigger the step",
+    "    images:",
+    "      - name: PreImage",
+    "        type: pre",
+    "        attributes: [prfx_statuscode, prfx_customerid]",
+    "",
+    "  - plugin: Contoso.Crm.Plugins.OrderPreDelete",
+    "    message: Delete",
+    "    table: prfx_crm_order",
+    "    stage: pre-validation",
+    "    images:",
+    "      - name: PreImage",
+    "        type: pre",
+    "        attributes: [prfx_ordernumber, prfx_statuscode]",
+    "",
+    "custom_apis:",
+    "  prfx_crm_RecalculateOrder:",
+    "    plugin: Contoso.Crm.Plugins.RecalculateOrderApi",
+    "    display_name: Recalculate order",
+    "    description: Recalculates the order total from its lines.",
+    "    binding: entity                  # immutable once created",
+    "    bound_table: prfx_crm_order      # immutable once created",
+    "    is_function: false               # immutable once created",
+    "    allowed_steps: async-only        # immutable once created",
+    "    request:",
+    "      Reason:",
+    "        type: string",
+    "        optional: true               # immutable once created",
+    "        display_name: Reason",
+    "    response:",
+    "      Total:",
+    "        type: money",
+    "        display_name: Total",
+    ""
+   ],
+   "src/Contoso.Crm.Plugins/Plugins.cs": [
+    "namespace Contoso.Crm.Plugins;",
+    "",
+    "public abstract class PluginBase : IPlugin { }",
+    "public sealed class OrderPreCreate : PluginBase { }",
+    "public sealed class OrderStatusChanged : PluginBase { }",
+    "public sealed class OrderPreDelete : PluginBase { }",
+    "public sealed class RecalculateOrderApi : PluginBase { }",
+    ""
+   ],
+   "src/Contoso.Crm.Plugins/bin/Release/prfx_Contoso.Crm.Plugins.1.0.0.nupkg": [
+    "PK\u0003\u0004\u0014\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000��c\fa\u0000\u0000\u0000a\u0000\u0000\u0000\u001f\u0000\u0000\u0000prfx_Contoso.Crm.Plugins.nuspec<package><metadata><id>prfx_Contoso.Crm.Plugins</id><version>1.0.0</version></metadata></package>PK\u0003\u0004\u0014\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000H�sg�\u0000\u0000\u0000�\u0000\u0000\u0000\u0010\u0000\u0000\u0000lib/net462/a.dllCLASSES[Contoso.Crm.Plugins.OrderPreCreate;Contoso.Crm.Plugins.OrderStatusChanged;Contoso.Crm.Plugins.OrderPreDelete;Contoso.Crm.Plugins.RecalculateOrderApi]PK\u0001\u0002\u0014\u0000\u0014\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000��c\fa\u0000\u0000\u0000a\u0000\u0000\u0000\u001f\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000prfx_Contoso.Crm.Plugins.nuspecPK\u0001\u0002\u0014\u0000\u0014\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000H�sg�\u0000\u0000\u0000�\u0000\u0000\u0000\u0010\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000�\u0000\u0000\u0000lib/net462/a.dllPK\u0005\u0006\u0000\u0000\u0000\u0000\u0002\u0000\u0002\u0000�\u0000\u0000\u0000i\u0001\u0000\u0000\u0000\u0000"
+   ],
+   "src/Legacy.Plugins/Legacy.Plugins.csproj": [
+    "<Project Sdk=\"Microsoft.NET.Sdk\" />",
+    ""
+   ],
+   "src/Legacy.Plugins/Legacy.Plugins.dv.plugin.yaml": [
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json",
+    "#",
+    "# Sample — an existing project registered as a plug-in assembly (signed .dll).",
+    "# New projects use a package instead (see Contoso.Crm.Plugins.dv.plugin.yaml).",
+    "version: \"1.0\"",
+    "publisher:",
+    "  prefix: prfx",
+    "  solution: prfx_crm_Core",
+    "assembly:",
+    "  name: Legacy.Plugins",
+    "  dll: bin/Release/net48/Legacy.Plugins.dll",
+    "  id: null                           # written by apply after the first upload — do not edit",
+    "",
+    "steps:",
+    "  - name: Legacy - Account address sync   # explicit name (renaming = delete + create)",
+    "    plugin: Legacy.Plugins.AccountAddressSync",
+    "    message: Update",
+    "    table: account",
+    "    stage: pre-operation",
+    "    rank: 10",
+    "    filtering_attributes: [address1_city, address1_postalcode]",
+    "    configuration: '{\"country\": \"FR\"}'      # unsecure configuration only — never secrets",
+    "    images:",
+    "      - name: PreImage",
+    "        type: pre",
+    "        attributes: [address1_city, address1_postalcode]",
+    ""
+   ],
+   "src/Legacy.Plugins/Plugins.cs": [
+    "namespace Legacy.Plugins;",
+    "",
+    "public abstract class PluginBase : IPlugin { }",
+    "public sealed class AccountAddressSync : PluginBase { }",
+    ""
+   ],
+   "src/Legacy.Plugins/bin/Release/net48/Legacy.Plugins.dll": [
+    "MZ CLASSES[Legacy.Plugins.AccountAddressSync]"
+   ]
+  }
+ },
+ {
+  "command": "hook validate",
+  "code": 0,
+  "out": [
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "plugins validate <model>",
+  "code": 0,
+  "out": [
+   "  ⚠ [Contoso.Crm.Plugins.dv.plugin.yaml] package name 'prfx_Contoso.Crm.Plugins' differs from 'prfx_prfx_Contoso.Crm.Plugins' (publisher prefix + NuGet package id)",
+   "  ⚠ [Legacy.Plugins.dv.plugin.yaml] no build output matches 'bin/Release/net48/Legacy.Plugins.dll' yet — build the project before planning",
+   "Valid — 2 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   "src/Legacy.Plugins/bin/Release/net48/Legacy.Plugins.dll": null
+  }
+ },
+ {
+  "command": "plugins plan <model>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: no build output for Legacy.Plugins — build the project first",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "plugins doctor <model>",
+  "code": 1,
+  "out": [
+   "dvac plugins doctor",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "  ✓ PAC CLI (pac) on PATH",
+   "  ✓ environment: dev — <root>/.env.dev → <url>",
+   "  ✓ pac auth profile",
+   "      Type:   User",
+   "      Cloud:  Public",
+   "      User:   dev",
+   "      pac plugin push always receives --environment <url>",
+   "  ✓ az session: dev@contoso.com (tenant tenant-1)",
+   "  ✓ access token for the dev environment",
+   "  ✓ WhoAmI: user user-1",
+   "  ✓ Contoso.Crm.Plugins.dv.plugin.yaml: solution 'prfx_crm_Core' exists and is unmanaged",
+   "  ✓ Legacy.Plugins.dv.plugin.yaml: solution 'prfx_crm_Core' exists and is unmanaged",
+   "  ✓ Contoso.Crm.Plugins.dv.plugin.yaml: build output <root>/src/Contoso.Crm.Plugins/bin/Release/prfx_Contoso.Crm.Plugins.1.0.0.nupkg",
+   "  ✗ Legacy.Plugins.dv.plugin.yaml: build output missing",
+   "      → build the project",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins",
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins",
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins"
+  ],
+  "files": {}
+ },
+ {
+  "command": "plugins validate <model>",
+  "code": 1,
+  "out": [
+   "  ⚠ [Contoso.Crm.Plugins.dv.plugin.yaml] no build output matches 'bin/Release/*.nupkg' yet — build the project before planning",
+   "  ⚠ [Legacy.Plugins.dv.plugin.yaml] no build output matches 'bin/Release/net48/Legacy.Plugins.dll' yet — build the project before planning",
+   "  ✗ [Contoso.Crm.Plugins.dv.plugin.yaml] cannot read the build output: File is not a zip file",
+   "",
+   "Invalid — 1 error(s), 2 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   "src/Contoso.Crm.Plugins/bin/Release/bad.nupkg": [
+    "not a zip"
+   ]
+  }
+ },
+ {
+  "command": "plugins plan <model>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: the model is invalid (1 error(s)) — run validate and fix it first",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   "  ✗ [Contoso.Crm.Plugins.dv.plugin.yaml] cannot read the build output: File is not a zip file",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "plugins doctor <model>",
+  "code": 1,
+  "out": [
+   "dvac plugins doctor",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "  ✓ PAC CLI (pac) on PATH",
+   "  ✓ environment: dev — <root>/.env.dev → <url>",
+   "  ✓ pac auth profile",
+   "      Type:   User",
+   "      Cloud:  Public",
+   "      User:   dev",
+   "      pac plugin push always receives --environment <url>",
+   "  ✓ az session: dev@contoso.com (tenant tenant-1)",
+   "  ✓ access token for the dev environment",
+   "  ✓ WhoAmI: user user-1",
+   "  ✓ Contoso.Crm.Plugins.dv.plugin.yaml: solution 'prfx_crm_Core' exists and is unmanaged",
+   "  ✓ Legacy.Plugins.dv.plugin.yaml: solution 'prfx_crm_Core' exists and is unmanaged",
+   "  ✗ Contoso.Crm.Plugins.dv.plugin.yaml: build output missing",
+   "      → File is not a zip file",
+   "  ✗ Legacy.Plugins.dv.plugin.yaml: build output missing",
+   "      → build the project",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins",
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins",
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins"
+  ],
+  "files": {}
+ },
+ {
+  "command": "hook validate",
+  "code": 2,
+  "out": [
+   ""
+  ],
+  "err": [
+   "dv-plugin model invalid after editing Contoso.Crm.Plugins.dv.plugin.yaml — fix before planning:",
+   "  ✗ [Contoso.Crm.Plugins.dv.plugin.yaml] stage main-operation (30) cannot be registered — Dataverse registers the Custom API implementation step itself; set the plug-in in custom_apis.<name>.plugin (at steps > 2 > stage)",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   "src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml": [
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json",
+    "#",
+    "# Sample — a plug-in package with steps, step images and a Custom API.",
+    "# In a project it sits next to the .csproj, wherever the project lives (example):",
+    "#   dataverse/plugins/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml",
+    "version: \"1.0\"",
+    "publisher:",
+    "  prefix: prfx",
+    "  solution: prfx_crm_Core            # unmanaged dev solution — every registration is added to it",
+    "package:",
+    "  name: prfx_Contoso.Crm.Plugins     # publisher prefix + NuGet package id; permanent once created",
+    "  nupkg: bin/Release/*.nupkg         # relative to this file; the highest version is used",
+    "  id: null                           # written by apply after the first upload — do not edit",
+    "",
+    "steps:",
+    "  # Name defaults to \"<plugin>: <message> of <table>\" — the Plugin Registration Tool format.",
+    "  - plugin: Contoso.Crm.Plugins.OrderPreCreate",
+    "    message: Create",
+    "    table: prfx_crm_order",
+    "    stage: pre-operation",
+    "    description: Sets the order number and the default status.",
+    "",
+    "  - plugin: Contoso.Crm.Plugins.OrderStatusChanged",
+    "    message: Update",
+    "    table: prfx_crm_order",
+    "    stage: post-operation",
+    "    mode: async",
+    "    async_auto_delete: true",
+    "    filtering_attributes: [prfx_statuscode]    # only these columns trigger the step",
+    "    images:",
+    "      - name: PreImage",
+    "        type: pre",
+    "        attributes: [prfx_statuscode, prfx_customerid]",
+    "",
+    "  - plugin: Contoso.Crm.Plugins.OrderPreDelete",
+    "    message: Delete",
+    "    table: prfx_crm_order",
+    "    stage: main-operation",
+    "    images:",
+    "      - name: PreImage",
+    "        type: pre",
+    "        attributes: [prfx_ordernumber, prfx_statuscode]",
+    "",
+    "custom_apis:",
+    "  prfx_crm_RecalculateOrder:",
+    "    plugin: Contoso.Crm.Plugins.RecalculateOrderApi",
+    "    display_name: Recalculate order",
+    "    description: Recalculates the order total from its lines.",
+    "    binding: entity                  # immutable once created",
+    "    bound_table: prfx_crm_order      # immutable once created",
+    "    is_function: false               # immutable once created",
+    "    allowed_steps: async-only        # immutable once created",
+    "    request:",
+    "      Reason:",
+    "        type: string",
+    "        optional: true               # immutable once created",
+    "        display_name: Reason",
+    "    response:",
+    "      Total:",
+    "        type: money",
+    "        display_name: Total",
+    ""
+   ],
+   "src/Legacy.Plugins/Legacy.Plugins.dv.plugin.yaml": [
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/plugins/plugin.schema.json",
+    "#",
+    "# Sample — an existing project registered as a plug-in assembly (signed .dll).",
+    "# New projects use a package instead (see Contoso.Crm.Plugins.dv.plugin.yaml).",
+    "version: \"1.0\"",
+    "publisher:",
+    "  prefix: prfx",
+    "  solution: prfx_crm_Core",
+    "assembly:",
+    "  name: Legacy.Plugins",
+    "  dll: bin/Release/net48/Legacy.Plugins.dll",
+    "  id: null                           # written by apply after the first upload — do not edit",
+    "",
+    "steps:",
+    "  - name: Legacy - Account address sync   # explicit name (renaming = delete + create)",
+    "    plugin: Legacy.Plugins.Typo",
+    "    message: Update",
+    "    table: account",
+    "    stage: pre-operation",
+    "    rank: 10",
+    "    filtering_attributes: [address1_city, address1_postalcode]",
+    "    configuration: '{\"country\": \"FR\"}'      # unsecure configuration only — never secrets",
+    "    images:",
+    "      - name: PreImage",
+    "        type: pre",
+    "        attributes: [address1_city, address1_postalcode]",
+    ""
+   ]
+  }
+ },
+ {
+  "command": "hook validate",
+  "code": 2,
+  "out": [
+   ""
+  ],
+  "err": [
+   "dv-plugin model invalid after editing Legacy.Plugins.dv.plugin.yaml — fix before planning:",
+   "  ✗ [Legacy.Plugins.dv.plugin.yaml:steps[0] Legacy - Account address sync] plugin type 'Legacy.Plugins.Typo' is not a class of this project (Namespace.ClassName, case-sensitive)",
+   "  ⚠ [Legacy.Plugins.dv.plugin.yaml] no build output matches 'bin/Release/net48/Legacy.Plugins.dll' yet — build the project before planning",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "plugins validate <model>",
+  "code": 1,
+  "out": [
+   "  ⚠ [Legacy.Plugins.dv.plugin.yaml] no build output matches 'bin/Release/net48/Legacy.Plugins.dll' yet — build the project before planning",
+   "  ✗ [Contoso.Crm.Plugins.dv.plugin.yaml] stage main-operation (30) cannot be registered — Dataverse registers the Custom API implementation step itself; set the plug-in in custom_apis.<name>.plugin (at steps > 2 > stage)",
+   "  ✗ [Legacy.Plugins.dv.plugin.yaml:steps[0] Legacy - Account address sync] plugin type 'Legacy.Plugins.Typo' is not a class of this project (Namespace.ClassName, case-sensitive)",
+   "",
+   "Invalid — 2 error(s), 1 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "plugins plan <model>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: the model is invalid (2 error(s)) — run validate and fix it first",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   "  ✗ [Contoso.Crm.Plugins.dv.plugin.yaml] stage main-operation (30) cannot be registered — Dataverse registers the Custom API implementation step itself; set the plug-in in custom_apis.<name>.plugin (at steps > 2 > stage)",
+   "  ✗ [Legacy.Plugins.dv.plugin.yaml:steps[0] Legacy - Account address sync] plugin type 'Legacy.Plugins.Typo' is not a class of this project (Namespace.ClassName, case-sensitive)",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "plugins doctor <model>",
+  "code": 1,
+  "out": [
+   "dvac plugins doctor",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "  ✓ PAC CLI (pac) on PATH",
+   "  ✓ environment: dev — <root>/.env.dev → <url>",
+   "  ✓ pac auth profile",
+   "      Type:   User",
+   "      Cloud:  Public",
+   "      User:   dev",
+   "      pac plugin push always receives --environment <url>",
+   "  ✓ az session: dev@contoso.com (tenant tenant-1)",
+   "  ✓ access token for the dev environment",
+   "  ✓ WhoAmI: user user-1",
+   "  ✓ Contoso.Crm.Plugins.dv.plugin.yaml: solution 'prfx_crm_Core' exists and is unmanaged",
+   "  ✓ Legacy.Plugins.dv.plugin.yaml: solution 'prfx_crm_Core' exists and is unmanaged",
+   "  ✗ Contoso.Crm.Plugins.dv.plugin.yaml: build output missing",
+   "      → File is not a zip file",
+   "  ✗ Legacy.Plugins.dv.plugin.yaml: build output missing",
+   "      → build the project",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins",
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins",
+   "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins"
+  ],
+  "files": {}
+ },
+ {
+  "command": "plugins doc <model>",
+  "code": 1,
+  "out": [
+   ""
+  ],
+  "err": [
+   "  ✗ [Contoso.Crm.Plugins.dv.plugin.yaml] stage main-operation (30) cannot be registered — Dataverse registers the Custom API implementation step itself; set the plug-in in custom_apis.<name>.plugin (at steps > 2 > stage)",
+   "  ✗ [Legacy.Plugins.dv.plugin.yaml:steps[0] Legacy - Account address sync] plugin type 'Legacy.Plugins.Typo' is not a class of this project (Namespace.ClassName, case-sensitive)",
+   "ERROR: the model is invalid (2 error(s)) — run dvac plugins validate and fix it first",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "hook validate",
+  "code": 2,
+  "out": [
+   ""
+  ],
+  "err": [
+   "dv-plugin validation failed on Contoso.Crm.Plugins.dv.plugin.yaml: while parsing a flow sequence",
+   "  in \"<root>/src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml\", line 1, column 10",
+   "expected ',' or ']', but got ':'",
+   "  in \"<root>/src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml\", line 2, column 2",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {
+   "src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml": [
+    "package: [a",
+    "b: c"
+   ]
+  }
+ },
+ {
+  "command": "plugins validate <model>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: invalid YAML: while parsing a flow sequence in \"<root>/src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml\", line 1, column 10 expected ',' or ']', but got ':' in \"<root>/src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml\", line 2, column 2",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "plugins plan <model>",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: invalid YAML: while parsing a flow sequence in \"<root>/src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml\", line 1, column 10 expected ',' or ']', but got ':' in \"<root>/src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml\", line 2, column 2",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "plugins doctor <model>",
+  "code": 1,
+  "out": [
+   "dvac plugins doctor",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "  ✓ PAC CLI (pac) on PATH",
+   "  ✓ environment: dev — <root>/.env.dev → <url>",
+   "  ✓ pac auth profile",
+   "      Type:   User",
+   "      Cloud:  Public",
+   "      User:   dev",
+   "      pac plugin push always receives --environment <url>",
+   "  ✓ az session: dev@contoso.com (tenant tenant-1)",
+   "  ✓ access token for the dev environment",
+   "  ✓ WhoAmI: user user-1",
+   "",
+   "STATUS: error",
+   "REASON: invalid YAML: while parsing a flow sequence in \"<root>/src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml\", line 1, column 10 expected ',' or ']', but got ':' in \"<root>/src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml\", line 2, column 2",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins"
+  ],
+  "files": {}
+ },
+ {
+  "command": "plugins doc <model>",
+  "code": 1,
+  "out": [
+   ""
+  ],
+  "err": [
+   "ERROR: invalid YAML: while parsing a flow sequence",
+   "  in \"<root>/src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml\", line 1, column 10",
+   "expected ',' or ']', but got ':'",
+   "  in \"<root>/src/Contoso.Crm.Plugins/Contoso.Crm.Plugins.dv.plugin.yaml\", line 2, column 2",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "plugins validate .git",
+  "code": 1,
+  "out": [
+   "  ✗ [.git] no *.dv.plugin.yaml file found",
+   "",
+   "Invalid — 1 error(s), 0 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "plugins validate absent",
+  "code": 1,
+  "out": [
+   "  ✗ [absent] no *.dv.plugin.yaml file found",
+   "",
+   "Invalid — 1 error(s), 0 warning(s).",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "plugins plan absent",
+  "code": 1,
+  "out": [
+   "",
+   "STATUS: error",
+   "REASON: the model is invalid (1 error(s)) — run validate and fix it first",
+   "FIX: fix what the reason names, then re-run plan",
+   ""
+  ],
+  "err": [
+   "  ✗ [absent] no *.dv.plugin.yaml file found",
+   ""
+  ],
+  "waits": [],
+  "requests": [],
+  "files": {}
+ },
+ {
+  "command": "plugins doctor absent",
+  "code": 0,
+  "out": [
+   "dvac plugins doctor",
+   "  ✓ Node.js",
+   "  ✓ Azure CLI (az) on PATH",
+   "  ✓ PAC CLI (pac) on PATH",
+   "  ✓ environment: dev — <root>/.env.dev → <url>",
+   "  ✓ pac auth profile",
+   "      Type:   User",
+   "      Cloud:  Public",
+   "      User:   dev",
+   "      pac plugin push always receives --environment <url>",
+   "  ✓ az session: dev@contoso.com (tenant tenant-1)",
+   "  ✓ access token for the dev environment",
+   "  ✓ WhoAmI: user user-1",
+   ""
+  ],
+  "err": [
+   ""
+  ],
+  "waits": [],
+  "requests": [
+   "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins"
+  ],
+  "files": {}
+ }
+]
