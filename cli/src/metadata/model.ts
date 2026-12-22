@@ -1,11 +1,11 @@
 /** The metadata model: `*.dv.metadata.yaml` files, their vocabulary and their languages. */
 import * as path from 'node:path';
-import { isDir, isFile, listFiles, readText, resolvePath, withParents } from '../core/files.ts';
+import { isFile, listFiles } from '../core/files.ts';
+import { loadYamlFile } from '../core/model.ts';
 import {
-  elements, entries, equal, get, has, isDict, item, lower, setItem, str, toInt, truthy,
+  PyError, elements, entries, equal, get, has, isDict, item, lower, setItem, str, toInt, truthy,
 } from '../core/python.ts';
 import type { Dict, Value } from '../core/python.ts';
-import { loadYaml } from '../core/yaml/load.ts';
 import { expandCascade } from './cascade.ts';
 import { normaliseFormula } from './formula.ts';
 
@@ -13,7 +13,6 @@ export const EXT = '.dv.metadata.yaml';
 export const META_FILE = `_meta${EXT}`;
 export const CHOICES_FILE = `choices${EXT}`;
 export const TABLES_DIR = 'tables';
-export const PLAN_DIR = '.dv-metadata';
 
 export const LOCALE_LCID: Record<string, number> = { en: 1033, fr: 1036, es: 3082, de: 1031, it: 1040, pt: 2070, nl: 1043 };
 /** Labels of a boolean column by base language: [true, false]. */
@@ -36,15 +35,6 @@ export interface Model {
   tables: Dict[];
 }
 
-export const loadYamlFile = (file: string): Value => loadYaml(readText(file), file);
-
-/** The folder holding _meta.dv.metadata.yaml, for a folder or a file in the model. */
-export function findModelDir(start: string): string | null {
-  const resolved = resolvePath(start);
-  const from = isFile(resolved) ? path.dirname(resolved) : resolved;
-  return withParents(from).slice(0, 4).find((dir) => isFile(path.join(dir, META_FILE))) ?? null;
-}
-
 export const tableFiles = (modelDir: string): string[] => listFiles(path.join(modelDir, TABLES_DIR), EXT);
 
 export function loadModel(modelDir: string): Model {
@@ -61,8 +51,6 @@ export function loadModel(modelDir: string): Model {
   localizeModel(meta, choices, tables);
   return { meta, choices, tables };
 }
-
-export const modelExists = (modelDir: string): boolean => isDir(modelDir) && isFile(path.join(modelDir, META_FILE));
 
 /** Publisher prefix, and the schema-name prefix that scopes '? unmanaged' reporting. */
 export function prefixes(meta: Value): [string, string] {
@@ -132,6 +120,7 @@ function* labelled(choices: Dict, tables: readonly Dict[]): Generator<Value> {
 export function localizeModel(meta: Value, choices: Dict, tables: readonly Dict[]): void {
   const base = modelLcid(meta);
   for (const d of labelled(choices, tables)) {
+    if (!isDict(d) && !Array.isArray(d) && typeof d !== 'string') throw new PyError('TypeError', 'a mapping was expected');
     for (const f of LABEL_FIELDS) {
       if (has(d, f) && get(d, f) !== null) (d as Dict).set(f, localized(get(d, f), base));
     }

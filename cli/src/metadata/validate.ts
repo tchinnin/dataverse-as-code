@@ -4,25 +4,24 @@ import choicesSchema from '../../schemas/metadata/choices.schema.json' with { ty
 import metaSchema from '../../schemas/metadata/meta.schema.json' with { type: 'json' };
 import tableSchema from '../../schemas/metadata/table.schema.json' with { type: 'json' };
 import { isFile, listNames } from '../core/files.ts';
-import { loads } from '../core/json.ts';
+import { findModelDir, loadYamlFile, schemaOf, structural as checkStructure } from '../core/model.ts';
 import {
   PyError, elements, entries, get, greater, has, hashKey, isDict, isInt, item, lower, numericCompare, setItem, sortText,
   str, strip, truthy,
 } from '../core/python.ts';
 import type { Dict, Value } from '../core/python.ts';
 import { Report } from '../core/report.ts';
-import { Schema } from '../core/schema.ts';
 import { CASCADE_ACTIONS, expandCascade, isParental } from './cascade.ts';
 import { formulaOrder, formulaRefs } from './formula.ts';
 import {
   CHOICES_FILE, CHOICE_TYPES, EXT, META_FILE, NUMERIC_TYPES, STRING_TYPES, TABLES_DIR, baseText, effectiveType,
-  findModelDir, loadYamlFile, localized, modelLanguages, modelLcid, prefixes, tableFiles,
+  localized, modelLanguages, modelLcid, prefixes, tableFiles,
 } from './model.ts';
 
 const SCHEMAS = {
-  meta: new Schema(loads(JSON.stringify(metaSchema)) as Dict),
-  choices: new Schema(loads(JSON.stringify(choicesSchema)) as Dict),
-  table: new Schema(loads(JSON.stringify(tableSchema)) as Dict),
+  meta: schemaOf(metaSchema),
+  choices: schemaOf(choicesSchema),
+  table: schemaOf(tableSchema),
 };
 
 const CUSTOM_CHOICE_MIN = 100000000;
@@ -64,9 +63,7 @@ function textKeys(v: Value): Value {
 }
 
 function structural(report: Report, data: Value, schema: keyof typeof SCHEMAS, where: string): void {
-  for (const { message, path: at } of SCHEMAS[schema].errors(textKeys(data))) {
-    report.error(where, `${message} (at ${at.join(' > ') || '(root)'})`);
-  }
+  checkStructure(report, textKeys(data), SCHEMAS[schema], where);
 }
 
 const isPyError = (error: unknown, ...kinds: string[]): boolean => error instanceof PyError && kinds.includes(error.kind);
@@ -366,7 +363,7 @@ function tryExpand(spec: Value): Dict | null {
 
 /** Validates the model a path belongs to, or the file alone when it has no _meta file above it. */
 export function validatePath(file: string): Report {
-  const modelDir = findModelDir(file);
+  const modelDir = findModelDir(file, META_FILE);
   if (modelDir !== null) return validateModel(modelDir);
   const report = new Report();
   const data = loadYamlFile(file);

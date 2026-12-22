@@ -1,33 +1,19 @@
 /** `compare`: what differs between the model and unpacked solutions. Writes nothing. */
-import * as path from 'node:path';
-import { isFile, plainPath } from '../../core/files.ts';
 import type { Json } from '../../core/json.ts';
-import { bold, green, grey, print, printStatus, red, yellow } from '../../core/output.ts';
 import {
   deepCopy, elements, entries, get, has, isDict, isInt, item, lower, repr, setItem, sortText, str, truthy,
 } from '../../core/python.ts';
 import type { Dict, Value } from '../../core/python.ts';
+import type { Comparison, SolutionOptions } from '../../core/solution.ts';
 import { CASCADE_ACTIONS, cascadeLabel } from '../cascade.ts';
 import { diff } from '../diff.ts';
-import { META_FILE, desiredColumn, loadModel, localizeModel, localized, modelLcid, primaryColumn } from '../model.ts';
+import { desiredColumn, loadModel, localizeModel, localized, modelLcid, primaryColumn } from '../model.ts';
 import type { Model } from '../model.ts';
 import { emptyState } from '../server.ts';
 import type { ServerTable } from '../server.ts';
-import { validateModel } from '../validate.ts';
 import { Builder } from './builder.ts';
-import { importCommand, wantedTables } from './import.ts';
-import type { SolutionOptions } from './import.ts';
-import { SolutionError, byName, mergeSolutions, readSolution } from './read.ts';
-
-interface Comparison {
-  onlySolution: string[];
-  onlyModel: string[];
-  differs: string[];
-  /** Informational: values of the solution the model doesn't declare. */
-  undeclared: string[];
-  /** Informational: components the format cannot describe. */
-  skipped: string[];
-}
+import { wantedTables } from './import.ts';
+import { byName, mergeSolutions, readSolution } from './read.ts';
 
 /** Readable value: a label in one language is shown as its text. */
 function show(v: Json, base: number): string {
@@ -50,21 +36,12 @@ function localizedCopy(meta: Value, doc: Dict): Dict {
 }
 
 /** The solutions play the server of a plan: a difference means here what it means in a plan. */
-function compare(options: SolutionOptions, modelDir: string): Comparison {
-  if (!isFile(path.join(modelDir, META_FILE))) {
-    throw new SolutionError(`no ${META_FILE} in ${modelDir} — there is no model to compare (run import)`);
-  }
-  const { errors } = validateModel(modelDir);
-  if (errors.length) {
-    throw new SolutionError(
-      `the model is invalid (${errors.length} error(s): ${errors[0] ?? ''}) — run validate with dvac-metadata`,
-    );
-  }
+export function compare(options: SolutionOptions, modelDir: string): Comparison {
   const model = loadModel(modelDir);
   const { meta } = model;
   const base = modelLcid(meta);
   const merged = mergeSolutions(options.solutions.map(readSolution));
-  const wanted = wantedTables(options.tables);
+  const wanted = wantedTables(options.only);
   if (wanted !== null) {
     model.choices = new Map();
     model.tables = model.tables.filter((t) => wanted.has(lower(item(t, 'key'))));
@@ -170,44 +147,4 @@ function differences(
     .filter((u) => u.kind !== 'table' || !skipped.has(u.name))
     .map((u) => `${u.kind} ${u.name}${u.detail ? ` (${u.detail})` : ''}`);
   return { onlySolution, onlyModel, differs };
-}
-
-function printComparison(c: Comparison): void {
-  const section = (title: string, mark: string, items: readonly string[], colour: (text: string) => string): void => {
-    if (!items.length) return;
-    print(bold(`${title}:`));
-    for (const line of items) print(colour(`  ${mark} ${line}`));
-    print();
-  };
-  section('Only in the solution', '+', c.onlySolution, green);
-  section('Only in the model', '-', c.onlyModel, red);
-  section('Differs', '~', c.differs, yellow);
-  section('In the solution, not declared in the model (informational)', '·', c.undeclared, grey);
-  section('In the solution, not describable by the format (informational)', '!', c.skipped, grey);
-}
-
-export function compareSolutions(options: SolutionOptions): number {
-  let comparison: Comparison;
-  try {
-    comparison = compare(options, plainPath(options.model));
-  } catch (error) {
-    if (!(error instanceof SolutionError)) throw error;
-    printStatus('error', { reason: error.message, fix: 'fix what the reason names, then run compare again' });
-    return 1;
-  }
-  printComparison(comparison);
-  const drift = comparison.onlySolution.length + comparison.onlyModel.length + comparison.differs.length;
-  if (!drift) {
-    print(green('The model and the solution describe the same metadata.'));
-    printStatus('in-sync');
-    return 0;
-  }
-  printStatus('drift', {
-    reason: `${drift} difference(s) between the model and the solution`,
-    fix:
-      'to align the model on the solution, review the import below; to align the solution on the model, plan and ' +
-      'apply with dvac-metadata, then export and unpack again (dataverse:dv-solution) — never edit the unpacked solution',
-    next: importCommand(options, false),
-  });
-  return options.detailedExitCode ? 2 : 0;
 }

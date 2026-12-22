@@ -1,28 +1,15 @@
 /** Reads solutions unpacked in the repo (`pac solution unpack` XML layout). Never writes in them. */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { OperationError } from '../../core/errors.ts';
 import { decodeUtf8, isDir, isFile, listFiles, listNames, plainPath } from '../../core/files.ts';
 import {
-  PyError, compareText, dict, entries, equal, repr, setItem, sortBy, sortText, str, strip, toFloat, toInt,
+  compareText, dict, entries, equal, repr, setItem, sortBy, sortText, str, strip, toFloat, toInt,
 } from '../../core/python.ts';
 import type { Dict, Value } from '../../core/python.ts';
-import { readXml } from '../../core/xml.ts';
+import { SolutionError, solutionManifest, xmlRoot } from '../../core/solution.ts';
 import type { XmlElement } from '../../core/xml.ts';
 import { loadYaml } from '../../core/yaml/load.ts';
 import { CASCADE_ACTIONS, cascadeApiKey, cascadeValueFromApi } from '../cascade.ts';
-
-/** A solution the tool cannot read consistently. */
-export class SolutionError extends OperationError {}
-
-function xmlRoot(file: string): XmlElement {
-  try {
-    return readXml(file);
-  } catch (error) {
-    if (error instanceof PyError && error.kind === 'ParseError') throw new SolutionError(error.message);
-    throw error;
-  }
-}
 
 export interface SolutionTable {
   entity: XmlElement;
@@ -70,9 +57,7 @@ export function numberOf(v: string | null): Value {
 
 export function readSolution(folder: string): Solution {
   const dir = plainPath(folder);
-  const manifestFile = path.join(dir, 'Other', 'Solution.xml');
-  if (!isFile(manifestFile)) throw new SolutionError(`${dir}: no Other/Solution.xml — not an unpacked solution`);
-  const root = xmlRoot(manifestFile);
+  const root = solutionManifest(dir);
   const manifest = root.find('SolutionManifest');
   const solution: Solution = {
     uniqueName: manifest?.findText('UniqueName') ?? null,

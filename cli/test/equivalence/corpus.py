@@ -7,6 +7,7 @@ corpus.ts replays every line with the TypeScript code. Same seed, same lines.
 import contextlib
 import copy
 import difflib
+import importlib
 import io
 import json
 import os
@@ -19,14 +20,70 @@ from pathlib import Path
 
 import yaml
 
-SKILLS = Path(__file__).resolve().parents[3] / "plugins" / "dataverse-metadata-as-code" / "skills"
-sys.path.insert(0, str(SKILLS / "dvac-metadata-solution" / "scripts"))
-import dv_metadata_solution as solution  # noqa: E402
-
-dv = solution.dvm
-SAMPLES = SKILLS / "dvac-metadata" / "references" / "samples"
+PLUGINS = Path(__file__).resolve().parents[3] / "plugins"
 RNG = random.Random(int(sys.argv[1]))
 COUNT = int(sys.argv[2])
+
+
+def read_tree(folder):
+    return {p.relative_to(folder).as_posix(): p.read_text(encoding="utf-8") for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+class Domain:
+    """The Python tools of a plugin, their samples, and what the random changes put in them."""
+
+    def __init__(self, name, model, doc_command, name_filter, values, keys, contents, extra_tags=()):
+        skill = PLUGINS / f"dataverse-{name}-as-code" / "skills" / f"dvac-{name}"
+        for suffix in ("-solution", "-docs"):
+            sys.path.insert(0, str(skill.with_name(skill.name + suffix) / "scripts"))
+        self.name = name
+        self.solution = importlib.import_module(f"dv_{name}_solution")
+        self.docs = importlib.import_module(f"dv_{name}_docs")
+        self.tool = getattr(self.solution, model)
+        self.doc_command, self.name_filter = doc_command, name_filter
+        self.values, self.keys, self.contents, self.extra_tags = values, keys, contents, extra_tags
+        self.samples = read_tree(skill / "references" / "samples")
+        self.xml = read_tree(skill.with_name(f"dvac-{name}-solution") / "tests" / "fixtures" / "prfx_crm_Core")
+
+
+METADATA = Domain(
+    "metadata", "dvm", "erd", ["--tables", "prfx_crm_order"],
+    values=[None, "", "x", "prfx_x", "prfx_crm_Order", "prfx_crm_Customer", "OTHER_x", "user", "org", "elastic", 0, 1, -1, 5,
+        4001, 100000000, 100000009, 1.0, 2.5, 99999999999999999999, True, False, [], ["prfx_amount"], ["prfx_x", "prfx_x"],
+        {}, {"1033": "A"}, {1033: "A", 1036: "B"}, {1036: "B"}, {"en": "A"}, "text", "email", "autonumber", "multiline",
+        "integer", "decimal", "money", "boolean", "date", "datetime", "choice", "multichoice", "lookup", "file", "image",
+        "formula", "parental", "restrict", "referential", {"delete": "all"}, {"delete": "restrict", "share": "active"},
+        {"delete": "none"}, {"share": "all"}, "dateonly", "userlocal", "fixed", "currency", "recommended", "required",
+        "prfx_amount * 2", "prfx_AmountWithTax + prfx_nope", "prfx_crm_choice_Industry", "#FFFFFF", "red", "fr", "zz",
+        [1033, 1036], [1036], "é" * 3, "1.0", "A{SEQNUM:4}", {"prfx_New": {"label": "New", "type": "text"}},
+        [{"value": 1, "label": "a"}, {"value": 1, "label": "A"}], {"label": "L"}],
+    keys=["label", "label_plural", "description", "type", "result_type", "formula", "required", "required_level", "primary",
+        "default", "min", "max", "precision", "precision_source", "max_length", "format", "choice", "target", "cascade",
+        "behavior", "display", "auditing", "searchable", "true_label", "false_label", "max_size_kb", "primary_image",
+        "on_delete", "ownership", "table_type", "key", "keys", "columns", "options", "color", "value", "choices", "locale",
+        "languages", "publisher", "prefix", "scope", "solution", "version", "extra", 12, "prfx_Extra", "schema_name"],
+    contents=["", "0", "1", "2", "3", "-1", "7", "100000001", "nvarchar", "ntext", "int", "decimal", "money", "bit", "datetime",
+        "picklist", "multiselectpicklist", "lookup", "file", "image", "owner", "text", "email", "date", "textarea",
+        "duration", "none", "required", "systemrequired", "recommended", "OrgOwned", "Elastic", "0.5", "2147483647",
+        "prfx_crm_choice_Industry", "prfx_crm_Order", "Account", "prfx_Other", "Restrict", "Cascade", "Active",
+        "PrimaryName|ValidForForm", "PrimaryImage|ValidForAdvancedFind", " x ", "=prfx_amount * 3", "a &amp; b"],
+    extra_tags=["Behavior", "Format", "SourceType", "IsAuditEnabled", "Accuracy", "AccuracySource", "MaxLength", "MaxValue",
+        "MinValue", "AppDefaultValue", "OptionSetName", "AutoNumberFormat", "IsActivity", "TableType", "DisplayMask"])
+SECURITY = Domain(
+    "security", "dvs", "doc", ["--roles", "order CLERK,nobody"],
+    values=[None, "", "x", " x", "user", "business_unit", "parent_child", "organization", "none", "everyone", "Global", 0, 1, -1,
+            1.5, True, False, [], ["user"], {}, {"read": "user"}, {"read": "none", "append_to": "parent_child"}, {"update": "user"},
+            {"prvReadAccount": "user"}, {1: "user"}, {None: "user"}, {"account": {"read": "user"}}, {"account": None},
+            "team_only", "direct_and_team", "Order Manager", "order CLERK", "Rôle | \"A\" #1", "a\n b", "é" * 3, "1.0", 12],
+    keys=["name", "description", "member_inheritance", "tables", "privileges", "create", "read", "write", "delete", "append",
+          "append_to", "assign", "share", "update", "account", "Account", "prfx_crm_order", "systemuser", "team",
+          "prvReadAccount", "prvreadaccount", "prvAppendToprfx_crm_Order", "prvBulkDelete", "prvexporttoexcel", "prv", "extra",
+          "version", "solution", 12, True, None],
+    contents=["", "0", "1", "2", "-1", "٣", " 1 ", "Basic", "Local", "Deep", "Global", "basic", "None", "toString", "Order Clerk",
+              "ORDER manager", " Order Clerk ", "Rôle \"B\"", "a &amp; b", "prvReadAccount", "prvreadprfx_crm_order",
+              "prvAppendToprfx_crm_Order", "prvAppendprfx_crm_Customer", "prvAssignprfx_crm_Customer", "prvReadTeam",
+              "prvBulkDelete", "prfx_crm_Order", "Account", "prfx_Other"])
+DOMAINS = [METADATA, SECURITY]
 
 
 def attempt(fn, *args):
@@ -39,7 +96,7 @@ def attempt(fn, *args):
 # --------------------------------------------------------------------------- #
 # YAML, JSON, repr
 # --------------------------------------------------------------------------- #
-TEXTS = [f.read_text(encoding="utf-8") for f in sorted(SKILLS.parents[1].rglob("*.yaml"))] + [
+TEXTS = [f.read_text(encoding="utf-8") for f in sorted(PLUGINS.rglob("*.yaml"))] + [
     "a: 0777\nb: 0x1F\nc: 1:30\nd: 1_000\ne: 1.0\nf: 1e3\ng: 1.5e+3\nh: .5\ni: -.inf\nj: 08\nk: 0b11\nl: +12\n",
     "a: yes\nb: No\nc: on\nd: 'on'\ne: ~\nf: null\ng:\nh: 2024-01-31\ni: 2024-01-31T10:20:30Z\n"
     "j: 2001-12-14 21:59:43.10 -5\nk: y\nl: =\nm: 12345678901234567890\nn: 190:20:30.15\n",
@@ -97,7 +154,7 @@ def value_case():
     v = json.loads(source)
     options = dict(sort_keys=False, allow_unicode=True, width=120)
     return {"case": "value", "text": source, "repr": repr(v), "yaml": yaml.dump(v, Dumper=yaml.SafeDumper, **options),
-            "handwritten": yaml.dump(v, Dumper=solution._dumper(yaml), **options),
+            "handwritten": yaml.dump(v, Dumper=METADATA.solution._dumper(yaml), **options),
             "json": json.dumps(v, indent=2, ensure_ascii=False), "sorted": json.dumps(v, sort_keys=True, ensure_ascii=False),
             "ascii": json.dumps(v)}
 
@@ -122,27 +179,8 @@ FORMULA = ["If(", ")", "prfx_a", "prfx_B", "'q r'", '"s  ""t"', " ", "\n", "  ",
 
 def formula_case():
     source = "".join(RNG.choice(FORMULA) for _ in range(RNG.randint(0, 12)))
-    return {"case": "formula", "text": source, "normal": dv.normalise_formula(source), "refs": dv.formula_refs(source)}
-
-
-# --------------------------------------------------------------------------- #
-# Validation of a changed model
-# --------------------------------------------------------------------------- #
-FILES = sorted(p.relative_to(SAMPLES).as_posix() for p in SAMPLES.rglob("*.yaml"))
-VALUES = [None, "", "x", "prfx_x", "prfx_crm_Order", "prfx_crm_Customer", "OTHER_x", "user", "org", "elastic", 0, 1, -1, 5,
-          4001, 100000000, 100000009, 1.0, 2.5, 99999999999999999999, True, False, [], ["prfx_amount"], ["prfx_x", "prfx_x"],
-          {}, {"1033": "A"}, {1033: "A", 1036: "B"}, {1036: "B"}, {"en": "A"}, "text", "email", "autonumber", "multiline",
-          "integer", "decimal", "money", "boolean", "date", "datetime", "choice", "multichoice", "lookup", "file", "image",
-          "formula", "parental", "restrict", "referential", {"delete": "all"}, {"delete": "restrict", "share": "active"},
-          {"delete": "none"}, {"share": "all"}, "dateonly", "userlocal", "fixed", "currency", "recommended", "required",
-          "prfx_amount * 2", "prfx_AmountWithTax + prfx_nope", "prfx_crm_choice_Industry", "#FFFFFF", "red", "fr", "zz",
-          [1033, 1036], [1036], "é" * 3, "1.0", "A{SEQNUM:4}", {"prfx_New": {"label": "New", "type": "text"}},
-          [{"value": 1, "label": "a"}, {"value": 1, "label": "A"}], {"label": "L"}]
-KEYS = ["label", "label_plural", "description", "type", "result_type", "formula", "required", "required_level", "primary",
-        "default", "min", "max", "precision", "precision_source", "max_length", "format", "choice", "target", "cascade",
-        "behavior", "display", "auditing", "searchable", "true_label", "false_label", "max_size_kb", "primary_image",
-        "on_delete", "ownership", "table_type", "key", "keys", "columns", "options", "color", "value", "choices", "locale",
-        "languages", "publisher", "prefix", "scope", "solution", "version", "extra", 12, "prfx_Extra", "schema_name"]
+    return {"case": "formula", "text": source, "normal": METADATA.tool.normalise_formula(source),
+            "refs": METADATA.tool.formula_refs(source)}
 
 
 def containers(node):
@@ -152,11 +190,11 @@ def containers(node):
     return found
 
 
-def change(doc):
+def change(doc, domain):
     found = containers(doc)
     if not found:
         return
-    node, new = RNG.choice(found), copy.deepcopy(RNG.choice(VALUES))
+    node, new = RNG.choice(found), copy.deepcopy(RNG.choice(domain.values))
     if isinstance(node, list):
         at = RNG.randrange(len(node))
         if RNG.random() < .3:
@@ -170,68 +208,60 @@ def change(doc):
         elif kind < .5:
             node[RNG.choice(list(node))] = new
         else:
-            node[RNG.choice(KEYS)] = new
+            node[RNG.choice(domain.keys)] = new
 
 
-def model_case(folder):
-    files = {}
-    changed = [RNG.choice(FILES) for _ in range(RNG.choice([1, 1, 2]))]
-    for name in FILES:
-        source = (SAMPLES / name).read_text(encoding="utf-8")
-        if name in changed:
-            doc = yaml.safe_load(source)
-            for _ in range(RNG.choice([1, 1, 2, 3])):
-                change(doc)
-            source = yaml.dump(doc, sort_keys=False, allow_unicode=True)
-        files[name] = source
-        (folder / name).write_text(source, encoding="utf-8")
+def changed_yaml(source, domain, times=1):
+    doc = yaml.safe_load(source)
+    for _ in range(times):
+        change(doc, domain)
+    return yaml.dump(doc, sort_keys=False, allow_unicode=True)
+
+
+def model_case(domain, folder):
+    names = list(domain.samples)
+    changed = [RNG.choice(names) for _ in range(RNG.choice([1, 1, 2]))]
+    files = {name: changed_yaml(source, domain, RNG.choice([1, 1, 2, 3])) if name in changed else source
+             for name, source in domain.samples.items()}
+    shutil.rmtree(folder, ignore_errors=True)
+    write_all(folder, files)
 
     def validate():
-        report = dv.validate_model(folder)
+        report = domain.tool.validate_model(folder)
         return {"errors": report.errors, "warnings": report.warnings}
-    return {"case": "model", "files": files, "result": attempt(validate)}
+    return {"case": "model", "domain": domain.name, "files": files, "result": attempt(validate)}
 
 
 # --------------------------------------------------------------------------- #
-# Import and compare with a changed solution
+# Import, compare and documentation with a changed solution
 # --------------------------------------------------------------------------- #
-FIXTURE = SKILLS / "dvac-metadata-solution" / "tests" / "fixtures" / "prfx_crm_Core"
-XML = {p.relative_to(FIXTURE).as_posix(): p.read_text(encoding="utf-8") for p in sorted(FIXTURE.rglob("*")) if p.is_file()}
-CONTENTS = ["", "0", "1", "2", "3", "-1", "7", "100000001", "nvarchar", "ntext", "int", "decimal", "money", "bit", "datetime",
-            "picklist", "multiselectpicklist", "lookup", "file", "image", "owner", "text", "email", "date", "textarea",
-            "duration", "none", "required", "systemrequired", "recommended", "OrgOwned", "Elastic", "0.5", "2147483647",
-            "prfx_crm_choice_Industry", "prfx_crm_Order", "Account", "prfx_Other", "Restrict", "Cascade", "Active",
-            "PrimaryName|ValidForForm", "PrimaryImage|ValidForAdvancedFind", " x ", "=prfx_amount * 3", "a &amp; b"]
-EXTRA_TAGS = ["Behavior", "Format", "SourceType", "IsAuditEnabled", "Accuracy", "AccuracySource", "MaxLength", "MaxValue",
-              "MinValue", "AppDefaultValue", "OptionSetName", "AutoNumberFormat", "IsActivity", "TableType", "DisplayMask"]
-
-
-def changed_xml(source):
+def changed_xml(source, contents, extra_tags):
     kind = RNG.random()
     if kind < .5:  # the text of an element
         found = list(re.finditer(r">([^<>\n]*)</", source))
         if found:
             m = RNG.choice(found)
-            return source[:m.start(1)] + RNG.choice(CONTENTS) + source[m.end(1):]
+            return source[:m.start(1)] + RNG.choice(contents) + source[m.end(1):]
     if kind < .65:  # an attribute
         m = RNG.choice(list(re.finditer(r'="([^"]*)"', source)))
-        return source[:m.start(1)] + RNG.choice(CONTENTS + ["1036", "1033", "1031"]) + source[m.end(1):]
-    if kind < .85 and "<IsCustomField>" in source:  # one more field in a column
+        return source[:m.start(1)] + RNG.choice(contents + ["1036", "1033", "1031"]) + source[m.end(1):]
+    if kind < .85 and extra_tags and "<IsCustomField>" in source:  # one more field in a column
         at = RNG.choice([m.start() for m in re.finditer("<IsCustomField>", source)])
-        tag = RNG.choice(EXTRA_TAGS)
-        return source[:at] + f"<{tag}>{RNG.choice(CONTENTS)}</{tag}>" + source[at:]
+        tag = RNG.choice(extra_tags)
+        return source[:at] + f"<{tag}>{RNG.choice(contents)}</{tag}>" + source[at:]
     lines = source.split("\n")  # one line less
     del lines[RNG.randrange(len(lines))]
     return "\n".join(lines)
 
 
-def run(folder, *argv):
+def run(domain, folder, *argv):
     out, err, here = io.StringIO(), io.StringIO(), os.getcwd()
     os.chdir(folder)
     try:
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             try:
-                code = solution.main(list(argv))
+                tool = domain.docs if argv[0] == domain.doc_command else domain.solution
+                code = tool.main(list(argv))
             except SystemExit as e:
                 code = 1
                 err.write(str(e.code))
@@ -246,42 +276,39 @@ def write_all(folder, files):
         (folder / name).write_text(source, encoding="utf-8")
 
 
-def solution_case(folder):
-    files = {f"solution/{name}": source for name, source in XML.items()}
+def solution_case(domain, folder):
+    files = {f"solution/{name}": source for name, source in domain.xml.items()}
     for _ in range(RNG.choice([1, 2, 3, 5])):
         name = RNG.choice([n for n in files if n.endswith(".xml")])
-        files[name] = changed_xml(files[name])
+        files[name] = changed_xml(files[name], domain.contents, domain.extra_tags)
     if RNG.random() < .7:
-        for name in FILES:
-            files[f"model/{name}"] = (SAMPLES / name).read_text(encoding="utf-8")
+        files.update({f"model/{name}": source for name, source in domain.samples.items()})
         if RNG.random() < .7:
-            name = "model/" + RNG.choice(FILES)
-            doc = yaml.safe_load(files[name])
-            change(doc)
-            files[name] = yaml.dump(doc, sort_keys=False, allow_unicode=True)
-    tables = RNG.choice([[], [], [], ["--tables", "prfx_crm_order"]])
-    commands = [[name, "solution", "--model", "model", *tables, *more]
+            name = "model/" + RNG.choice(list(domain.samples))
+            files[name] = changed_yaml(files[name], domain)
+    names = RNG.choice([[], [], [], domain.name_filter])
+    commands = [[name, "solution", "--model", "model", *names, *more]
                 for name, more in (("compare", []), ("import", []), ("import", ["--write"]), ("compare", ["--detailed-exitcode"]))]
+    commands.append([domain.doc_command, "model"])
     shutil.rmtree(folder, ignore_errors=True)
     write_all(folder, files)
-    runs = [attempt(run, folder, *argv) for argv in commands]
-    after = {p.relative_to(folder).as_posix(): p.read_text(encoding="utf-8")
-             for p in sorted((folder / "model").rglob("*")) if p.is_file()} if (folder / "model").is_dir() else {}
-    return {"case": "solution", "files": files, "commands": commands, "runs": runs, "after": after}
+    runs = [attempt(run, domain, folder, *argv) for argv in commands]
+    after = {f"model/{name}": source for name, source in read_tree(folder / "model").items()}
+    return {"case": "solution", "domain": domain.name, "files": files, "commands": commands, "runs": runs, "after": after}
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8", newline="\n")
-    temporary = Path(tempfile.mkdtemp()).resolve()
-    folder = temporary / "model"
-    (folder / "tables").mkdir(parents=True)
+    folder = Path(tempfile.mkdtemp()).resolve()
     try:
         for _ in range(COUNT):
-            for case in (yaml_case(), value_case(), diff_case(), formula_case(), model_case(folder),
-                         solution_case(temporary / "solution")):
+            cases = [yaml_case(), value_case(), diff_case(), formula_case()]
+            for domain in DOMAINS:
+                cases += [model_case(domain, folder / "model"), solution_case(domain, folder / "solution")]
+            for case in cases:
                 print(json.dumps(case))
     finally:
-        shutil.rmtree(temporary)
+        shutil.rmtree(folder)
 
 
 main()

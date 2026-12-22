@@ -16,6 +16,9 @@ const SKILLS: Record<string, string> = {
   'dvac-metadata': 'dataverse-metadata-as-code',
   'dvac-metadata-docs': 'dataverse-metadata-as-code',
   'dvac-metadata-solution': 'dataverse-metadata-as-code',
+  'dvac-security': 'dataverse-security-as-code',
+  'dvac-security-docs': 'dataverse-security-as-code',
+  'dvac-security-solution': 'dataverse-security-as-code',
 };
 
 const VENV = 'dvac has no Python environment to prepare: its libraries are in the published file';
@@ -24,6 +27,7 @@ const NOT_PORTED: Record<string, string> = {
   test_venv_is_shared_by_tools_with_the_same_requirements: VENV,
   test_ensure_deps_does_nothing_when_installed: VENV,
   test_ensure_deps_creates_the_venv_then_reruns: VENV,
+  test_shared_code_is_identical: 'the domains share src/core instead of copies',
   test_piped_output_is_utf8: 'Node.js always writes UTF-8',
   test_token_follows_a_redirect_on_the_same_origin_only: 'covered by the "redirects" scenario of test/equivalence, on real connections',
 };
@@ -53,6 +57,7 @@ for (const file of fs.readdirSync(path.join(CLI, 'test'), { recursive: true, enc
 const lines: string[] = [];
 const missing: string[] = [];
 let total = 0;
+let skipped = 0;
 for (const [skill, plugin] of Object.entries(SKILLS)) {
   const folder = path.join(PLUGINS, plugin, 'skills', skill, 'tests');
   lines.push(`## ${skill}`, '', '| Python class | Python test | dvac |', '|---|---|---|');
@@ -62,14 +67,16 @@ for (const [skill, plugin] of Object.entries(SKILLS)) {
       const key = `${skill} ${group} ${name}`;
       const target = ported.get(key);
       const reason = NOT_PORTED[name];
-      if (!target && !reason) missing.push(key);
+      if (!target) {
+        if (reason) skipped++;
+        else missing.push(key);
+      }
       ported.delete(key);
       lines.push(`| ${group} | ${name} | ${target ? `\`${target}\`, same name` : `not ported: ${reason ?? '?'}`} |`);
     }
   }
   lines.push('');
 }
-const skipped = Object.keys(NOT_PORTED).length;
 const text = `# Tests of the Python tools and their equivalent
 
 Written by \`npm run test-map\`. ${total} Python tests, ${total - skipped} ported, ${skipped} without an equivalent.

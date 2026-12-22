@@ -1,5 +1,6 @@
 /** The model compared with the state of the environment: actions, blocked changes, unmanaged components. */
 import type { Json } from '../core/json.ts';
+import type { PlanDiff } from '../core/plan.ts';
 import {
   elements, equal, findKey, get, has, hashKey, isNumber, item, length, lower, sortText, sortValues, str,
   toNumber, truthy,
@@ -40,11 +41,7 @@ export type Action = {
 export type Blocked = { kind: string; name: string; field: string; server: Json; model: Json; reason: string };
 export type Unmanaged = { kind: string; name: string; detail?: string };
 
-export type Diff = {
-  actions: Action[];
-  blocked: Blocked[];
-  unmanaged: Unmanaged[];
-};
+export type Diff = PlanDiff<Action, Blocked, Unmanaged>;
 
 /** Fields whose change cannot be applied in place. */
 const IMMUTABLE_COLUMN: [string, string][] = [
