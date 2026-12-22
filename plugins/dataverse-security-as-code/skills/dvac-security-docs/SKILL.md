@@ -1,21 +1,15 @@
 ---
 name: dvac-security-docs
-description: >
-  Generates functional documentation of the Dataverse security roles: who can do
-  what on each table (a tables × roles matrix by access level) and, per role, a
-  Mermaid diagram role → scope of records → actions → tables, the role-editor
-  grid and the other privileges, as Markdown built offline and deterministically
-  from dataverse/security/roles/*.dv.security.yaml. Use when the user wants to
-  document, explain or review the security roles, see a diagram of a role's
-  access, compare roles, or keep that documentation in sync with the model (CI check).
+description: "Use when documenting, explaining or comparing Dataverse security roles: who can do what on each table, a diagram per role. Built offline from the .dv.security.yaml files."
 license: MIT
+compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+.
 user-invocable: true
 model: sonnet
 allowed-tools: Read, Write, Bash, Grep
 argument-hint: "[model dir] [--out <file>]"
 metadata:
   author: dataverse-as-code
-  version: "1.0.0"
+  version: "2.0.0"
 ---
 
 ## Official skill
@@ -24,7 +18,7 @@ metadata:
 
 ## Best practices
 
-This skill is convention-neutral: the document shows the roles as written and only states platform facts (the scope of records each access level covers). It never judges role design or least privilege. Where the documentation lives and how it is reviewed are the project's best practices: follow the ones already in your context (the project's instructions, loaded skills) — don't search for them. If there are none, suggest `docs/dataverse/security-roles.md` (see [Suggested location](#suggested-location)) or ask the user for a path, and offer best-practice skills as an option — for example the `powerplatform-bestpractices` marketplace (`ppbp-*` skills).
+This skill is convention-neutral: the document shows the roles as written and only states platform facts (the scope of records each access level covers). It never judges role design or least privilege. Where the documentation lives and how it is reviewed are the project's best practices: follow the ones already in your context (the project's instructions, loaded skills) — don't search for them. If there are none, suggest `docs/dataverse/dvac-security.md` (see [Suggested location](#suggested-location)) or ask the user for a path, and offer best-practice skills as an option — for example the `powerplatform-bestpractices` marketplace (`ppbp-*` skills).
 
 ## Connection
 
@@ -50,22 +44,29 @@ When the project has no documentation location of its own, store the document ne
 <repo-root>/
 └── docs/
     └── dataverse/
-        ├── data-model.md      # dvac-metadata-docs
-        ├── plugins.md         # dvac-plugins-docs
-        └── security-roles.md  # dv_security_docs.py doc dataverse/security --out docs/dataverse/security-roles.md
+        ├── dvac-erd.md        # dvac-metadata-docs
+        ├── dvac-plugins.md         # dvac-plugins-docs
+        └── dvac-security.md  # npx --no-install dvac security doc dataverse/security --out docs/dataverse/dvac-security.md
 ```
 
 GitHub, Azure DevOps and VS Code render its `mermaid` blocks. It is a suggestion, not a requirement: the project's own location wins.
 
 ## What this skill adds
 
-One tool, `scripts/dv_security_docs.py`, with one subcommand:
+The workflow of one command, `dvac security doc`:
 
 ```sh
-python3 <base directory>/scripts/dv_security_docs.py doc dataverse/security [--out <file>] [--check] [--roles <a,b>] [--tables <a,b>]
+npx --no-install dvac security doc dataverse/security [--out <file>] [--check] [--roles <a,b>] [--tables <a,b>]
 ```
 
-`<base directory>` is the absolute path given when this skill was loaded (`Base directory for this skill: …`); never search the disk for the script. The script installs its own Python dependencies on its first run.
+**The CLI.** Every command is `npx --no-install dvac …`, run from the repo root: the version pinned in the project's `package.json` (1.0.0 or later). When it isn't found, stop and give the user the fix; never run another version, never drop `--no-install`:
+
+- `package.json` already lists `@tchinnin/dataverse-as-code` → `npm ci`
+- otherwise → add `node_modules/` to `.gitignore`, then run this from the repo root and commit `package.json` and `package-lock.json`, even when the project has no JavaScript:
+
+  ```sh
+  npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+  ```
 
 | Option | Effect |
 |---|---|
@@ -76,7 +77,7 @@ python3 <base directory>/scripts/dv_security_docs.py doc dataverse/security [--o
 
 The document has three parts: the **roles** (summary and access level legend), **access by table** (a tables × roles matrix, each cell the actions grouped by access level) and the **role details** (per role: a Mermaid diagram role → scope of records → actions → tables, the role-editor grid, the other privileges). What each element means is in [`references/doc.md`](references/doc.md); a generated example is in [`references/examples/security-roles.md`](references/examples/security-roles.md).
 
-It loads and validates the model with the `dvac-security` tool of the same plugin. An invalid model is refused.
+It validates the model first. An invalid model is refused.
 
 ## Workflow: generate → review
 
@@ -106,7 +107,7 @@ A user's access is the union of all their roles (and their teams' roles), limite
 
 ## Skill boundaries
 
-- Writing or changing roles, plan and apply → `dvac-security` / agent `dvac-security-planner`
+- Writing or changing roles, plan and apply → `dvac-security`
 - Documentation of the data model (ERD) → `dvac-metadata-docs`; of plug-ins → `dvac-plugins-docs`
 - How Dataverse security works, role assignment → `dataverse:dv-security`
 - Role design and least-privilege reviews, documentation conventions → the project's best practices

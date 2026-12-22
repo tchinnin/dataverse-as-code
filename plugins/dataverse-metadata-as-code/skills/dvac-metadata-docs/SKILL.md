@@ -1,20 +1,15 @@
 ---
 name: dvac-metadata-docs
-description: >
-  Generates documentation of the Dataverse metadata model: a Mermaid entity
-  relationship diagram (tables, columns, primary and alternate keys, lookups with
-  their cascade behavior) built offline and deterministically from
-  dataverse/metadata/*.dv.metadata.yaml. Use when the user wants an ERD or a
-  diagram of the Dataverse schema, wants to document or review the data model,
-  or wants to keep a committed diagram in sync with the model (CI check).
+description: "Use when the user wants an ERD or diagram of the Dataverse schema, or a committed diagram kept in sync in CI. Built offline from the .dv.metadata.yaml model."
 license: MIT
+compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+.
 user-invocable: true
 model: sonnet
 allowed-tools: Read, Write, Bash, Grep
 argument-hint: "[model dir] [--out <file>]"
 metadata:
   author: dataverse-as-code
-  version: "1.1.0"
+  version: "2.0.0"
 ---
 
 ## Official skill
@@ -23,7 +18,7 @@ metadata:
 
 ## Best practices
 
-This skill is convention-neutral: the diagram shows the model as written — Schema Names, labels, types — and never judges names or design. Where the documentation lives, its title and how it is reviewed are the project's best practices: follow the ones already in your context (the project's instructions, loaded skills) — don't search for them. If there are none, suggest `docs/dataverse/data-model.md` (see [Suggested location](#suggested-location)) or ask the user for a path, and offer best-practice skills as an option — for example the `powerplatform-bestpractices` marketplace (`ppbp-*` skills).
+This skill is convention-neutral: the diagram shows the model as written — Schema Names, labels, types — and never judges names or design. Where the documentation lives, its title and how it is reviewed are the project's best practices: follow the ones already in your context (the project's instructions, loaded skills) — don't search for them. If there are none, suggest `docs/dataverse/dvac-erd.md` (see [Suggested location](#suggested-location)) or ask the user for a path, and offer best-practice skills as an option — for example the `powerplatform-bestpractices` marketplace (`ppbp-*` skills).
 
 ## Connection
 
@@ -50,21 +45,28 @@ When the project has no documentation location of its own, store the diagram as 
 <repo-root>/
 └── docs/
     └── dataverse/
-        └── data-model.md  # dv_metadata_docs.py erd dataverse/metadata --out docs/dataverse/data-model.md
+        └── dvac-erd.md    # npx --no-install dvac metadata erd dataverse/metadata --out docs/dataverse/dvac-erd.md
 ```
 
 GitHub, Azure DevOps and VS Code render its `mermaid` block; [`references/examples/data-model.md`](references/examples/data-model.md) shows the result. Use `--format mermaid` only for a bare `.mmd` file. It is a suggestion, not a requirement: the project's own location wins.
 
 ## What this skill adds
 
-One tool, `scripts/dv_metadata_docs.py`, with one subcommand:
+The workflow of one command, `dvac metadata erd`:
 
 ```sh
-python3 <base directory>/scripts/dv_metadata_docs.py erd <model-dir> [--out <file>] [--check]
+npx --no-install dvac metadata erd <model-dir> [--out <file>] [--check]
         [--format markdown|mermaid] [--tables <a,b>] [--no-columns] [--lang <LCID>]
 ```
 
-`<base directory>` is the absolute path given when this skill was loaded (`Base directory for this skill: …`); never search the disk for the script. The script installs its own Python dependencies on its first run.
+**The CLI.** Every command is `npx --no-install dvac …`, run from the repo root: the version pinned in the project's `package.json` (1.0.0 or later). When it isn't found, stop and give the user the fix; never run another version, never drop `--no-install`:
+
+- `package.json` already lists `@tchinnin/dataverse-as-code` → `npm ci`
+- otherwise → add `node_modules/` to `.gitignore`, then run this from the repo root and commit `package.json` and `package-lock.json`, even when the project has no JavaScript:
+
+  ```sh
+  npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+  ```
 
 | Option | Effect |
 |---|---|
@@ -75,7 +77,7 @@ python3 <base directory>/scripts/dv_metadata_docs.py erd <model-dir> [--out <fil
 | `--no-columns` | Tables and relationships only — for large models |
 | `--lang` | LCID of the labels, when the model is localized (default: the base language) |
 
-It loads and validates the model with the `dvac-metadata` tool of the same plugin; its dependencies are installed on the first run. An invalid model is refused. What each element of the diagram means is in [`references/erd.md`](references/erd.md); a generated example is in [`references/examples/data-model.md`](references/examples/data-model.md).
+It validates the model first. An invalid model is refused. What each element of the diagram means is in [`references/erd.md`](references/erd.md); a generated example is in [`references/examples/data-model.md`](references/examples/data-model.md).
 
 ## Workflow: generate → review
 
@@ -105,7 +107,7 @@ Never edit the generated file by hand: change the model and regenerate.
 
 ## Skill boundaries
 
-- Writing or changing the model, plan and apply → `dvac-metadata` / agent `dvac-metadata-planner`
+- Writing or changing the model, plan and apply → `dvac-metadata`
 - Documentation of plug-in steps and Custom APIs → `dvac-plugins-docs` (plugin `dataverse-plugins-as-code`)
 - How Dataverse metadata works → `dataverse:dv-metadata`
 - Schema design reviews and documentation conventions → the project's best practices

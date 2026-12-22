@@ -5,31 +5,31 @@
     "url": "https://github.com/tchinnin"
   },
   "metadata": {
-    "description": "Dataverse as code for Claude Code and GitHub Copilot: declarative YAML models reconciled with your environments through plan → confirm → apply",
-    "version": "0.10.0"
+    "description": "Dataverse as code for any coding agent: declarative YAML models reconciled with your environments through plan → confirm → apply",
+    "version": "1.0.0"
   },
   "plugins": [
     {
       "name": "dataverse-metadata-as-code",
-      "description": "Dataverse schema as code: .dv.metadata.yaml model, plan/apply to dev (never destructive), planner agent, validation hook, Mermaid ERD, import and compare with unpacked solutions.",
+      "description": "Dataverse schema as code: tables, columns, lookups, keys and Choices in .dv.metadata.yaml, plan → confirm → apply where the solution is unmanaged (never deletes), Mermaid ERD, import and compare with unpacked solutions.",
       "source": "./plugins/dataverse-metadata-as-code",
       "homepage": "https://github.com/tchinnin/dataverse-as-code"
     },
     {
       "name": "dataverse-plugins-as-code",
-      "description": "Dataverse plug-ins as code: .dv.plugin.yaml registrations (package, steps, images, Custom APIs), plan/apply to dev with pac plugin push, planner agent, validation hook, pipeline/Custom API documentation, import and compare with unpacked solutions.",
+      "description": "Dataverse plug-ins as code: packages, steps, images and Custom APIs in .dv.plugin.yaml, plan → confirm → apply where the solution is unmanaged, pipeline documentation, import and compare with unpacked solutions.",
       "source": "./plugins/dataverse-plugins-as-code",
       "homepage": "https://github.com/tchinnin/dataverse-as-code"
     },
     {
       "name": "dataverse-data-as-code",
-      "description": "Dataverse data as code: .dv.data.yaml rows (base + stage overlays) identified by alternate key, plan/apply to dev, UAT or prod with a user-typed confirmation outside dev, opt-in deactivate/delete, planner agent and validation hook.",
+      "description": "Dataverse data as code: configuration and reference rows in .dv.data.yaml with stage overlays, plan → confirm → apply to dev, UAT or prod, with typed confirmations outside dev.",
       "source": "./plugins/dataverse-data-as-code",
       "homepage": "https://github.com/tchinnin/dataverse-as-code"
     },
     {
       "name": "dataverse-security-as-code",
-      "description": "Dataverse security as code: .dv.security.yaml security roles with their complete privilege set, plan/apply to dev (grants, level changes, revokes with double confirmation, never deletes a role), planner agent, validation hook and functional role documentation (access matrix, Mermaid diagram per role), import and compare with unpacked solutions.",
+      "description": "Dataverse security as code: roles and their complete privilege set in .dv.security.yaml, plan → confirm → apply where the solution is unmanaged (never deletes a role), role documentation, import and compare with unpacked solutions.",
       "source": "./plugins/dataverse-security-as-code",
       "homepage": "https://github.com/tchinnin/dataverse-as-code"
     }

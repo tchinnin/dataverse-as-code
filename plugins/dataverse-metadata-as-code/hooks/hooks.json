@@ -1,13 +1,13 @@
 {
-  "description": "Validate the Dataverse metadata-as-code model after any *.dv.metadata.yaml edit (Claude Code).",
+  "description": "Validates a *.dv.metadata.yaml file after an agent edits it. Optional: the skills work without it.",
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "Write|Edit|MultiEdit",
+        "matcher": "Write|Edit|MultiEdit|create|edit",
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/dvac-metadata/scripts/hook_validate.py\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/validate.mjs\" .dv.metadata.yaml",
             "timeout": 30
           }
         ]

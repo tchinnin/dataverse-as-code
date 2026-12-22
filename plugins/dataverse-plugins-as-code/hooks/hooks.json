@@ -1,13 +1,13 @@
 {
-  "description": "Validate the Dataverse plug-in registration model after any *.dv.plugin.yaml edit (Claude Code).",
+  "description": "Validates a *.dv.plugin.yaml file after an agent edits it. Optional: the skills work without it.",
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "Write|Edit|MultiEdit",
+        "matcher": "Write|Edit|MultiEdit|create|edit",
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/dvac-plugins/scripts/hook_validate.py\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/validate.mjs\" .dv.plugin.yaml",
             "timeout": 30
           }
         ]

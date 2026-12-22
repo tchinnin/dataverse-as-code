@@ -1,12 +1,12 @@
 # Plan / apply semantics
 
-`dv_metadata.py` works like Terraform without `destroy`. `plan` compares the model with the dev environment and saves the result. `apply` runs exactly that result.
+`dvac metadata` works like Terraform without `destroy`. `plan` compares the model with the environment and saves the result. `apply` runs exactly that result.
 
 ## Subcommands
 
 | Subcommand | Touches the server | Purpose |
 |---|---|---|
-| `doctor [model-dir]` | read | Checks deps, the `az` session, the dev guard and that the solution is unmanaged |
+| `doctor [model-dir]` | read | Checks the CLI, the `az` session, the environment and that the solution is unmanaged |
 | `validate <dir\|file>` | no | Structural (JSON Schema) + semantic checks (platform rules, references) |
 | `plan <model-dir> [--json]` | read | Diff → `+ create` / `~ update` (field `old → new`) / `! blocked` / `? unmanaged` |
 | `apply <model-dir> --plan-file <f>` | write | Runs exactly the saved plan. Aborts if the plan is stale. Never deletes. |
@@ -16,7 +16,7 @@
 
 ```
 Dataverse metadata plan
-  env      : https://contoso-dev.crm4.dynamics.com (/repo/.env.dev — or command-line flags / environment variables)
+  env      : https://contoso-dev.crm4.dynamics.com (dev, /repo/.env.dev)
   solution : prfx_crm_Core (unmanaged)
   az user  : dev@contoso.com (tenant 0000…)
 
@@ -48,11 +48,11 @@ Every `plan` and `apply` ends with a fixed footer, in plain text, for agents to 
 STATUS: changes-pending        # no-changes | blocked | error | applied | stale-plan
 PLAN FILE: /repo/.dv-metadata/plan.json
 DOUBLE CONFIRMATION: none      # or one "  - <item>" line per item to confirm twice
-NEXT (only after the user confirms): python3 /…/scripts/dv_metadata.py apply /repo/dataverse/metadata --plan-file /repo/.dv-metadata/plan.json
+NEXT (only after the user confirms): npx --no-install dvac metadata apply /repo/dataverse/metadata --plan-file /repo/.dv-metadata/plan.json
 ```
 
 - `NEXT` is the exact command to run after the user confirms, with absolute paths and the environment flags of the `plan` run.
-- On `STATUS: error` (or `stale-plan`, `blocked`), `REASON:` and `FIX:` replace `NEXT`. `FIX` names the next action — often a question for the user (dev URL, tenant). Before relaying an `az login`, check `az account list` for an existing session in the tenant (see `prerequisites.md`).
+- On `STATUS: error` (or `stale-plan`, `blocked`), `REASON:` and `FIX:` replace `NEXT`. `FIX` names the next action — often a question for the user (environment URL, tenant). Before relaying an `az login`, check `az account list` for an existing session in the tenant (see `prerequisites.md`).
 - `--json` prints the plan as JSON instead, for CI.
 
 ## Action kinds
@@ -127,7 +127,7 @@ These complement the error table in `dataverse:dv-metadata`.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `0x8004431a` publisher prefix | The model `prefix` doesn't match the solution publisher | Align `publisher.prefix` with the solution's publisher |
-| `REFUSED: … MANAGED` | The target is not the dev environment | Check the dev environment inputs (flags, environment variables or `.env.dev`); never change a managed solution |
+| `REFUSED: … MANAGED` | The solution was imported as managed there | Target the environment where the solution is developed; never change a managed solution |
 | `REFUSED: solution … not found` | The solution hasn't been created yet | Create it with `dataverse:dv-solution` |
 | `az … failed` / `no usable az session` | No `az` session in the target tenant | First `az account list --all --query "[?tenantId=='<TENANT_ID>']" -o table`: a row → re-run with `--tenant <TENANT_ID>`; none → the user runs `az login --tenant <TENANT_ID>` |
 | Lookup creation fails on the target | The target table doesn't exist yet, or it's a system table you don't have access to | Check `target`; add the target table to the model |

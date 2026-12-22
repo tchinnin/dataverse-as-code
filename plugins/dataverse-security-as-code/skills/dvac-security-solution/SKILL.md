@@ -1,30 +1,32 @@
 ---
 name: dvac-security-solution
-description: >
-  Works between the security roles model (dataverse/security/roles/*.dv.security.yaml)
-  and solutions unpacked in the repo (pac solution unpack layout), offline and without
-  ever modifying the unpacked XML: import regenerates or aligns the role files from the
-  solution's roles and their privileges with a diff before any write and without removing
-  a privilege that is only in the model, and compare lists what differs between the
-  solution and the model, privilege by privilege. Use when the user wants to adopt the
-  security roles of an existing solution as code, check what differs between an unpacked
-  solution and the role files, or bring the role files back in line with an export.
+description: "Use when adopting the security roles of an existing Dataverse solution as code, or comparing an unpacked solution with the .dv.security.yaml files. Offline; never edits the unpacked XML."
 license: MIT
+compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+.
 user-invocable: true
 model: sonnet
 allowed-tools: Read, Write, Edit, Bash, Grep
 argument-hint: "import|compare <unpacked solution folder>... [--write]"
 metadata:
   author: dataverse-as-code
-  version: "1.0.0"
+  version: "2.0.0"
 ---
 
 ## Run
 
-Every step is one command. `DV` means `python3 <base directory>/scripts/dv_security_solution.py`, where `<base directory>` is the absolute path given when this skill was loaded (`Base directory for this skill: …`). **Never search the disk for the script** — other copies may be stale. The script installs its own Python dependencies on its first run.
+Every step is one command.
 
-- **Compare**: `DV compare <unpacked-dir>... [--model dataverse/security] [--roles "a,b"]`. It writes nothing.
-- **Import**: `DV import <unpacked-dir>... [--model dataverse/security] [--roles "a,b"]`. It writes nothing without `--write`.
+**The CLI.** Every command is `npx --no-install dvac …`, run from the repo root: the version pinned in the project's `package.json` (1.0.0 or later). When it isn't found, stop and give the user the fix; never run another version, never drop `--no-install`:
+
+- `package.json` already lists `@tchinnin/dataverse-as-code` → `npm ci`
+- otherwise → add `node_modules/` to `.gitignore`, then run this from the repo root and commit `package.json` and `package-lock.json`, even when the project has no JavaScript:
+
+  ```sh
+  npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+  ```
+
+- **Compare**: `npx --no-install dvac security compare <unpacked-dir>... [--model dataverse/security] [--roles "a,b"]`. It writes nothing.
+- **Import**: `npx --no-install dvac security import <unpacked-dir>... [--model dataverse/security] [--roles "a,b"]`. It writes nothing without `--write`.
 
 Show the output to the user **unchanged**, then act on its `STATUS:` line:
 
@@ -38,6 +40,8 @@ Show the output to the user **unchanged**, then act on its `STATUS:` line:
 | `refused` | Do what `FIX` says: the write target is inside an unpacked solution. |
 | `error` | Do what `FIX` says. Don't investigate further. |
 
+**Large solutions.** `import` and `compare` can print a lot. When your platform has sub-agents, you may delegate the run without `--write`: the prompt holds the path of this skill, the solution folders and the question; it returns the counts, what needs a decision and the footer, unchanged. The user's decisions and `--write` stay here.
+
 ## Official skill
 
 `dataverse:dv-solution` owns exporting and unpacking solutions (`pac solution export`, `pac solution unpack`); `dataverse:dv-security` owns how roles, privileges and access levels work. If the official `dataverse` plugin is not installed, **strongly recommend the user install it**. This skill only maps an unpacked solution onto the `dvac-security` model format.
@@ -48,7 +52,7 @@ This skill is convention-neutral: it writes and compares the role names and priv
 
 ## Connection
 
-None. The tool reads the unpacked solution and the role files only. To read a role straight from the dev environment instead, `dv_security.py adopt` (skill `dvac-security`) does it.
+None. The tool reads the unpacked solution and the role files only. To read a role straight from the environment instead, `dvac security adopt` (skill `dvac-security`) does it.
 
 ## Repository layout
 
@@ -66,7 +70,7 @@ None. The tool reads the unpacked solution and the role files only. To read a ro
 
 ## What this skill adds
 
-One tool, `scripts/dv_security_solution.py`, with two subcommands.
+The workflow of two commands, `dvac security compare` and `dvac security import`.
 
 **`compare`** writes nothing. Roles are matched by name (case-insensitive), privileges by name and access level. It prints five sections:
 
@@ -83,9 +87,9 @@ It ends with `STATUS: in-sync` or `STATUS: drift` (+ `REASON`, `FIX`, `NEXT`) an
 **`import`** regenerates the role files:
 
 - **Without `--write` nothing is written.** It prints `+` new file, `~` changed file with its diff, `=` unchanged, then the privileges **only in the model** (kept) and what could **not be read** (skipped). The output ends with `STATUS:` (`changes-pending`, `no-changes` or `error`) and, when files would change, the exact `NEXT` command with `--write`. It exits 0 (`--detailed-exitcode`: 2 when files would change).
-- **`--write`** writes the new and changed files, after validating the whole model with the `dvac-security` validator. An invalid result is refused and nothing is written.
+- **`--write`** writes the new and changed files, after validating the whole model with the validator of `dvac security`. An invalid result is refused and nothing is written.
 
-Both take several solutions; a role described differently by two of them is an error. They load and validate with the `dvac-security` tool of the same plugin. The mapping is in [`references/solution-mapping.md`](references/solution-mapping.md).
+Both take several solutions; a role described differently by two of them is an error. The mapping is in [`references/solution-mapping.md`](references/solution-mapping.md).
 
 ## Workflow: compare → review
 
@@ -98,11 +102,11 @@ Both take several solutions; a role described differently by two of them is an e
 1. Make sure the unpacked solution is current (`dataverse:dv-solution` exports and unpacks it).
 2. Run `import` **without** `--write` and show the user the file list, the diffs, the kept privileges and the skipped entries.
 3. After the user confirms, run the `NEXT` line exactly as printed.
-4. Run `plan` with `dvac-security` (agent `dvac-security-planner`). After an import from the same dev environment the plan should be empty; anything left is drift to discuss with the user, never to apply blindly.
+4. Run `plan` with `dvac-security`. After an import from the same environment the plan should be empty; anything left is drift to discuss with the user, never to apply blindly.
 
 ## Safety model
 
-- **The unpacked solution is read only.** No subcommand writes, moves or reformats a file in it. A `--model` folder or a written file inside an unpacked solution is refused (`STATUS: refused`). A difference is fixed in the model, or in dev followed by a new export — never in the XML.
+- **The unpacked solution is read only.** No subcommand writes, moves or reformats a file in it. A `--model` folder or a written file inside an unpacked solution is refused (`STATUS: refused`). A difference is fixed in the model, or in the environment followed by a new export — never in the XML.
 - **Offline and local.** The tool never contacts Dataverse. `compare` writes nothing; `import` writes only the files of `--model`, and only with `--write`.
 - **Never reduces the model.** A role file is a role's complete privilege set: `apply` revokes what it leaves out. So a privilege only in the model is kept and listed, never removed; a role only in the model is left as is. Removing a privilege is a deliberate act, followed by a plan the user confirms (revokes need double confirmation).
 - **Keeps what the solution does not decide.** `_meta` is never rewritten. A privilege keeps its place in the file (`tables:` or `privileges:`). A role file that leaves `member_inheritance` out keeps it out. No GUID is written.
@@ -116,17 +120,17 @@ A table privilege is named `prv<Verb><table>`, but some system tables use anothe
 
 | Anti-pattern | Correct approach |
 |---|---|
-| Editing, reformatting or "fixing" the unpacked solution's XML | Fix the model, or change the role in dev and export again |
+| Editing, reformatting or "fixing" the unpacked solution's XML | Fix the model, or change the role in the environment and export again |
 | Choosing on your own which side of a `drift` is right | Show the sections and let the user decide |
 | Running `--write` without showing the diff to the user | Run without `--write`, review, then write |
 | Deleting a privilege because the import lists it as kept | Check the server first; a removed privilege is revoked by the next `apply` |
-| Moving `privileges:` entries under `tables:` by guessing the table | Use `dv_security.py adopt` or `plan`, which read the privilege metadata |
-| Importing a managed solution exported from UAT or prod | Import the unmanaged solution of the dev environment |
+| Moving `privileges:` entries under `tables:` by guessing the table | Use `dvac security adopt` or `plan`, which read the privilege metadata |
+| Importing a managed solution exported from UAT or prod | Import the unmanaged solution, exported where it is developed |
 
 ## Skill boundaries
 
-- Plan and apply the roles → `dvac-security` / agent `dvac-security-planner`
-- A role read from the dev environment → `dv_security.py adopt` (skill `dvac-security`)
+- Plan and apply the roles → `dvac-security`
+- A role read from the environment → `dvac security adopt` (skill `dvac-security`)
 - Tables, columns and Choices from the same solution → `dvac-metadata-solution` (plugin `dataverse-metadata-as-code`)
 - Plug-in registrations from the same solution → `dvac-plugins-solution` (plugin `dataverse-plugins-as-code`)
 - Exporting and unpacking solutions → `dataverse:dv-solution`

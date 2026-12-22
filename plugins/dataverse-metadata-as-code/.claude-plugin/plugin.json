@@ -1,11 +1,12 @@
 {
   "name": "dataverse-metadata-as-code",
-  "version": "4.1.2",
-  "description": "Dataverse schema as code: .dv.metadata.yaml model (global Choices, tables, columns, lookups, alternate keys), Terraform-style plan/apply to the dev environment (never destructive), planner agent, validation hook, an offline Mermaid ERD generator and import and compare with unpacked solutions (read only).",
+  "version": "5.0.0",
+  "description": "Dataverse schema as code: tables, columns, lookups, keys and Choices in .dv.metadata.yaml, plan → confirm → apply where the solution is unmanaged (never deletes), Mermaid ERD, import and compare with unpacked solutions.",
   "author": {
     "name": "Théophile Chin-nin",
     "url": "https://github.com/tchinnin"
   },
   "homepage": "https://github.com/tchinnin/dataverse-as-code",
-  "license": "MIT"
+  "license": "MIT",
+  "repository": "https://github.com/tchinnin/dataverse-as-code"
 }

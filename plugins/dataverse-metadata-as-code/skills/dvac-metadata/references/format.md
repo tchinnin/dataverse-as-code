@@ -1,11 +1,11 @@
 # `.dv.metadata.yaml` format reference
 
-The JSON Schemas in [`schemas/`](schemas/) are authoritative. This page explains them. Annotated examples are in [`samples/`](samples/).
+The JSON Schemas in [`schemas/`](https://github.com/tchinnin/dataverse-as-code/tree/main/cli/schemas/metadata) are authoritative. This page explains them. Annotated examples are in [`samples/`](samples/).
 
 Every file starts with the `yaml-language-server` directive so VS Code validates it as you type:
 
 ```yaml
-# yaml-language-server: $schema=<relative path to the skill>/references/schemas/table.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/table.schema.json
 ```
 
 ## Files
@@ -31,7 +31,7 @@ YAML keys are **Schema Names**, so their casing is kept. The tool compares names
 | `version` | yes | `"1.0"` |
 | `publisher.prefix` | yes | 2–8 lowercase alphanumeric characters, permanent |
 | `publisher.scope` | no | Schema-name prefix (default `{prefix}_`) that limits the `? unmanaged` report to components named `{scope}…`. Never enforced on model names. |
-| `publisher.solution` | yes | Unique name of the **unmanaged** dev solution |
+| `publisher.solution` | yes | Unique name of the **unmanaged** solution |
 | `locale` | yes | `en`, `fr`, `es`, `de`, `it`, `pt` or `nl` — the base language (environment's primary language). A plain-string label is written in it. |
 | `languages` | no | LCIDs the labels are translated into, e.g. `[1033, 1036]` — see [Localization](#localization) |
 

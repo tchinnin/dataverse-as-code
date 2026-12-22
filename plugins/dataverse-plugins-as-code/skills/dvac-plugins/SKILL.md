@@ -1,29 +1,32 @@
 ---
 name: dvac-plugins
-description: >
-  Dataverse plug-in registrations as code: plug-in packages or assemblies,
-  steps, step images and Custom APIs are described in <PluginName>.dv.plugin.yaml
-  next to the project and reconciled with the dev environment through a
-  Terraform-style plan → confirm → apply loop. Use when the user wants to register,
-  change or remove a plug-in step or image, deploy a new build of a plug-in package,
-  create or change a Custom API, write or fix .dv.plugin.yaml files, adopt existing
-  registrations, or detect drift between the registrations and the environment.
+description: "Use when registering or changing Dataverse plug-in packages, steps, images or Custom APIs as code, deploying a plug-in build, writing .dv.plugin.yaml files, or checking registrations for drift."
 license: MIT
+compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+, the Azure CLI and the PAC CLI.
 user-invocable: true
 model: sonnet
 allowed-tools: Read, Write, Edit, Bash, Grep, WebSearch
 argument-hint: "<registration change request>"
 metadata:
   author: dataverse-as-code
-  version: "3.1.0"
+  version: "4.0.0"
 ---
 
 ## Run
 
-Every step is one command; your only job is the YAML. `DV` means `python3 <base directory>/scripts/dv_plugin.py`, where `<base directory>` is the absolute path given when this skill was loaded (`Base directory for this skill: …`). **Never search the disk for the script** — other copies may be stale. The script installs its own Python dependencies on its first run.
+Every step is one command; your only job is the YAML.
+
+**The CLI.** Every command is `npx --no-install dvac …`, run from the repo root: the version pinned in the project's `package.json` (1.0.0 or later). When it isn't found, stop and give the user the fix; never run another version, never drop `--no-install`:
+
+- `package.json` already lists `@tchinnin/dataverse-as-code` → `npm ci`
+- otherwise → add `node_modules/` to `.gitignore`, then run this from the repo root and commit `package.json` and `package-lock.json`, even when the project has no JavaScript:
+
+  ```sh
+  npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+  ```
 
 1. Edit `<project>/<PluginName>.dv.plugin.yaml` next to the plug-in's `.csproj` ([format](references/format.md)). When the plug-in code changed, build it with the project's build command first.
-2. Run `DV plan <project folder>`, adding `--env-url <url> --stage dev [--tenant <id>]` when the user gave the environment.
+2. Run `npx --no-install dvac plugins plan <project folder>`, adding `--stage <stage>` for another environment than `.env.dev`, or `--env-url <url> [--tenant <id>]` when the user gave a URL.
 3. Show the output to the user **unchanged**, then act on its `STATUS:` line:
 
 | STATUS | Do |
@@ -35,11 +38,11 @@ Every step is one command; your only job is the YAML. `DV` means `python3 <base 
 
 4. After `apply`: `applied` → done, remind the user to commit the `.dv.plugin.yaml` (including the `id` the tool recorded). `stale-plan` → back to step 2. `error` → show `REASON` and `FIX`, stop.
 
-To adopt a project registered by hand, run `DV export --solution <s> --package <name> --out <project folder>/<PluginName>.dv.plugin.yaml` first — never write existing registrations from memory.
+To adopt a project registered by hand, run `npx --no-install dvac plugins export --solution <s> --package <name> --out <project folder>/<PluginName>.dv.plugin.yaml` first — never write existing registrations from memory.
 
-Not in this loop: `validate` (plan validates; in Claude Code the hook also validates on save), `doctor` (only to diagnose an `error`), `--json`, and any other read of Dataverse or ad-hoc script — the plan is the only read of the environment.
+Not in this loop: `validate` (plan validates; where the plugin's hook runs, it also validates on save), `doctor --min-cli 1.0.0` (only to diagnose an `error`: tooling, sessions, environment, and whether the CLI suits this skill), `--json`, and any other read of Dataverse or ad-hoc script — the plan is the only read of the environment.
 
-**Large changes.** Delegate the YAML to the `dvac-plugins-planner` agent. Its prompt must hold `DV=<the absolute command>`, the request and the project conventions to apply. It returns the plan output; you run steps 3–4.
+**Large changes.** For many steps or Custom APIs at once, delegate steps 1–2 to the `dvac-plugins-planner` agent (or, where it isn't available, to a general sub-agent, or do them here): the YAML and its corrections stay out of this conversation. It starts with nothing, so its prompt holds the path of this skill's folder, the request, the registrations to describe, the conventions to apply, and the environment flags. It returns the files it changed and the last plan output, unchanged; steps 3–4 stay here, because only you can ask the user. For a small change, delegating costs more than it saves.
 
 ## Official skill
 
@@ -58,17 +61,19 @@ Apply the conventions already in your context (the project's instructions, loade
 
 ## Connection
 
-- **The tool needs the dev environment URL and its declared stage (`dev`)**, plus the tenant when the account spans several. It takes them from one source: `--env-url/--stage/--tenant` flags, else the `DATAVERSE_URL` / `ENVIRONMENT_STAGE` / `TENANT_ID` environment variables, else a `<repo-root>/.env.dev` file. Details in [`references/prerequisites.md`](references/prerequisites.md#3-dev-environment-inputs).
-- If none is available, ask the user for the URL and tenant. Suggest a committed `.env.dev` as a convenient option (for example created by `ppbp-init`), never require it.
+- **The tool needs the environment URL**, plus the tenant when the account spans several. It takes them from one source: `--env-url/--tenant` flags, else the `DATAVERSE_URL` / `ENVIRONMENT_STAGE` / `TENANT_ID` environment variables, else `<repo-root>/.env.<stage>` (`--stage`, default `dev`). The stage only names the environment: what decides is the solution, which must be unmanaged there. Details in [`references/prerequisites.md`](references/prerequisites.md#3-environment).
+- If none is available, ask the user for the URL and tenant, and offer to create the committed `.env.<stage>` file ([format](references/prerequisites.md#3-environment)).
+- **Which solution?** Read `solutions.yaml` at the repo root when it exists: it lists the project's solutions and their publisher. If it doesn't, ask the user, and offer to create it ([format](references/prerequisites.md#4-solution)). The CLI doesn't read it.
 - **The Web API uses the Azure CLI token** (`az login`, with `--tenant <TENANT_ID>` when the account spans several tenants).
 - **Wrong active `az` tenant ≠ new login.** When `az account show` is on another tenant or the tool reports an `az` failure, first run `az account list --all --query "[?tenantId=='<TENANT_ID>']" -o table`. If a row exists, pass `--tenant <TENANT_ID>`: the tool reuses that session. Ask the user for `az login --tenant <TENANT_ID>` only when no row exists. Details in [`references/prerequisites.md`](references/prerequisites.md#2-azure-cli-session-web-api).
-- **`pac plugin push` uses the active PAC CLI profile.** The tool always passes it the dev URL explicitly.
+- **`pac plugin push` uses the active PAC CLI profile.** The tool always passes it the environment URL explicitly.
 
 ## Repository layout
 
 ```
 <repo-root>/
-├── .env.dev                              # optional — one way to describe the dev environment
+├── .env.<stage>                          # optional — URL and tenant of each environment
+├── solutions.yaml                        # optional — the project's solutions, for agents and pipelines
 ├── .dv-plugin/                           # plan files (gitignored)
 └── …/<PluginName>/                       # the plug-in project, anywhere in the repo
         ├── <PluginName>.csproj
@@ -80,7 +85,7 @@ Apply the conventions already in your context (the project's instructions, loade
 
 ## What this skill adds
 
-A declarative model (`<PluginName>.dv.plugin.yaml` next to each plug-in project), one tool (`scripts/dv_plugin.py`; every subcommand is in [`references/plan-apply.md`](references/plan-apply.md#subcommands)), a validation hook for Claude Code, and an optional planner agent for large YAML changes.
+A declarative model (`<PluginName>.dv.plugin.yaml` next to each plug-in project) and the workflow of `dvac plugins` (every subcommand is in [`references/plan-apply.md`](references/plan-apply.md#subcommands)). A hook validates the files an agent edits, on the platforms that run it; nothing depends on it.
 
 ## Workflow: plan → confirm → apply
 
@@ -124,8 +129,8 @@ custom_apis:
 ## Deployment lifecycle
 
 1. **First apply.** The tool uploads the built `.nupkg` as base64 to `pluginpackages` (or the `.dll` to `pluginassemblies`) and records the returned `id` in the YAML.
-2. **Every later build.** `plan` compares the SHA-256 of the build output with the server content. When they differ, `apply` runs `pac plugin push --pluginId <id> --environment <dev URL>`.
-   - The tool always passes the dev URL to `pac`, whatever environment the active pac profile points to.
+2. **Every later build.** `plan` compares the SHA-256 of the build output with the server content. When they differ, `apply` runs `pac plugin push --pluginId <id> --environment <environment URL>`.
+   - The tool always passes the environment URL to `pac`, whatever environment the active pac profile points to.
    - The package version is **not** a deployment signal. Dataverse does not use it to decide an update, and a package's version cannot be changed after creation.
 3. **Solution membership.** Every component lands in `publisher.solution`:
    - **On create**, the request carries the `MSCRM.SolutionUniqueName` header. This covers the package or assembly, steps, the Custom API, its parameters and its response properties.
@@ -137,12 +142,7 @@ The phase order and the exact payloads are in [`references/plan-apply.md`](refer
 
 ## Safety model
 
-- **Dev only, enforced by the tool.** The guard is the same as for metadata as code. Whatever the source of the environment inputs:
-  - the target must be declared as stage `dev`
-  - its URL must differ from the ones in `.env.uat` and `.env.prod`, when those files exist
-  - every target solution must exist and be unmanaged (checked on the server)
-
-  There is no flag to override it. UAT and prod receive the registrations through the managed solution and the project's ALM pipeline.
+- **Only where the solution is unmanaged, enforced by the tool.** Before any plan or apply, the server is asked for every target solution: unmanaged → go; managed, unknown, or a built-in one (`Default`, `Active`) → refused. The tool never creates a solution. It also refuses an environment whose URL is declared by two `.env.<stage>` files. There is no flag to override the guard. The environments where the solution is managed (UAT, prod) receive changes through the project's ALM pipeline.
 - **Two sessions.** The Web API uses the developer's `az login` token, and `pac plugin push` uses the active PAC CLI profile. `doctor` shows both. Setup is in [`references/prerequisites.md`](references/prerequisites.md).
 - **Limited deletes.** Only steps and step images are ever deleted, after double confirmation. Packages, assemblies, Custom APIs, request parameters and response properties are never deleted; they are reported as `? unmanaged`.
 
@@ -168,16 +168,15 @@ Dataverse registers a stage-30 step (`CustomApi '<name>' implementation`) for ev
 | Anti-pattern | Correct approach |
 |---|---|
 | Registering steps, images or Custom APIs in the Plugin Registration Tool or the maker portal | Describe them in the `.dv.plugin.yaml` and run plan → apply |
-| Running `pac plugin push` by hand, or an ad-hoc registration script | `apply` pushes, with the dev URL passed explicitly |
+| Running `pac plugin push` by hand, or an ad-hoc registration script | `apply` pushes, with the environment URL passed explicitly |
 | Writing a model for an existing project from memory | `export` the live registrations first — otherwise the steps you leave out are planned as deletes |
 | Editing or removing the `id:` in the YAML | Leave it to the tool; a wrong id is blocked, a missing one is recorded again |
 | Secrets in `configuration` | Unsecure configuration only; secrets go to a vault or environment variables, never the YAML |
 | Bumping the package version to force a deployment | Rebuild; the tool compares content, not versions |
-| Editing `dv_plugin.py` or the JSON Schema in a project | Edit only the model files; propose tooling changes upstream |
+| Editing the CLI in `node_modules/`, or running another version of it | Edit only the model files; update the version pinned in `package.json`; propose tooling changes upstream |
 
 ## Skill boundaries
 
-- Large registration changes → agent `dvac-plugins-planner` (optional; apply stays in the main thread)
 - Documentation of the execution pipeline and the Custom APIs → `dvac-plugins-docs`
 - Registrations and unpacked solutions (import for adoption or realignment, compare for differences) → `dvac-plugins-solution`
 - Dataverse schema as code → `dvac-metadata`
@@ -185,9 +184,3 @@ Dataverse registers a stage-30 step (`CustomApi '<name>' implementation`) for ev
 - PAC CLI authentication, connection diagnostics → `dataverse:dv-connect`
 - Solution creation, export → `dataverse:dv-solution`
 - Promotion to UAT/prod → the project's ALM pipeline
-
-## Migration from 2.x
-
-- `plan` exits 0 once the plan is computed and ends with a `STATUS:` footer. CI that relied on exit code 2 must pass `--detailed-exitcode`.
-- The planner agent no longer applies (`approved: <plan file>` is gone): the main thread runs the printed `NEXT` command.
-- The tool installs its Python dependencies in a cached venv on its first run.

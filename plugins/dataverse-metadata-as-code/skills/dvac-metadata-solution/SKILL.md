@@ -1,30 +1,32 @@
 ---
 name: dvac-metadata-solution
-description: >
-  Works between the Dataverse metadata model (dataverse/metadata/*.dv.metadata.yaml) and
-  solutions unpacked in the repo (pac solution unpack layout), offline and without ever
-  modifying the unpacked XML: import regenerates or aligns the model from the solutions
-  (global Choices, tables, columns, formula columns, lookups, alternate keys) with a diff
-  before any write, and compare lists what differs between the solution and the model,
-  field by field. Use when the user wants to adopt an existing solution as code,
-  reverse-engineer the YAML from an exported solution, check what differs between an
-  unpacked solution and the model, or bring the model back in line with an export.
+description: "Use when adopting the tables of an existing Dataverse solution as code, or comparing an unpacked solution with the .dv.metadata.yaml model. Offline; never edits the unpacked XML."
 license: MIT
+compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+.
 user-invocable: true
 model: sonnet
 allowed-tools: Read, Write, Edit, Bash, Grep
 argument-hint: "import|compare <unpacked solution folder>... [--write]"
 metadata:
   author: dataverse-as-code
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 
 ## Run
 
-Every step is one command. `DV` means `python3 <base directory>/scripts/dv_metadata_solution.py`, where `<base directory>` is the absolute path given when this skill was loaded (`Base directory for this skill: …`). **Never search the disk for the script** — other copies may be stale. The script installs its own Python dependencies on its first run.
+Every step is one command.
 
-- **Compare**: `DV compare <unpacked-dir>... [--model dataverse/metadata] [--tables a,b]`. It writes nothing.
-- **Import**: `DV import <unpacked-dir>... [--model dataverse/metadata] [--tables a,b]`. It writes nothing without `--write`.
+**The CLI.** Every command is `npx --no-install dvac …`, run from the repo root: the version pinned in the project's `package.json` (1.0.0 or later). When it isn't found, stop and give the user the fix; never run another version, never drop `--no-install`:
+
+- `package.json` already lists `@tchinnin/dataverse-as-code` → `npm ci`
+- otherwise → add `node_modules/` to `.gitignore`, then run this from the repo root and commit `package.json` and `package-lock.json`, even when the project has no JavaScript:
+
+  ```sh
+  npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+  ```
+
+- **Compare**: `npx --no-install dvac metadata compare <unpacked-dir>... [--model dataverse/metadata] [--tables a,b]`. It writes nothing.
+- **Import**: `npx --no-install dvac metadata import <unpacked-dir>... [--model dataverse/metadata] [--tables a,b]`. It writes nothing without `--write`.
 
 Show the output to the user **unchanged**, then act on its `STATUS:` line:
 
@@ -37,6 +39,8 @@ Show the output to the user **unchanged**, then act on its `STATUS:` line:
 | `written` | Run the `NEXT` line (`plan` with `dvac-metadata`). |
 | `refused` | Do what `FIX` says: the write target is inside an unpacked solution. |
 | `error` | Do what `FIX` says. Don't investigate further. |
+
+**Large solutions.** `import` and `compare` can print a lot. When your platform has sub-agents, you may delegate the run without `--write`: the prompt holds the path of this skill, the solution folders and the question; it returns the counts, what needs a decision and the footer, unchanged. The user's decisions and `--write` stay here.
 
 ## Official skill
 
@@ -67,7 +71,7 @@ None. The tool reads the unpacked solution and the model files only. Getting a f
 
 ## What this skill adds
 
-One tool, `scripts/dv_metadata_solution.py`, with two subcommands.
+The workflow of two commands, `dvac metadata compare` and `dvac metadata import`.
 
 **`compare`** writes nothing. The solution plays the server of a plan, so a difference means here what it means in `plan`. It prints five sections:
 
@@ -84,9 +88,9 @@ It ends with `STATUS: in-sync` or `STATUS: drift` (+ `REASON`, `FIX`, `NEXT`), e
 **`import`** regenerates the model:
 
 - **Without `--write` nothing is written.** It prints `+` new file, `~` changed file with its diff, `=` unchanged, then what is **only in the model** (kept) and what the format **cannot describe** (skipped). The output ends with `STATUS:` (`changes-pending`, `no-changes` or `error`) and, when files would change, the exact `NEXT` command with `--write`. It exits 0 (`--detailed-exitcode`: 2 when files would change).
-- **`--write`** writes the new and changed files, after validating the whole model with the `dvac-metadata` validator. An invalid result is refused and nothing is written.
+- **`--write`** writes the new and changed files, after validating the whole model with the validator of `dvac metadata`. An invalid result is refused and nothing is written.
 
-Both take several solutions: a table split across solutions gets the columns of each; a component described differently by two solutions is an error. `--tables` restricts both to those tables (and leaves the Choices out). They load and validate with the `dvac-metadata` tool of the same plugin.
+Both take several solutions: a table split across solutions gets the columns of each; a component described differently by two solutions is an error. `--tables` restricts both to those tables (and leaves the Choices out).
 
 How each XML element maps to the format, and every skip reason, are in [`references/solution-mapping.md`](references/solution-mapping.md).
 
@@ -101,11 +105,11 @@ How each XML element maps to the format, and every skip reason, are in [`referen
 1. Make sure the unpacked solution is current (`dataverse:dv-solution` exports and unpacks it).
 2. Run `import` **without** `--write` and show the user the file list, the diffs, the kept entries and the skipped components.
 3. After the user confirms, run the `NEXT` line exactly as printed.
-4. Run `plan` with `dvac-metadata` (agent `dvac-metadata-planner`). After an import from the same dev environment the plan should be empty; anything left is drift to discuss with the user, never to apply blindly.
+4. Run `plan` with `dvac-metadata`. After an import from the same environment the plan should be empty; anything left is drift to discuss with the user, never to apply blindly.
 
 ## Safety model
 
-- **The unpacked solution is read only.** No subcommand writes, moves or reformats a file in it. A `--model` folder or a written file inside an unpacked solution is refused (`STATUS: refused`). A difference is fixed in the model, or in dev followed by a new export — never in the XML.
+- **The unpacked solution is read only.** No subcommand writes, moves or reformats a file in it. A `--model` folder or a written file inside an unpacked solution is refused (`STATUS: refused`). A difference is fixed in the model, or in the environment followed by a new export — never in the XML.
 - **Offline and local.** The tool never contacts Dataverse. `compare` writes nothing; `import` writes only the model files of `--model`, and only with `--write`.
 - **Never reduces the model.** Tables, columns, keys, Choices and options that are only in the model are kept and listed. Removing them is a deliberate, manual act.
 - **Keeps what the solution does not decide.** `_meta` is never rewritten. A column already in the model keeps its choice of optional fields (`max_length`, `min`, `auditing`…): the format does not manage what the file leaves out, so the import does not start managing it — `compare` shows those values under `·`.
@@ -116,24 +120,20 @@ How each XML element maps to the format, and every skip reason, are in [`referen
 
 Local choices, text columns with a format the model has no type for (such as `textarea`), calculated and rollup columns, polymorphic lookups and columns of standard tables are skipped (`!` in `compare`). A formula that reads a skipped column, or a lookup to a table of another solution, makes the import invalid: import the other solution too, or narrow the run with `--tables`. See [`references/solution-mapping.md`](references/solution-mapping.md#skipped).
 
-## Migration from `dvac-metadata-import` (2.0.0)
-
-The skill `dvac-metadata-import` is now `dvac-metadata-solution`, and `dv_metadata_import.py solution <dir>…` is now `dv_metadata_solution.py import <dir>…` (same options, same output). `compare` is new.
-
 ## Anti-patterns (DO NOT DO)
 
 | Anti-pattern | Correct approach |
 |---|---|
-| Editing, reformatting or "fixing" the unpacked solution's XML | Fix the model, or change the component in dev and export again |
+| Editing, reformatting or "fixing" the unpacked solution's XML | Fix the model, or change the component in the environment and export again |
 | Choosing on your own which side of a `drift` is right | Show the sections and let the user decide |
 | Running `--write` without showing the diff to the user | Run without `--write`, review, then write |
 | Deleting model entries the import lists as kept | Keep them, or remove them deliberately after checking the server |
-| Running `apply` right after an import without a plan | `plan` first; an import from dev should give an empty plan |
-| Importing a managed solution exported from UAT or prod | Import the unmanaged solution of the dev environment |
+| Running `apply` right after an import without a plan | `plan` first; an import from the same environment should give an empty plan |
+| Importing a managed solution exported from UAT or prod | Import the unmanaged solution, exported where it is developed |
 
 ## Skill boundaries
 
-- Plan and apply the model → `dvac-metadata` / agent `dvac-metadata-planner`
+- Plan and apply the model → `dvac-metadata`
 - Plug-in registrations from the same solution → `dvac-plugins-solution` (plugin `dataverse-plugins-as-code`)
 - Security roles from the same solution → `dvac-security-solution` (plugin `dataverse-security-as-code`)
 - Exporting and unpacking solutions → `dataverse:dv-solution`

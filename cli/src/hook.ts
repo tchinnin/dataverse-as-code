@@ -45,8 +45,9 @@ function editedFile(raw: string): string | null {
   }
   const input = get(event, 'tool_input');
   if (!truthy(input)) return '';
-  const file = truthy(get(input, 'file_path')) ? get(input, 'file_path') : get(input, 'path');
-  if (!truthy(file)) return '';
+  // The name of the field depends on the agent.
+  const file = ['file_path', 'filePath', 'path'].map((name) => get(input, name)).find(truthy);
+  if (file === undefined) return '';
   if (typeof file !== 'string') throw attributeError(file, 'endswith');
   return file;
 }

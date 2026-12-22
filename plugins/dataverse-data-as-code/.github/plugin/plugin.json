@@ -1,0 +1,17 @@
+{
+  "name": "dataverse-data-as-code",
+  "version": "3.0.0",
+  "description": "Dataverse data as code: configuration and reference rows in .dv.data.yaml with stage overlays, plan → confirm → apply to dev, UAT or prod, with typed confirmations outside dev.",
+  "author": {
+    "name": "Théophile Chin-nin",
+    "url": "https://github.com/tchinnin"
+  },
+  "homepage": "https://github.com/tchinnin/dataverse-as-code",
+  "license": "MIT",
+  "repository": "https://github.com/tchinnin/dataverse-as-code",
+  "skills": [
+    "skills/"
+  ],
+  "agents": "agents/",
+  "hooks": "hooks/hooks.json"
+}

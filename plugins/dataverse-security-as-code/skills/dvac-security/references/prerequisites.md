@@ -1,18 +1,19 @@
-# Prerequisites for `dv_security.py`
+# Prerequisites of `dvac security`
 
-`validate` runs offline and only needs the Python dependencies. `doctor`, `plan` and `apply` also need an Azure CLI session and the dev environment inputs.
+`validate` runs offline and only needs the CLI. `doctor`, `plan` and `apply` also need an Azure CLI session and the environment inputs.
 
-## 1. Python + dependencies
+## 1. The CLI
 
-Python ≥ 3.9. Nothing to install by hand: when `pyyaml` or `jsonschema` is missing, the script creates a cached venv on its first run (`~/.cache/dataverse-as-code/venv-<hash>`, `%LOCALAPPDATA%\dataverse-as-code\…` on Windows; with `uv` when it's installed, else `venv` + `pip`), installs `scripts/requirements.txt` into it and runs again inside it. Every dataverse-as-code tool with the same requirements shares that venv, and the validation hook reuses it.
-
-To manage the dependencies yourself instead (offline machine, corporate mirror):
+Node.js ≥ 22. The CLI is pinned in the `package.json` at the root of the project, even when the project has no JavaScript, so everyone and every pipeline runs the same version. From the repo root:
 
 ```sh
-pip install -r <plugin>/skills/dvac-security/scripts/requirements.txt
+npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+npx --no-install dvac --version
 ```
 
-`pyyaml` reads the model and `jsonschema` validates it. No Dataverse SDK or auth package is needed.
+- `package.json` and `package-lock.json` are created when they don't exist: commit both. `node_modules/` goes in `.gitignore`.
+- On another machine, or after a `git pull` that changes the version: `npm ci`.
+- The other ways to install it (GitHub Packages, single file) are in the [README](https://github.com/tchinnin/dataverse-as-code#installation).
 
 ## 2. Azure CLI session
 
@@ -34,43 +35,55 @@ az account list --all --query "[?tenantId=='<TENANT_ID>'].{name:name, id:id, use
 - A row is listed → a session exists. Re-run the tool with `--tenant <TENANT_ID>` (or `TENANT_ID`): it picks that session up. If the user wants that account active for other tools, `az account set --subscription <id>` switches to it without a new login.
 - No row → only then ask the user to run `az login --tenant <TENANT_ID>` (interactive, the user runs it). Never run `az login` or `az logout` on the user's behalf, and never suggest it only because `az account show` shows another tenant.
 
-## 3. Dev environment inputs
+## 3. Environment
 
-The tool needs three inputs: the dev environment URL, its declared stage (must be `dev`), and optionally the Entra tenant. It takes them from **one** source, in this order:
+The tool needs the environment URL, and optionally its stage and Entra tenant. It takes them from **one** source, in this order:
 
-1. **Command-line flags** on `doctor`, `plan`, `apply`: `--env-url https://<org>-dev.crm4.dynamics.com --stage dev [--tenant <tenant-guid>]`.
-2. **Environment variables** `DATAVERSE_URL`, `ENVIRONMENT_STAGE=dev`, `TENANT_ID` (CI, a shell profile, a secrets manager…).
-3. **A `<repo-root>/.env.dev` file** with the same keys. It holds no secrets and can be committed. One way to create it: the `ppbp-init` skill of the `powerplatform-bestpractices` marketplace.
+1. **Command-line flags** on `doctor`, `plan`, `apply`: `--env-url https://<org>-dev.crm4.dynamics.com [--stage <stage>] [--tenant <tenant-guid>]`.
+2. **Environment variables** `DATAVERSE_URL`, `ENVIRONMENT_STAGE`, `TENANT_ID` (CI, a shell profile, a secrets manager…).
+3. **A `<repo-root>/.env.<stage>` file** with the same keys, chosen with `--stage <stage>` (default: `dev`). One file per environment, committed: it holds no secrets.
 
 ```dotenv
+# .env.dev
 ENVIRONMENT_STAGE=dev
 DATAVERSE_URL=https://<org>-dev.crm4.dynamics.com
 TENANT_ID=<tenant-guid>
+ENVIRONMENT_ID=<environment-guid>
 ```
 
-URL and stage always come from the same source: a `--env-url` flag never borrows the stage of a `.env.dev`. `--tenant` overrides the tenant of any source. The tool ignores `.env`, the local file `dataverse:dv-connect` writes for its own tooling.
+- `ENVIRONMENT_STAGE` is the suffix of the file; it names the environment (`dev`, `sandbox`, `uat`, `prod`…).
+- `TENANT_ID` is needed when the account spans several tenants. `ENVIRONMENT_ID` is optional and not read by the CLI: it keeps the id at hand.
+
+URL and stage always come from the same source. `--tenant` overrides the tenant of any source. The tool ignores `.env`, the local file `dataverse:dv-connect` writes for its own tooling.
 
 The tool refuses to run when:
 
-- the stage is not `dev`
-- the URL matches the one in `<repo-root>/.env.uat` or `.env.prod`, when those files exist
-- the target solution is missing or managed (checked on the server)
+- the source declares another stage than the one asked for
+- the URL is also the one of another `<repo-root>/.env.<stage>` file
+- the target solution is missing or managed in that environment (checked on the server)
 
-## 4. Unmanaged solution in dev and the right to grant
+## 4. Solution and the right to grant
 
-- `solution` in `_meta.dv.security.yaml` must exist in the dev environment as an **unmanaged** solution. Create it with `dataverse:dv-solution`.
+- `solution` in `_meta.dv.security.yaml` must exist in the environment as an **unmanaged** solution. Create it with `dataverse:dv-solution`.
 - The `az` account needs System Administrator (or System Customizer plus the privileges it grants): Dataverse refuses to grant a privilege at a level the caller doesn't hold.
+
+An optional `solutions.yaml` at the repo root lists the solutions of the project, so that agents and pipelines use the right names. The CLI doesn't read it: it only takes `solution` of `_meta.dv.security.yaml`.
+
+```yaml
+# solutions.yaml — unique names, not display names
+publisher:
+  name: contoso
+  prefix: prfx
+solutions:
+  - name: prfx_crm_Core
+  - name: prfx_crm_Sales
+    dependsOn: [prfx_crm_Core]   # optional — import order
+```
 
 ## 5. Check
 
 ```sh
-python3 <plugin>/skills/dvac-security/scripts/dv_security.py doctor dataverse/security
+npx --no-install dvac security doctor dataverse/security --min-cli 1.0.0
 ```
 
-Every line must show ✓ before you run `plan`.
-
-## 6. Offline tests (tool maintainers)
-
-```sh
-python3 -m unittest discover -s <plugin>/skills/dvac-security/tests -v
-```
+Every line must show ✓ before you run `plan`. `--min-cli` is the CLI version these skills were written for: `doctor` says so when the pinned one is older, or of another major version.

@@ -1,6 +1,6 @@
 # Security role documentation reference
 
-`dv_security_docs.py doc` reads the security model (`_meta.dv.security.yaml` and every `roles/*.dv.security.yaml`) and writes one Markdown document with Mermaid [flowcharts](https://mermaid.js.org/syntax/flowchart.html). GitHub, Azure DevOps and VS Code (with a Mermaid extension) render it.
+`dvac security doc` reads the security model (`_meta.dv.security.yaml` and every `roles/*.dv.security.yaml`) and writes one Markdown document with Mermaid [flowcharts](https://mermaid.js.org/syntax/flowchart.html). GitHub, Azure DevOps and VS Code (with a Mermaid extension) render it.
 
 ## Roles
 
@@ -45,7 +45,7 @@ A privilege named in `privileges:` is shown under its name even when it is a tab
 ## CI check
 
 ```sh
-python3 <skill>/scripts/dv_security_docs.py doc dataverse/security --out docs/dataverse/security-roles.md --check
+npx --no-install dvac security doc dataverse/security --out docs/dataverse/dvac-security.md --check
 ```
 
-Exit code `0` — the file is up to date. Exit code `1` — the file is missing or differs, or a model file is invalid. The path `docs/dataverse/security-roles.md` is the suggested location; use the project's own when it has one. Run the check with the same options as the command that wrote the file.
+Exit code `0` — the file is up to date. Exit code `1` — the file is missing or differs, or a model file is invalid. The path `docs/dataverse/dvac-security.md` is the suggested location; use the project's own when it has one. Run the check with the same options as the command that wrote the file.

@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../schemas/choices.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/choices.schema.json
 choices:
   prfx_crm_choice_CustomerSegment:
     label: Customer Segment Choice          # Display Name always ends with " Choice"

@@ -1,6 +1,6 @@
 # Solution → model mapping
 
-`dv_metadata_solution.py` reads the SolutionPackager XML layout produced by `pac solution unpack` — read only, it never writes in the unpacked folder. This page lists what it reads and how each element becomes a `.dv.metadata.yaml` field, for `import` and `compare` alike. The format itself is described in the `dvac-metadata` skill (`references/format.md`).
+`dvac metadata import` and `compare` read the SolutionPackager XML layout produced by `pac solution unpack` — read only, it never writes in the unpacked folder. This page lists what it reads and how each element becomes a `.dv.metadata.yaml` field, for `import` and `compare` alike. The format itself is described in the `dvac-metadata` skill (`references/format.md`).
 
 ## Files read
 

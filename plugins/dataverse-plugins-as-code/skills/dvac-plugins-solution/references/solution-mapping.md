@@ -1,6 +1,6 @@
 # Solution → plug-in file mapping
 
-`dv_plugin_solution.py` reads the SolutionPackager XML layout produced by `pac solution unpack` — read only, it never writes in the unpacked folder. This page lists what it reads and how each element becomes a `.dv.plugin.yaml` field, for `import` and `compare` alike. The format itself is described in the `dvac-plugins` skill (`references/format.md`).
+`dvac plugins import` and `compare` read the SolutionPackager XML layout produced by `pac solution unpack` — read only, it never writes in the unpacked folder. This page lists what it reads and how each element becomes a `.dv.plugin.yaml` field, for `import` and `compare` alike. The format itself is described in the `dvac-plugins` skill (`references/format.md`).
 
 ## Files read
 
