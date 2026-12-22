@@ -365,7 +365,7 @@ Details are in each skill's `references/prerequisites.md`.
 
 ## Fewer permission prompts
 
-A plugin can't ship permission rules, so allow the read-only commands yourself — `plan`, `validate`, `doctor` — and keep the prompt on `apply`: it is one more barrier before a write.
+The skills pre-approve no shell command, and a plugin can't ship permission rules, so allow the read-only commands yourself — `plan`, `validate`, `doctor` — and keep the prompt on `apply`: it is one more barrier before a write.
 
 - **Claude Code** (`.claude/settings.json` or `~/.claude/settings.json`):
 

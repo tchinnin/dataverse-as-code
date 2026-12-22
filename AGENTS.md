@@ -151,13 +151,15 @@ license: MIT
 compatibility: Requires the dvac CLI <version> or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+, the Azure CLI.
 user-invocable: true
 model: sonnet
-allowed-tools: Read, Write, Edit, Bash, Grep, WebSearch
+allowed-tools: Read, Write, Edit, Grep, WebSearch
 argument-hint: "<change request>"
 metadata:
   author: dataverse-as-code
   version: "1.0.0"
 ---
 ```
+
+`allowed-tools` never lists `Bash`: where an agent reads this field as a pre-approval, it would let every shell command run without a prompt, `apply` included. Users allow the read-only commands themselves (see the README).
 
 - **Token budgets:** description under 250 characters, trigger first (agents too); SKILL.md body ≤5,000 tokens; `references/` unlimited.
 - **Code examples** are complete and runnable (YAML models validate against the schemas; samples pass `validate`).

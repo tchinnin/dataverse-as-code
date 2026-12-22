@@ -10,7 +10,8 @@ import { GuardError } from '../../src/core/errors.ts';
 import { commandLine, print, printStatus } from '../../src/core/output.ts';
 import { writePlan } from '../../src/core/plan.ts';
 import { loadYaml } from '../../src/core/yaml/load.ts';
-import { capture, cleanEnv, dvac, tempDir } from '../support.ts';
+import { readUnit } from '../../src/plugins/server.ts';
+import { capture, cleanEnv, dvac, json, tempDir } from '../support.ts';
 
 describe('environment URL', () => {
   const target = (t: TestContext, url: string): string => {
@@ -102,5 +103,15 @@ describe('plan files', () => {
     assert.match(fs.readFileSync(path.join(folder, '.gitignore'), 'utf8'), /^\*$/m);
     writePlan(path.join(root, 'out', 'plan.json'), '{}', null);
     assert.ok(!fs.existsSync(path.join(root, 'out', '.gitignore')));
+  });
+});
+
+describe('managed components', () => {
+  test('a managed package is refused before anything is read from it', async () => {
+    const api = { getAll: () => Promise.resolve([json({ pluginpackageid: 'p1', ismanaged: true })]) } as unknown as Parameters<typeof readUnit>[0];
+    await assert.rejects(
+      () => readUnit(api, { kind: 'package', name: 'prfx_P', custom_apis: new Map() }),
+      (e) => e instanceof GuardError && /MANAGED/.test(e.message),
+    );
   });
 });

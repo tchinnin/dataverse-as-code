@@ -49,7 +49,7 @@
   "requests": [
    "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/solutioncomponents?$select=objectid,componenttype&$filter=_solutionid_value%20eq%20sol-1%20and%20(componenttype%20eq%201%20or%20componenttype%20eq%209) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
-   "GET | /api/data/v9.2/GlobalOptionSetDefinitions?$select=Name,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/GlobalOptionSetDefinitions?$select=Name,MetadataId,IsManaged | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions?$select=LogicalName,MetadataId&$filter=IsCustomEntity%20eq%20true | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/RetrieveProvisionedLanguages() | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata"
   ],

@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+.
 user-invocable: true
 model: sonnet
-allowed-tools: Read, Write, Edit, Bash, Grep
+allowed-tools: Read, Write, Edit, Grep
 argument-hint: "import|compare <unpacked solution folder>... [--write]"
 metadata:
   author: dataverse-as-code

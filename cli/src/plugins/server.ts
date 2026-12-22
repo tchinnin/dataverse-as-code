@@ -1,4 +1,5 @@
 /** The registrations of the environment, in the words of the model. */
+import { GuardError } from '../core/errors.ts';
 import * as crypto from 'node:crypto';
 import type { Api } from '../core/api.ts';
 import { checkSolution, odataText } from '../core/api.ts';
@@ -226,9 +227,15 @@ export async function readUnit(api: ReadApi, unit: Pick<Unit, 'kind' | 'name' | 
     custom_apis: new Map(), scope_apis: [],
   };
   const [row] = await api.getAll(kind === 'package'
-    ? `pluginpackages?$select=pluginpackageid,uniquename,version&$filter=uniquename eq ${odataText(name)}`
-    : `pluginassemblies?$select=pluginassemblyid,name,version&$filter=name eq ${odataText(name)}`);
+    ? `pluginpackages?$select=pluginpackageid,uniquename,version,ismanaged&$filter=uniquename eq ${odataText(name)}`
+    : `pluginassemblies?$select=pluginassemblyid,name,version,ismanaged&$filter=name eq ${odataText(name)}`);
   if (row !== undefined) {
+    if (truthy(get(row, 'ismanaged'))) {
+      throw new GuardError(
+        `${kind} '${name}' is MANAGED in this environment — refusing to run. ` +
+          'Registrations only change in the environment where their package or assembly is unmanaged.',
+      );
+    }
     server.id = str(item(row, `plugin${kind}id`));
     server.version = get(row, 'version');
     server.sha256 = await contentSha(api, kind, server.id);

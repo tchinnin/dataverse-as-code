@@ -18,6 +18,8 @@ export interface ServerChoice {
   description: Value;
   /** Label by option value. */
   options: Dict;
+  /** Installed by a managed solution: changed in its source environment, never here. */
+  managed?: boolean;
 }
 
 export interface ServerTable {
@@ -34,6 +36,10 @@ export interface ServerTable {
   unmanagedColumns: { name: string; type: string }[];
   /** Sorted key columns by lowercase key name. */
   keys: Map<string, string[]>;
+  /** Installed by a managed solution: changed in its source environment, never here. */
+  managed?: boolean;
+  /** Logical names of the declared columns that a managed solution installed. */
+  managedColumns?: Set<string>;
 }
 
 export interface ServerState {
@@ -189,7 +195,7 @@ export async function readServer(api: ServerApi, model: Model): Promise<ServerSt
 
   // Global Choices
   const wanted = new Set([...model.choices.keys()].map(lower));
-  for (const row of await api.getAll('GlobalOptionSetDefinitions?$select=Name,MetadataId')) {
+  for (const row of await api.getAll('GlobalOptionSetDefinitions?$select=Name,MetadataId,IsManaged')) {
     const name = lower(orElse(get(row, 'Name'), ''));
     if (name.startsWith(scope)) state.scopeChoices.push(name);
     if (!wanted.has(name) && !name.startsWith(scope)) continue;
@@ -199,6 +205,7 @@ export async function readServer(api: ServerApi, model: Model): Promise<ServerSt
     for (const o of elements(get(full, 'Options'))) setItem(options, item(o, 'Value'), labelsOf(get(o, 'Label')));
     state.choices.set(name, {
       metadataId: id,
+      managed: truthy(get(row, 'IsManaged')),
       label: labelsOf(get(full, 'DisplayName')),
       description: labelsOf(get(full, 'Description')),
       options,
@@ -226,7 +233,7 @@ async function readTable(api: ServerApi, logical: string, model: Dict, prefix: s
   const base = `EntityDefinitions(LogicalName=${odataText(logical)})`;
   const e = await api.get(
     `${base}?$select=MetadataId,LogicalName,DisplayName,DisplayCollectionName,Description,OwnershipType,` +
-      'IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute',
+      'IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute,IsManaged',
   );
   const ownership = get(e, 'OwnershipType');
   const table: ServerTable = {
@@ -241,10 +248,12 @@ async function readTable(api: ServerApi, logical: string, model: Dict, prefix: s
     columns: new Map(),
     unmanagedColumns: [],
     keys: new Map(),
+    managed: truthy(get(e, 'IsManaged')),
+    managedColumns: new Set(),
   };
   const attributes = await api.getAll(
     `${base}/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,` +
-      'RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType',
+      'RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType,IsManaged',
   );
   const modelColumns = new Set(entries(get(model, 'columns')).map(([name]) => lower(name)));
   const present = new Map(attributes.map((a) => [lower(item(a, 'LogicalName')), a]));
@@ -285,6 +294,7 @@ async function readTable(api: ServerApi, logical: string, model: Dict, prefix: s
         col.set('relationship', get(relationship, 'SchemaName'));
       }
       table.columns.set(name, col);
+      if (truthy(get(attribute, 'IsManaged'))) table.managedColumns?.add(name);
     } else if (
       truthy(get(attribute, 'IsCustomAttribute')) && !truthy(get(attribute, 'AttributeOf')) &&
       name.startsWith(`${prefix}_`) && name !== table.primary
