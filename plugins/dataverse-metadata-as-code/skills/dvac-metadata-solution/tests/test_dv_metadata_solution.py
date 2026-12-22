@@ -126,6 +126,36 @@ class TestRoundTrip(ImportCase):
 
 
 class TestAlign(ImportCase):
+    def test_diff_shows_lines_that_look_like_a_header(self):
+        self.with_samples()
+        path = self.model / "tables" / "prfx_crm_Order.dv.metadata.yaml"
+        path.write_text("---\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
+        self.edit("Entities/prfx_crm_Order/Entity.xml", 'description="Amount" languagecode', 'description="Net" languagecode')
+        _, out, _ = self.imp()
+        self.assertIn("    ----\n", out)
+
+    def test_value_of_the_wrong_type_is_a_model_error(self):
+        self.with_samples()
+        (self.model / "tables" / "prfx_crm_Order.dv.metadata.yaml").write_text(
+            "key: prfx_crm_Order\ncolumns: {prfx_Amount: 3}\n", encoding="utf-8")
+        code, out, _ = self.imp()
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"STATUS: error\nREASON: the model is invalid \(\d+ error\(s\): ")
+
+    def test_invalid_xml_names_the_file(self):
+        self.with_samples()
+        (self.sol / "Other" / "Solution.xml").write_text("<a>", encoding="utf-8")
+        for code, out, _ in (self.imp(), self.cmp()):
+            self.assertEqual(code, 1)
+            self.assertRegex(out, r"STATUS: error\nREASON: \S*Solution\.xml is not valid XML: ")
+
+    def test_invalid_yaml_is_an_error_status(self):
+        self.with_samples()
+        (self.model / "tables" / "prfx_crm_Order.dv.metadata.yaml").write_text("a: [", encoding="utf-8")
+        for code, out, _ in (self.imp(), self.cmp()):
+            self.assertEqual(code, 1)
+            self.assertIn("STATUS: error\nREASON: invalid YAML: ", out)
+
     def test_changed_file_shows_diff_and_keeps_others(self):
         self.with_samples()
         self.edit("Entities/prfx_crm_Order/Entity.xml", 'description="Amount" languagecode', 'description="Net Amount" languagecode')

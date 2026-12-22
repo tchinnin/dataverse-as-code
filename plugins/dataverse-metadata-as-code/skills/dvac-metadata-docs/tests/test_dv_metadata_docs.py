@@ -125,6 +125,12 @@ class TestErd(ModelCase):
 
 
 class TestOutput(ModelCase):
+    def test_invalid_yaml_is_a_message(self):
+        (self.model / "choices.dv.metadata.yaml").write_text("a: [", encoding="utf-8")
+        code, out, err = run("erd", str(self.model))
+        self.assertEqual((code, out), (1, ""))
+        self.assertTrue(err.startswith("ERROR: invalid YAML: "), err)
+
     def test_write_then_check(self):
         target = self.tmp / "docs" / "data-model.md"
         code, _, _ = run("erd", str(self.model), "--out", str(target))

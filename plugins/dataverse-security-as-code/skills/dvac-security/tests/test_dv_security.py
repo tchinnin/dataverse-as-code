@@ -389,7 +389,8 @@ class TestSharedBlock(unittest.TestCase):
               "env_inputs", "_env_source", "dev_environment", "az_path", "az_json", "_az_session", "az_token",
               "_debug", "Api", "check_solution",
               "DEPENDENCIES", "venv_dir", "venv_python", "ensure_deps", "token_account", "command_line",
-              "print_status", "print_error")
+              "print_status", "print_error", "error_text", "read_plan", "utf8_streams", "run_command",
+              "retry_after", "SameOriginRedirects")
     ALLOWED = {"dvac-security": "dvac-metadata", "DV_SECURITY_DEBUG": "DV_METADATA_DEBUG"}
 
     def test_shared_code_is_identical(self):
@@ -408,6 +409,24 @@ class TestSharedBlock(unittest.TestCase):
             for a, b in self.ALLOWED.items():
                 ours = ours.replace(a, b)
             self.assertEqual(ours, inspect.getsource(getattr(meta, name)), f"{name} drifted from dv_metadata.py")
+
+
+class TestFailures(unittest.TestCase):
+    """A failure is a STATUS footer and exit code 1, never a traceback."""
+
+    def test_missing_plan_file(self):
+        import contextlib, io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = dv.main(["apply", str(SAMPLES), "--plan-file", str(SAMPLES / "absent.json")])
+        self.assertEqual(code, 1)
+        self.assertIn("STATUS: error\nREASON: no plan file at ", out.getvalue())
+
+    def test_value_of_the_wrong_type_is_reported_by_the_schema(self):
+        for text in ("name: Clerk\nprivileges: 3\n", "name: 4\ntables: [a]\n"):
+            report = dv.Report()
+            dv.validate_role(report, dv.yaml.safe_load(text), "x")
+            self.assertTrue(report.errors, text)
 
 
 class TestHook(unittest.TestCase):

@@ -30,9 +30,9 @@ same stage, and its URL must differ from every other ``.env.<stage>`` file. Outs
 and, when the plan deletes rows, their count (``--confirm-deletes``).
 
 Exit codes:
-    0  no changes (plan) / success (validate, doctor, apply)
-    1  error, validation failure, guard failure, or blocked changes
-    2  plan has pending changes
+    0  success; plan: the plan is computed, whatever it holds
+    1  error, validation failure, guard failure, or refused apply
+    With plan --detailed-exitcode (CI): 0 no changes, 1 blocked changes, 2 pending changes.
 
 Do not edit this script per project — edit the model files.
 """
@@ -41,9 +41,11 @@ from __future__ import annotations
 import argparse
 import base64
 import datetime as _dt
+import email.utils
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import re
 import shlex
@@ -51,6 +53,7 @@ import shutil
 import subprocess
 import sys
 import time
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -599,6 +602,30 @@ def _debug(method, path, status, started):
               file=sys.stderr, flush=True)
 
 
+def retry_after(value):
+    """Seconds asked by a Retry-After header, given in seconds or as a date. 0: nothing usable."""
+    text = (value or "").strip()
+    if re.fullmatch(r"[0-9]+(\.[0-9]+)?", text):
+        return math.ceil(float(text))
+    try:
+        date = email.utils.parsedate_to_datetime(text)
+    except (TypeError, ValueError):
+        return 0
+    if date.tzinfo is None:
+        date = date.replace(tzinfo=_dt.timezone.utc)
+    return max(0, math.ceil((date - _dt.datetime.now(_dt.timezone.utc)).total_seconds()))
+
+
+class SameOriginRedirects(urllib.request.HTTPRedirectHandler):
+    """Follows the redirect of a GET on the same origin only: the token never goes to another host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        old, new = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
+        if req.get_method() != "GET" or (old.scheme, old.netloc.lower()) != (new.scheme, new.netloc.lower()):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 class Api:
     def __init__(self, env, strong=False):
         # strong=True adds "Consistency: Strong" to every request: reads bypass the
@@ -610,6 +637,7 @@ class Api:
         self._token = None
         self._expires = 0.0
         self.az_session = None
+        urllib.request.install_opener(urllib.request.build_opener(SameOriginRedirects))
 
     def token(self):
         if self._token and time.time() < self._expires - 120:
@@ -677,7 +705,7 @@ class Api:
                     or ("another" in low and ("customization" in low or "running" in low))
                 )
                 if transient and attempt < 5:
-                    wait = int(e.headers.get("Retry-After") or 0) or 10 * (attempt + 1)
+                    wait = retry_after(e.headers.get("Retry-After")) or 10 * (attempt + 1)
                     print(grey(f"    … transient error {code or e.code}, retrying in {wait}s"), flush=True)
                     time.sleep(wait)
                     continue
@@ -795,9 +823,27 @@ def print_status(status, reason=None, fix=None, plan_file=None, confirmations=No
     print("\n".join(lines), flush=True)
 
 
+def error_text(exc):
+    """What went wrong, in words: the message of an expected error, a description of any other."""
+    if isinstance(exc, SystemExit):
+        return str(exc.code)
+    if isinstance(exc, (GuardError, ApiError, RuntimeError, urllib.error.URLError)):
+        return str(exc)
+    if yaml is not None and isinstance(exc, yaml.YAMLError):
+        return f"invalid YAML: {exc}"
+    if isinstance(exc, UnicodeDecodeError):
+        return "a file is not UTF-8 text"
+    if isinstance(exc, FileNotFoundError) and exc.filename:
+        return f"file not found: {exc.filename}"
+    if isinstance(exc, OSError):
+        return f"cannot read or write {exc.filename}" if exc.filename else f"the connection failed: {exc}"
+    return (f"unexpected {type(exc).__name__}: {exc} "
+            "→ set DV_DATA_DEBUG=1 to see where it comes from, and report it as a bug of the tool")
+
+
 def print_error(exc):
     """STATUS: error footer for a refusal or a failure; the fix follows the '→' of the message."""
-    msg = str(exc.code if isinstance(exc, SystemExit) else exc).strip()
+    msg = error_text(exc).strip()
     if msg.startswith("ERROR: "):
         msg = msg[7:]
     reason, _, fix = msg.partition("→")
@@ -807,6 +853,44 @@ def print_error(exc):
                urllib.error.URLError: "check the environment URL with the user and the network, then re-run plan",
                }.get(type(exc), "fix what the reason names, then re-run plan")
     print_status("error", reason=" ".join(reason.split()), fix=" ".join(fix.replace("run:", "").split()))
+
+
+def read_plan(path):
+    """The saved plan of an apply."""
+    try:
+        saved = json.loads(Path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise SystemExit(f"ERROR: no plan file at {path} → run plan first") from None
+    except (OSError, ValueError):
+        saved = None
+    if not isinstance(saved, dict):
+        raise SystemExit(f"ERROR: {path} is not a plan file → run plan again")
+    return saved
+
+
+def utf8_streams():
+    """Windows encodes piped text in a legacy code page, which has no ✓ nor →."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+
+
+def run_command(command, args, footer=True):
+    """Run a sub-command. Any failure is a message and exit code 1, never a traceback: a STATUS
+    footer, or a line on stderr for the commands without a footer."""
+    utf8_streams()
+    try:
+        return command(args)
+    except (Exception, SystemExit) as e:
+        if isinstance(e, SystemExit) and not isinstance(e.code, str):
+            raise
+        if os.environ.get("DV_DATA_DEBUG"):
+            traceback.print_exc()
+        if footer:
+            print_error(e)
+        else:
+            print(e.code if isinstance(e, SystemExit) else f"ERROR: {error_text(e)}", file=sys.stderr)
+        return 1
 
 
 def _q(api, path, **params):
@@ -1729,7 +1813,7 @@ class Applier:
 
 
 def cmd_apply(args):
-    saved = json.loads(Path(args.plan_file).read_text(encoding="utf-8"))
+    saved = read_plan(args.plan_file)
     if saved.get("plan_version") != PLAN_VERSION:
         print_status("stale-plan", reason="the plan file was written by another version of the tool",
                      fix="re-run plan, show the new plan to the user and get a new confirmation")
@@ -1825,17 +1909,8 @@ def main(argv=None):
     add_env_args(p)
     args = ap.parse_args(argv)
     ensure_deps(REQUIREMENTS)
-    try:
-        return {"doctor": cmd_doctor, "validate": cmd_validate,
-                "plan": cmd_plan, "apply": cmd_apply}[args.cmd](args)
-    except (GuardError, ApiError, RuntimeError, urllib.error.URLError) as e:
-        print_error(e)
-        return 1
-    except SystemExit as e:
-        if not isinstance(e.code, str):
-            raise
-        print_error(e)
-        return 1
+    return run_command({"doctor": cmd_doctor, "validate": cmd_validate,
+                        "plan": cmd_plan, "apply": cmd_apply}[args.cmd], args)
 
 
 if __name__ == "__main__":

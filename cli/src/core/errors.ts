@@ -1,0 +1,24 @@
+/** The errors a command reports with a STATUS footer. Any other error ends it with exit code 1. */
+
+/** A guard refuses to run. */
+export class GuardError extends Error {}
+
+/** The command stops on a message (`ERROR: …`). */
+export class ExitError extends Error {}
+
+/** An operation of the tool failed. */
+export class OperationError extends Error {}
+
+/** The environment could not be reached: name, network, proxy or TLS. */
+export class NetworkError extends Error {}
+
+/** The Web API answered with an error. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string | null;
+  constructor(status: number, code: string | null, message: string, path: string) {
+    super(`${status} ${code ?? ''} ${path}: ${message}`.trim());
+    this.status = status;
+    this.code = code;
+  }
+}

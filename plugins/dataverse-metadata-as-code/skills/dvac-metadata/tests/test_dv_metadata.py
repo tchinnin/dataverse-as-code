@@ -568,11 +568,19 @@ class TestLocalization(unittest.TestCase):
         self.edit("tables/prfx_crm_Order.dv.metadata.yaml", "label: Order\n", "label: {en: Order}\n")
         self.assertTrue(self.report().errors)
 
-    def test_choice_suffix_checks_base_language_only(self):
+    def test_choice_label_map_is_valid(self):
         self.add_french()
         self.edit("choices.dv.metadata.yaml", "label: Order Status Choice",
                   "label: {1033: Order Status Choice, 1036: Statut de commande}")
-        self.assertFalse(any("should end with ' Choice'" in w for w in self.report().warnings))
+        self.assertEqual(self.report().errors, [])
+        _meta, choices, _tables = dv.load_model(self.model_dir)
+        self.assertIn({1033: "Order Status Choice", 1036: "Statut de commande"},
+                      [spec["label"] for spec in choices.values()])
+
+    def test_plan_with_short_and_long_lcids_is_not_stale(self):
+        labels = {1033: "Order", 10249: "Order (Belize)"}
+        plan = {"env_url": "u", "solution": "s", "blocked": [], "actions": [{"changes": {"label": [{}, labels]}}]}
+        self.assertEqual(dv._canonical(plan), dv._canonical(json.loads(json.dumps(plan))))
 
     def test_load_model_normalises_labels(self):
         self.add_french()
@@ -793,6 +801,27 @@ class TestApiPerformance(unittest.TestCase):
             self.api.get("EntityDefinitions")
         self.assertEqual(len(self.calls), 6)
 
+    def test_retry_after_in_seconds_or_as_a_date(self):
+        import datetime
+        import email.utils
+        soon = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=60)
+        self.assertTrue(58 <= dv.retry_after(email.utils.format_datetime(soon, usegmt=True)) <= 60)
+        for value, seconds in ((None, 0), ("", 0), ("0", 0), ("7", 7), ("2.5", 3), ("soon", 0), ("-4", 0),
+                               ("Wed, 21 Oct 2015 07:28:00 GMT", 0)):
+            self.assertEqual(dv.retry_after(value), seconds, value)
+
+    def test_token_follows_a_redirect_on_the_same_origin_only(self):
+        url = "https://a-dev.crm4.dynamics.com/api"
+
+        def follow(method, target):
+            req = dv.urllib.request.Request(url, method=method, headers={"Authorization": "Bearer t"})
+            return dv.SameOriginRedirects().redirect_request(req, None, 302, "Found", {}, target)
+        self.assertEqual(follow("GET", "https://a-dev.crm4.dynamics.com/other").full_url,
+                         "https://a-dev.crm4.dynamics.com/other")
+        for method, target in (("GET", "https://evil.example.com/api"), ("GET", "http://a-dev.crm4.dynamics.com/api"),
+                               ("GET", "https://a-dev.crm4.dynamics.com:444/api"), ("POST", url)):
+            self.assertIsNone(follow(method, target), target)
+
     def test_solution_and_consistency_headers(self):
         sent = []
 
@@ -978,6 +1007,64 @@ class TestRuntime(unittest.TestCase):
 def contextlib_quiet():
     import contextlib, io
     return contextlib.redirect_stderr(io.StringIO())
+
+
+class TestFailures(unittest.TestCase):
+    """A failure is a STATUS footer and exit code 1, never a traceback."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.model = self.tmp / "metadata"
+        shutil.copytree(SAMPLES, self.model)
+        self.order = self.model / "tables" / "prfx_crm_Order.dv.metadata.yaml"
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def run_main(self, *argv):
+        import contextlib, io
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = dv.main([str(a) for a in argv])
+        self.assertEqual(code, 1)
+        self.assertNotIn("Traceback", err.getvalue())
+        return out.getvalue()
+
+    def test_invalid_yaml(self):
+        self.order.write_text("key: [a\nb: c", encoding="utf-8")
+        for command in ("validate", "plan"):
+            out = self.run_main(command, self.model)
+            self.assertIn("STATUS: error\nREASON: invalid YAML: ", out)
+            self.assertIn(self.order.name, out)
+
+    def test_missing_path(self):
+        self.assertIn("REASON: file not found: ", self.run_main("validate", self.tmp / "absent.yaml"))
+
+    def test_missing_or_invalid_plan_file(self):
+        plan = self.tmp / "plan.json"
+        self.assertIn("REASON: no plan file at ", self.run_main("apply", self.model, "--plan-file", plan))
+        for text in ("{", "[]", ""):
+            plan.write_text(text, encoding="utf-8")
+            self.assertIn("is not a plan file\nFIX: run plan again", self.run_main("apply", self.model, "--plan-file", plan))
+
+    def test_value_of_the_wrong_type_is_reported_by_the_schema(self):
+        for text in ("key: prfx_crm_Order\ncolumns: [a]\n", "key: 3\ncolumns: {a: b}\n", "key: prfx_crm_Order\nkeys: 4\n"):
+            self.order.write_text(text, encoding="utf-8")
+            self.assertTrue(dv.validate_model(self.model).errors, text)
+        meta = self.model / dv.META_FILE
+        meta.write_text("publisher: prfx\n", encoding="utf-8")
+        self.assertTrue(dv.validate_model(self.model).errors)
+
+    def test_unexpected_error_and_lost_connection(self):
+        for error, reason in ((KeyError("x"), "unexpected KeyError: 'x'"), (TimeoutError("timed out"), "the connection failed: timed out")):
+            with mock.patch.object(dv, "cmd_validate", side_effect=error):
+                self.assertIn(f"STATUS: error\nREASON: {reason}\nFIX: ", self.run_main("validate", self.model))
+
+    def test_piped_output_is_utf8(self):
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONUTF8"}
+        res = subprocess.run([sys.executable, str(SKILL / "scripts" / "dv_metadata.py"), "validate", str(self.model)],
+                             capture_output=True, env=dict(env, PYTHONIOENCODING="cp1252"))
+        self.assertEqual((res.returncode, res.stdout.decode("utf-8").strip()), (0, "Valid — 0 warning(s)."))
 
 
 class TestDoubleConfirmation(unittest.TestCase):

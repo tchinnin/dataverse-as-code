@@ -18,6 +18,8 @@ EXT = ".dv.plugin.yaml"
 
 
 def main():
+    for stream in (sys.stdin, sys.stdout, sys.stderr):  # a pipe has a legacy encoding on Windows
+        stream.reconfigure(encoding="utf-8")
     raw = sys.stdin.read()
     try:
         payload = json.loads(raw)
@@ -36,7 +38,7 @@ def main():
         py = dv.venv_python(dv.venv_dir(dv.REQUIREMENTS))
         if py.is_file() and not os.environ.get("DVAC_BOOTSTRAPPED"):
             proc = subprocess.run([str(py), str(Path(__file__).resolve())], input=raw, capture_output=True,
-                                  text=True, env=dict(os.environ, DVAC_BOOTSTRAPPED="1"))
+                                  text=True, encoding="utf-8", env=dict(os.environ, DVAC_BOOTSTRAPPED="1"))
             sys.stdout.write(proc.stdout)
             sys.stderr.write(proc.stderr)
             return proc.returncode

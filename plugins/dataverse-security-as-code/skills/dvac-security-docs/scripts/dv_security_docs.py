@@ -315,7 +315,7 @@ def main(argv=None):
                                     "other privileges are always shown")
     args = ap.parse_args(argv)
     dvs.ensure_deps(dvs.REQUIREMENTS)
-    return {"doc": cmd_doc}[args.cmd](args)
+    return dvs.run_command({"doc": cmd_doc}[args.cmd], args, footer=False)
 
 
 if __name__ == "__main__":

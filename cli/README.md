@@ -1,0 +1,31 @@
+# dvac
+
+The Dataverse as Code tools as one command, `dvac`. It replaces the Python scripts of the plugins, with the same model files, plans, guards and exit codes.
+
+**In progress.** `dvac metadata` and `dvac hook validate` are ported. The plugins still call the Python scripts, and the package isn't published yet.
+
+```sh
+npm ci && npm run build
+node dist/dvac.mjs metadata plan dataverse/metadata
+```
+
+Needs Node.js 22 or later, and the Azure CLI (`az login`) for `doctor`, `plan` and `apply`. `dist/dvac.mjs` holds everything else: it has no runtime dependency.
+
+| Command | |
+|---|---|
+| `dvac metadata doctor \| validate \| plan \| apply` | model → dev environment |
+| `dvac metadata erd` | diagram of the model |
+| `dvac metadata import \| compare` | unpacked solution ↔ model |
+| `dvac hook validate` | validates the edited model file, from a hook event on stdin |
+
+`dvac <domain> <command> --help` lists the options.
+
+## Layout
+
+- `src/core/`: what every domain shares (YAML, schemas, connection and guards, Web API client, output).
+- `src/metadata/`: the metadata domain.
+- `schemas/`: JSON Schemas of the model files.
+- `test/`: tests. [`MAPPING.md`](test/MAPPING.md) gives the equivalent of each Python test (`npm run test-map`).
+- `test/equivalence/`: runs the Python tool and `dvac` on the same inputs, against a fake Dataverse and a fake `az`, and compares requests, waits, plans, files, output and exit codes (`npm run equivalence`).
+
+`src/core/yaml/` is a port of PyYAML (MIT, see `LICENSE-PyYAML`), so that a model file means the same thing in both versions.

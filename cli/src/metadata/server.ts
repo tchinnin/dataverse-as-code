@@ -1,0 +1,310 @@
+/** State of the environment, normalised to the vocabulary of the model. */
+import type { Api } from '../core/api.ts';
+import { checkSolution } from '../core/api.ts';
+import {
+  elements, entries, equal, get, isDict, item, lower, setItem, sortText, str, toInt, truthy,
+} from '../core/python.ts';
+import type { Dict, Value } from '../core/python.ts';
+import { cascadeFromApi } from './cascade.ts';
+import { normaliseFormula } from './formula.ts';
+import { CHOICE_TYPES, NUMERIC_TYPES, SOURCE_NAMES, prefixes, solutionName } from './model.ts';
+import type { Model } from './model.ts';
+
+export const SOURCE_FORMULA = 3;
+
+export interface ServerChoice {
+  metadataId?: string;
+  label: Value;
+  description: Value;
+  /** Label by option value. */
+  options: Dict;
+}
+
+export interface ServerTable {
+  metadataId?: string;
+  label: Value;
+  label_plural: Value;
+  description: Value;
+  ownership: string;
+  table_type: string;
+  auditing: boolean | null;
+  primary: string;
+  /** Columns the model declares, by logical name. */
+  columns: Map<string, Dict>;
+  unmanagedColumns: { name: string; type: string }[];
+  /** Sorted key columns by lowercase key name. */
+  keys: Map<string, string[]>;
+}
+
+export interface ServerState {
+  /** Ids of the tables and Choices of the solution. */
+  components: Set<string>;
+  choices: Map<string, ServerChoice>;
+  tables: Map<string, ServerTable>;
+  scopeChoices: string[];
+  scopeTables: string[];
+}
+
+export const emptyState = (): ServerState => ({
+  components: new Set(), choices: new Map(), tables: new Map(), scopeChoices: [], scopeTables: [],
+});
+
+const TYPE_FROM_API: Record<string, string> = {
+  MemoType: 'multiline', IntegerType: 'integer', DecimalType: 'decimal', MoneyType: 'money', BooleanType: 'boolean',
+  PicklistType: 'choice', MultiSelectPicklistType: 'multichoice', LookupType: 'lookup', FileType: 'file',
+  ImageType: 'image',
+};
+const STRING_FORMAT_FROM_API: Record<string, string> = { Text: 'text', Email: 'email', Url: 'url', Phone: 'phone' };
+const REQUIRED_FROM_API: Record<string, string> = {
+  None: 'none', Recommended: 'recommended', ApplicationRequired: 'required', SystemRequired: 'system',
+};
+const BEHAVIOR_FROM_API: Record<string, string> = {
+  UserLocal: 'userlocal', DateOnly: 'dateonly', TimeZoneIndependent: 'timezoneindependent',
+};
+const PRECISION_SOURCES = ['fixed', 'pricing', 'currency'];
+const OWNERSHIP: Record<string, string> = { UserOwned: 'user', TeamOwned: 'user', OrganizationOwned: 'org' };
+
+/** Attributes read with each typed column query. */
+const TYPED_SELECT: Record<string, string> = {
+  StringAttributeMetadata: 'MaxLength,FormatName',
+  MemoAttributeMetadata: 'MaxLength',
+  IntegerAttributeMetadata: 'MinValue,MaxValue',
+  DecimalAttributeMetadata: 'MinValue,MaxValue,Precision',
+  MoneyAttributeMetadata: 'MinValue,MaxValue,Precision,PrecisionSource',
+  BooleanAttributeMetadata: 'DefaultValue',
+  DateTimeAttributeMetadata: 'Format,DateTimeBehavior',
+  PicklistAttributeMetadata: 'DefaultFormValue',
+  MultiSelectPicklistAttributeMetadata: 'DefaultFormValue',
+  LookupAttributeMetadata: 'Targets',
+  FileAttributeMetadata: 'MaxSizeInKB',
+  ImageAttributeMetadata: 'MaxSizeInKB,IsPrimaryImage',
+};
+const TYPED_EXPAND: Record<string, string> = {
+  BooleanAttributeMetadata: 'OptionSet',
+  PicklistAttributeMetadata: 'GlobalOptionSet($select=Name)',
+  MultiSelectPicklistAttributeMetadata: 'GlobalOptionSet($select=Name)',
+};
+
+const lookup = (names: Record<string, string>, v: Value): string | undefined =>
+  typeof v === 'string' && Object.hasOwn(names, v) ? names[v] : undefined;
+/** `(v.get(outer) or {}).get(inner)` */
+const nested = (v: Value, outer: string, inner: string, fallback: Value = null): Value => {
+  const value = get(v, outer);
+  return truthy(value) ? get(value, inner, fallback) : fallback;
+};
+const orElse = (v: Value, fallback: Value): Value => (truthy(v) ? v : fallback);
+
+/** Label → {LCID: text} for every language present on the server. */
+export function labelsOf(label: Value): Dict {
+  const out: Dict = new Map();
+  if (!isDict(label)) return out;
+  for (const l of elements(get(label, 'LocalizedLabels'))) {
+    if (get(l, 'Label') !== null && get(l, 'LanguageCode') !== null) setItem(out, get(l, 'LanguageCode'), get(l, 'Label'));
+  }
+  return out;
+}
+
+const managedBool = (property: Value): boolean | null => (isDict(property) ? truthy(get(property, 'Value')) : null);
+
+/** Name of the metadata type of an attribute (`StringType`). */
+const typeNameOf = (attribute: Value): Value => nested(attribute, 'AttributeTypeName', 'Value');
+
+export function normaliseColumn(attribute: Value, typedRow: Value | undefined): Dict {
+  const typeName = str(orElse(orElse(typeNameOf(attribute), get(attribute, 'AttributeType')), ''));
+  const t = truthy(typedRow) ? (typedRow ?? null) : new Map();
+  const col: Dict = new Map<Value, Value>([
+    ['label', labelsOf(get(attribute, 'DisplayName'))],
+    ['description', labelsOf(get(attribute, 'Description'))],
+    ['required_level', lookup(REQUIRED_FROM_API, nested(attribute, 'RequiredLevel', 'Value')) ?? 'none'],
+    ['auditing', managedBool(get(attribute, 'IsAuditEnabled'))],
+    ['searchable', managedBool(get(attribute, 'IsValidForAdvancedFind'))],
+    ['metadata_id', get(attribute, 'MetadataId')],
+  ]);
+  let type: string;
+  if (typeName === 'StringType') {
+    if (truthy(get(attribute, 'AutoNumberFormat'))) {
+      type = 'autonumber';
+      col.set('format', get(attribute, 'AutoNumberFormat'));
+    } else {
+      const format = nested(t, 'FormatName', 'Value', 'Text');
+      type = lookup(STRING_FORMAT_FROM_API, format) ?? `string:${str(format)}`;
+    }
+    col.set('max_length', get(t, 'MaxLength'));
+  } else if (typeName === 'DateTimeType') {
+    const behavior = lookup(BEHAVIOR_FROM_API, nested(t, 'DateTimeBehavior', 'Value')) ?? 'userlocal';
+    type = behavior === 'dateonly' ? 'date' : 'datetime';
+    col.set('behavior', behavior);
+    col.set('display', get(t, 'Format') === 'DateOnly' ? 'date' : 'datetime');
+  } else {
+    type = lookup(TYPE_FROM_API, typeName) ?? (typeName.replaceAll('Type', '').toLowerCase() || 'unknown');
+  }
+  col.set('type', type);
+  if (type === 'multiline') col.set('max_length', get(t, 'MaxLength'));
+  if (NUMERIC_TYPES.includes(type)) {
+    col.set('min', get(t, 'MinValue')).set('max', get(t, 'MaxValue'));
+    if (type !== 'integer') col.set('precision', get(t, 'Precision'));
+    if (type === 'money') {
+      const source = PRECISION_SOURCES.findIndex((_, i) => equal(get(t, 'PrecisionSource'), i));
+      col.set('precision_source', PRECISION_SOURCES[source] ?? null);
+    }
+  }
+  if (type === 'boolean') {
+    const options = orElse(get(t, 'OptionSet'), new Map());
+    col.set('default', get(t, 'DefaultValue'));
+    col.set('true_label', labelsOf(nested(options, 'TrueOption', 'Label')));
+    col.set('false_label', labelsOf(nested(options, 'FalseOption', 'Label')));
+  }
+  if (CHOICE_TYPES.includes(type)) {
+    const name = nested(t, 'GlobalOptionSet', 'Name');
+    col.set('choice', truthy(name) ? lower(name) : null);
+    if (type === 'choice') col.set('default', get(t, 'DefaultFormValue'));
+  }
+  if (type === 'lookup') {
+    const targets = elements(get(t, 'Targets')).map(str);
+    col.set('target', targets.length === 1 ? lower(targets[0]) : sortText(targets).join(','));
+  }
+  if (type === 'file' || type === 'image') col.set('max_size_kb', get(t, 'MaxSizeInKB'));
+  if (type === 'image') col.set('primary_image', truthy(get(t, 'IsPrimaryImage')));
+  if (equal(get(attribute, 'SourceType'), SOURCE_FORMULA)) {
+    // Dataverse computes the value: no requirement level, the type is the result type.
+    col.delete('required_level');
+    col.delete('default');
+    col.set('result_type', type).set('type', 'formula').set('formula', normaliseFormula(get(t, 'FormulaDefinition')));
+  }
+  return col;
+}
+
+export type ServerApi = Pick<Api, 'url' | 'get' | 'getAll' | 'getOrNull'>;
+
+export async function readServer(api: ServerApi, model: Model): Promise<ServerState> {
+  const [prefix, scope] = prefixes(model.meta);
+  const solutionId = await checkSolution(api, solutionName(model.meta));
+  const state = emptyState();
+
+  const components = await api.getAll(
+    `solutioncomponents?$select=objectid,componenttype&$filter=_solutionid_value eq ${solutionId} ` +
+      'and (componenttype eq 1 or componenttype eq 9)',
+  );
+  for (const row of components) state.components.add(lower(item(row, 'objectid')));
+
+  // Global Choices
+  const wanted = new Set([...model.choices.keys()].map(lower));
+  for (const row of await api.getAll('GlobalOptionSetDefinitions?$select=Name,MetadataId')) {
+    const name = lower(orElse(get(row, 'Name'), ''));
+    if (name.startsWith(scope)) state.scopeChoices.push(name);
+    if (!wanted.has(name) && !name.startsWith(scope)) continue;
+    const id = str(item(row, 'MetadataId'));
+    const full = await api.get(`GlobalOptionSetDefinitions(${id})`);
+    const options: Dict = new Map();
+    for (const o of elements(get(full, 'Options'))) setItem(options, item(o, 'Value'), labelsOf(get(o, 'Label')));
+    state.choices.set(name, {
+      metadataId: id,
+      label: labelsOf(get(full, 'DisplayName')),
+      description: labelsOf(get(full, 'Description')),
+      options,
+    });
+  }
+
+  // Tables
+  const custom = await api.getAll('EntityDefinitions?$select=LogicalName,MetadataId&$filter=IsCustomEntity eq true');
+  const existing = new Set(custom.map((row) => lower(item(row, 'LogicalName'))));
+  state.scopeTables = sortText([...existing].filter((n) => n.startsWith(scope)));
+  for (const table of model.tables) {
+    const logical = lower(item(table, 'key'));
+    // Every custom table was listed above, so a missing in-scope name simply doesn't exist yet.
+    // Only an out-of-scope name (e.g. a system table) needs a direct check.
+    const exists =
+      existing.has(logical) ||
+      (!logical.startsWith(`${prefix}_`) &&
+        (await api.getOrNull(`EntityDefinitions(LogicalName='${logical}')?$select=MetadataId`)) !== null);
+    if (exists) state.tables.set(logical, await readTable(api, logical, table, prefix));
+  }
+  return state;
+}
+
+async function readTable(api: ServerApi, logical: string, model: Dict, prefix: string): Promise<ServerTable> {
+  const base = `EntityDefinitions(LogicalName='${logical}')`;
+  const e = await api.get(
+    `${base}?$select=MetadataId,LogicalName,DisplayName,DisplayCollectionName,Description,OwnershipType,` +
+      'IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute',
+  );
+  const ownership = get(e, 'OwnershipType');
+  const table: ServerTable = {
+    metadataId: str(item(e, 'MetadataId')),
+    label: labelsOf(get(e, 'DisplayName')),
+    label_plural: labelsOf(get(e, 'DisplayCollectionName')),
+    description: labelsOf(get(e, 'Description')),
+    ownership: lookup(OWNERSHIP, ownership) ?? str(ownership).toLowerCase(),
+    table_type: truthy(get(e, 'IsActivity')) ? 'activity' : lower(orElse(get(e, 'TableType'), 'Standard')),
+    auditing: managedBool(get(e, 'IsAuditEnabled')),
+    primary: lower(orElse(get(e, 'PrimaryNameAttribute'), '')),
+    columns: new Map(),
+    unmanagedColumns: [],
+    keys: new Map(),
+  };
+  const attributes = await api.getAll(
+    `${base}/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,` +
+      'RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType',
+  );
+  const modelColumns = new Set(entries(get(model, 'columns')).map(([name]) => lower(name)));
+  const present = new Map(attributes.map((a) => [lower(item(a, 'LogicalName')), a]));
+
+  // One query per column type the model uses, instead of one per column.
+  const needed = new Map<string, Set<string>>();
+  const withFormula = new Set<string>();
+  for (const name of modelColumns) {
+    const attribute = present.get(name);
+    if (attribute === undefined) continue;
+    const typed = str(orElse(typeNameOf(attribute), '')).replace(/Type$/, 'AttributeMetadata');
+    if (!Object.hasOwn(TYPED_SELECT, typed)) continue;
+    needed.set(typed, (needed.get(typed) ?? new Set()).add(name));
+    if (equal(get(attribute, 'SourceType'), SOURCE_FORMULA)) withFormula.add(typed);
+  }
+  const typedRows = new Map<string, Value>();
+  for (const [typed, names] of needed) {
+    let query = `${base}/Attributes/Microsoft.Dynamics.CRM.${typed}?$select=LogicalName,${TYPED_SELECT[typed] ?? ''}`;
+    if (withFormula.has(typed)) query += ',FormulaDefinition';
+    if (TYPED_EXPAND[typed]) query += `&$expand=${TYPED_EXPAND[typed]}`;
+    for (const row of await api.getAll(query)) {
+      const name = lower(item(row, 'LogicalName'));
+      if (names.has(name)) typedRows.set(name, row);
+    }
+  }
+
+  const relationships = await api.getAll(
+    `${base}/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute,ReferencedEntity,CascadeConfiguration,MetadataId`,
+  );
+  const byAttribute = new Map(relationships.map((r) => [lower(orElse(get(r, 'ReferencingAttribute'), '')), r]));
+
+  for (const [name, attribute] of present) {
+    if (modelColumns.has(name)) {
+      const col = normaliseColumn(attribute, typedRows.get(name));
+      const relationship = byAttribute.get(name);
+      if (col.get('type') === 'lookup' && relationship !== undefined) {
+        col.set('cascade', cascadeFromApi(get(relationship, 'CascadeConfiguration')));
+        col.set('relationship', get(relationship, 'SchemaName'));
+      }
+      table.columns.set(name, col);
+    } else if (
+      truthy(get(attribute, 'IsCustomAttribute')) && !truthy(get(attribute, 'AttributeOf')) &&
+      name.startsWith(`${prefix}_`) && name !== table.primary
+    ) {
+      const type = str(orElse(typeNameOf(attribute), get(attribute, 'AttributeType')));
+      const source = get(attribute, 'SourceType');
+      const computed = typeof source === 'number' ? SOURCE_NAMES[source] : undefined;
+      table.unmanagedColumns.push({ name, type: computed ? `${computed} ${type}` : type });
+    }
+  }
+
+  for (const k of await api.getAll(`${base}/Keys?$select=SchemaName,LogicalName,KeyAttributes,MetadataId`)) {
+    const name = lower(orElse(get(k, 'SchemaName'), get(k, 'LogicalName')));
+    table.keys.set(name, sortText(elements(get(k, 'KeyAttributes')).map(lower)));
+  }
+  return table;
+}
+
+export async function provisionedLanguages(api: Pick<Api, 'get'>): Promise<Set<number>> {
+  const response = await api.get('RetrieveProvisionedLanguages()');
+  const list = truthy(response) ? get(response, 'RetrieveProvisionedLanguages') : null;
+  return new Set(elements(list).map((l) => Number(toInt(l))));
+}

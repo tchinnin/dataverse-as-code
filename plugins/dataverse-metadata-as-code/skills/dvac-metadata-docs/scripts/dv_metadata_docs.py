@@ -196,7 +196,7 @@ def main(argv=None):
     p.add_argument("--lang", type=int, help="LCID of the labels (default: the model's base language)")
     args = ap.parse_args(argv)
     dvm.ensure_deps(dvm.REQUIREMENTS)
-    return {"erd": cmd_erd}[args.cmd](args)
+    return dvm.run_command({"erd": cmd_erd}[args.cmd], args, footer=False)
 
 
 if __name__ == "__main__":

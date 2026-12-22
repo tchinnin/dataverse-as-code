@@ -725,7 +725,8 @@ class TestSharedBlock(unittest.TestCase):
     SHARED = ("ApiError", "_c", "green", "yellow", "red", "grey", "bold", "Report",
               "find_repo_root", "read_dotenv", "_norm_url", "az_path", "az_json", "_az_session", "az_token", "_debug", "Api",
               "DEPENDENCIES", "venv_dir", "venv_python", "ensure_deps", "token_account", "command_line",
-              "print_status", "print_error")
+              "print_status", "print_error", "error_text", "read_plan", "utf8_streams", "run_command",
+              "retry_after", "SameOriginRedirects")
     ALLOWED = {"dvac-data": "dvac-metadata", "DV_DATA_DEBUG": "DV_METADATA_DEBUG"}
 
     def test_shared_code_is_identical(self):
@@ -744,6 +745,18 @@ class TestSharedBlock(unittest.TestCase):
             for a, b in self.ALLOWED.items():
                 ours = ours.replace(a, b)
             self.assertEqual(ours, inspect.getsource(getattr(meta, name)), f"{name} drifted from dv_metadata.py")
+
+
+class TestFailures(unittest.TestCase):
+    """A failure is a STATUS footer and exit code 1, never a traceback."""
+
+    def test_missing_plan_file(self):
+        import contextlib, io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = dv.main(["apply", str(SAMPLES), "--plan-file", str(SAMPLES / "absent.json"), "--stage", "dev"])
+        self.assertEqual(code, 1)
+        self.assertIn("STATUS: error\nREASON: no plan file at ", out.getvalue())
 
 
 class TestHook(unittest.TestCase):

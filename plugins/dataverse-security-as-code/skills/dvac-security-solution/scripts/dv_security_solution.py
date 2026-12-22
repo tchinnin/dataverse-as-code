@@ -65,7 +65,7 @@ NEW_HEADER = ("# Imported from the unpacked solution by dv_security_solution.py 
               "# This file is the role's COMPLETE privilege set: a privilege it doesn't list is revoked by apply.\n")
 
 
-class ImportError_(Exception):
+class ImportError_(RuntimeError):
     """A solution the tool cannot read consistently."""
 
 
@@ -73,7 +73,10 @@ class ImportError_(Exception):
 # Reading the unpacked solution
 # --------------------------------------------------------------------------- #
 def xml_root(path: Path):
-    return ET.parse(path).getroot()
+    try:
+        return ET.parse(path).getroot()
+    except (ET.ParseError, LookupError, ValueError) as e:  # the last two: unknown encoding
+        raise ImportError_(f"{path} is not valid XML: {e}") from None
 
 
 def read_solution(sol_dir: Path):
@@ -408,9 +411,8 @@ def report(changes, kept, skipped, model_dir, show_diff=True):
             pending += 1
             print(dvs.yellow(f"~ {name}"))
             if show_diff:
-                for line in difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=2):
-                    if line.startswith(("---", "+++")):
-                        continue
+                # The first two lines are the "---" and "+++" headers.
+                for line in list(difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=2))[2:]:
                     print("    " + (dvs.green(line) if line.startswith("+") else
                                     dvs.red(line) if line.startswith("-") else dvs.grey(line)))
         else:
@@ -453,6 +455,15 @@ def cmd_import(args):
         changes, kept, skipped = build(args.solutions, model_dir, _csv(args.roles))
     except ImportError_ as e:
         dvs.print_status("error", reason=str(e), fix="fix what the reason names, then run the import again")
+        return 1
+    except (AttributeError, KeyError, TypeError, ValueError):
+        # A value of the wrong type in the model: the validation says which one.
+        errors = dvs.validate_model(model_dir).errors if (model_dir / dvs.META_FILE).is_file() else []
+        if not errors:
+            raise
+        dvs.print_status("error", reason=f"the model is invalid ({len(errors)} error(s): {errors[0]}) — "
+                                         "run validate with dvac-security",
+                         fix="fix what the reason names, then run the import again")
         return 1
     if refuse_inside_solution([c[0] for c in changes], args.solutions):
         return 1
@@ -528,7 +539,7 @@ def main(argv=None):
             p.add_argument("--no-diff", action="store_true", help="list the files without their diff")
     args = ap.parse_args(argv)
     dvs.ensure_deps(dvs.REQUIREMENTS)
-    return {"import": cmd_import, "compare": cmd_compare}[args.cmd](args)
+    return dvs.run_command({"import": cmd_import, "compare": cmd_compare}[args.cmd], args)
 
 
 if __name__ == "__main__":

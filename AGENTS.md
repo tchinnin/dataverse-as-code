@@ -18,6 +18,7 @@ This repo is a **convention-neutral implementation**. It owns the model formats,
 |---|---|
 | Skill (SKILL.md + `references/`) | `plugins/<plugin>/skills/dvac-<domain>/` |
 | Tooling (scripts, schemas, samples, tests) | `plugins/<plugin>/skills/dvac-<domain>/{scripts,references,tests}/` |
+| `dvac` command (in progress, see `cli/README.md`) | `cli/` |
 | Agents | `plugins/<plugin>/agents/dvac-<domain>-planner.agent.md` |
 | Hooks | `plugins/<plugin>/hooks/hooks.json` |
 | Plugin manifest | `plugins/<plugin>/.claude-plugin/plugin.json` |
@@ -125,7 +126,7 @@ Implementation pitfalls use the two-level pattern: a short `## Common issue: <to
 - **Customization tools are dev-only** (`dv_metadata.py`, `dv_plugin.py`, `dv_security.py`): refuse to run unless the stage is declared `dev`, the URL differs from `.env.uat`/`.env.prod` when those files exist, and the target solution exists and is unmanaged. UAT and prod receive customizations only through the managed solution.
 - **Data tools target a named stage** (`dv_data.py`): data is not solution-aware, so the tool runs against dev, UAT or prod. `--stage` is always required and never defaults; the source must declare that stage; the URL must differ from every other `.env.<stage>` file; the organization id is pinned in the plan and checked at apply. Outside `dev`, `apply` refuses unless the user — never the agent — typed the environment URL (`--confirm-url`) and, when the plan deletes rows, their count (`--confirm-deletes`).
 - There is never a flag to override a guard.
-- **Shared code is copied, not imported** — plugins install independently. The dev guard, the Web API client and the agent-facing runtime (`ensure_deps`, `print_status`, `print_error`, `command_line`, `token_account`) in `dv_plugin.py` and `dv_security.py`, and the Web API client and runtime in `dv_data.py`, must stay identical to `dv_metadata.py` (except the names allowed by each `TestSharedBlock`). Change every copy in the same commit.
+- **Shared code is copied, not imported** — plugins install independently. The dev guard, the Web API client and the agent-facing runtime (`ensure_deps`, `run_command`, `print_status`, `print_error`, `command_line`, `token_account`) in `dv_plugin.py` and `dv_security.py`, and the Web API client and runtime in `dv_data.py`, must stay identical to `dv_metadata.py` (except the names allowed by each `TestSharedBlock`). Change every copy in the same commit.
 - Never destructive by default. Any delete the tool can perform must be listed in the skill's safety model and require double confirmation.
 - Tools never write GUIDs into model files unless the format has no other identity. `dv_data.py` identifies rows by alternate key and never writes the model.
 
@@ -183,13 +184,23 @@ python3 -m unittest discover -s plugins/dataverse-security-as-code/skills/dvac-s
 python3 -m unittest discover -s plugins/dataverse-metadata-as-code/skills/dvac-metadata-docs/tests
 python3 -m unittest discover -s plugins/dataverse-plugins-as-code/skills/dvac-plugins-docs/tests
 python3 -m unittest discover -s plugins/dataverse-security-as-code/skills/dvac-security-docs/tests
-python3 -m unittest discover -s plugins/dataverse-security-as-code/skills/dvac-security-docs/tests
 python3 -m unittest discover -s plugins/dataverse-metadata-as-code/skills/dvac-metadata-solution/tests
 python3 -m unittest discover -s plugins/dataverse-plugins-as-code/skills/dvac-plugins-solution/tests
 python3 -m unittest discover -s plugins/dataverse-security-as-code/skills/dvac-security-solution/tests
 ```
 
 Every suite must pass, and each `TestSharedBlock` must run (not skip).
+
+When a metadata script, schema or test changes, or anything in `cli/`:
+
+```sh
+cd cli && npm ci
+npm run lint && npm run typecheck && npm test && npm run test-map -- --check
+npm run build && npm run test:package
+npm run equivalence   # needs the packages of test/equivalence/requirements.txt
+```
+
+Until the plugins call `dvac`, a metadata change is made in both the Python tool and `cli/`: the equivalence run fails otherwise.
 
 ## Commit Conventions
 

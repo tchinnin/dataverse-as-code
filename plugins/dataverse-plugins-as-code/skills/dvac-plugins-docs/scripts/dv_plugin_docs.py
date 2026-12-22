@@ -335,7 +335,7 @@ def main(argv=None):
     p.add_argument("--tables", help="comma-separated table logical names to include (default: all)")
     args = ap.parse_args(argv)
     dvp.ensure_deps(dvp.REQUIREMENTS)
-    return {"doc": cmd_doc}[args.cmd](args)
+    return dvp.run_command({"doc": cmd_doc}[args.cmd], args, footer=False)
 
 
 if __name__ == "__main__":

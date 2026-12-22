@@ -76,7 +76,7 @@ HEADER = ("# yaml-language-server: $schema=<path to dvac-plugins>/references/sch
           "# Imported from the unpacked solution — review it, then run validate and plan.\n")
 
 
-class ImportError_(Exception):
+class ImportError_(RuntimeError):
     """A solution the tool cannot read consistently."""
 
 
@@ -84,7 +84,10 @@ class ImportError_(Exception):
 # Reading the unpacked solution
 # --------------------------------------------------------------------------- #
 def xml_root(path: Path):
-    return ET.parse(path).getroot()
+    try:
+        return ET.parse(path).getroot()
+    except (ET.ParseError, LookupError, ValueError) as e:  # the last two: unknown encoding
+        raise ImportError_(f"{path} is not valid XML: {e}") from None
 
 
 def _int(v, default=None):
@@ -535,9 +538,8 @@ def report(changes, al, root, show_diff=True):
             pending += 1
             print(dvp.yellow(f"~ {name}"))
             if show_diff:
-                for line in difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=2):
-                    if line.startswith(("---", "+++")):
-                        continue
+                # The first two lines are the "---" and "+++" headers.
+                for line in list(difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=2))[2:]:
                     print("    " + (dvp.green(line) if line.startswith("+") else
                                     dvp.red(line) if line.startswith("-") else dvp.grey(line)))
         else:
@@ -588,6 +590,15 @@ def cmd_import(args):
         changes, al = build(args.solutions, root, args.projects_dir)
     except ImportError_ as e:
         dvp.print_error(e)
+        return 1
+    except (AttributeError, KeyError, TypeError, ValueError):
+        # A value of the wrong type in the model: the validation says which one.
+        errors = dvp.validate_path(root).errors
+        if not errors:
+            raise
+        dvp.print_status("error", reason=f"the model is invalid ({len(errors)} error(s): {errors[0]}) — "
+                                         "run validate with dvac-plugins",
+                         fix="fix what the reason names, then run the import again")
         return 1
     if refuse_inside_solution([c[0] for c in changes if c[1] != c[2]], args.solutions):
         return 1
@@ -814,7 +825,7 @@ def main(argv=None):
             p.add_argument("--no-diff", action="store_true", help="list the files without their diff")
     args = ap.parse_args(argv)
     dvp.ensure_deps(dvp.REQUIREMENTS)
-    return {"import": cmd_import, "compare": cmd_compare}[args.cmd](args)
+    return dvp.run_command({"import": cmd_import, "compare": cmd_compare}[args.cmd], args)
 
 
 if __name__ == "__main__":
