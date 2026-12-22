@@ -7,7 +7,7 @@ Dataverse **as code**: declarative YAML models, committed with the project, reco
 - **`dvac`**, a Node.js command: `validate`, `plan`, `apply`, `doctor`, documentation, import from unpacked solutions. Each run ends with a fixed `STATUS` / `NEXT` footer. It works the same for you, a pipeline or an agent.
 - **Four plugins** for coding agents. Your agent only writes the YAML: planning and applying are commands it runs as printed, after your confirmation. The skills follow the open `SKILL.md` format and need neither hooks nor sub-agents. Claude Code and GitHub Copilot are tested; other agents should work, without guarantee.
 
-Customizations (metadata, plug-ins, security roles) only change where their solution is **unmanaged**: `dvac` asks the server and refuses a managed or unknown solution. The other environments receive them through the managed solution and your ALM pipeline. Data is not part of a solution, so the data commands target a named stage — dev, UAT or prod — and, outside dev, apply only after the user has typed the environment URL.
+Customizations (metadata, plug-ins, security roles) only change where their solution is **unmanaged**: `dvac` asks the server and refuses a managed or unknown solution. A component that a managed solution installed is never changed either: the change is blocked, or refused for a plug-in package. The other environments receive them through the managed solution and your ALM pipeline. Data is not part of a solution, so the data commands target a named stage — dev, UAT or prod — and, outside dev, apply only after the user has typed the environment URL.
 
 ## Your conventions, not ours
 

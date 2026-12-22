@@ -2,9 +2,17 @@
   "name": "@tchinnin/dataverse-as-code",
   "version": "1.0.0",
   "description": "Dataverse as code: metadata, security roles, plug-in registrations and data rows described in YAML and reconciled with an environment, plan → confirm → apply.",
+  "keywords": [
+    "dataverse",
+    "power-platform",
+    "dynamics-365",
+    "infrastructure-as-code",
+    "cli"
+  ],
   "license": "MIT",
   "author": "Théophile Chin-nin (https://github.com/tchinnin)",
   "homepage": "https://github.com/tchinnin/dataverse-as-code#readme",
+  "bugs": "https://github.com/tchinnin/dataverse-as-code/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tchinnin/dataverse-as-code.git",

@@ -114,6 +114,7 @@ locale: en
 ## Safety model
 
 - **Only where the solution is unmanaged, enforced by the tool.** Before any plan or apply, the server is asked for the model's solution: unmanaged → go; managed, unknown, or a built-in one (`Default`, `Active`) → refused. The tool never creates a solution. It also refuses an environment whose URL is declared by two `.env.<stage>` files. There is no flag to override the guard. The environments where the solution is managed (UAT, prod) receive changes through the project's ALM pipeline.
+- **Managed components are left alone.** A change to a table, a column or a Choice that a managed solution installed is `! blocked`: it changes in its source environment. Adding a new column to such a table is allowed.
 - **Never destructive.** Changes that would need a delete or recreate are `! blocked`. Server components that aren't in the model are `? unmanaged`, reported only. Removing anything is a manual, deliberate act outside this tool.
 
 ## Common issue: blocked changes

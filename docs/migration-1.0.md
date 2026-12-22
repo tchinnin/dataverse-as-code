@@ -50,7 +50,7 @@ The options are the same. `doctor` has a new one, `--min-cli <version>`: it says
 
 - **Metadata, security and plug-ins no longer ask for the stage `dev`.** They ask the server for the solution of the model: unmanaged → go, managed or unknown → refused. The solutions that exist everywhere (`Default`, `Active`) are refused too.
 - `--stage <stage>` now chooses the file `.env.<stage>`; the default is `.env.dev`. `--env-url` works without `--stage`.
-- An environment whose URL is also in another `.env.<stage>` file is refused, whatever the stages. Only `.env.uat` and `.env.prod` were checked before.
+- An environment whose URL is also in another `.env.<stage>` file is refused as soon as the target declares a stage, whatever the stages. Only `.env.uat` and `.env.prod` were checked before.
 - **Data doesn't change**: the stage is always asked for, and the URL is typed outside dev.
 - `.env.<stage>` may hold an `ENVIRONMENT_ID`, and the repo a `solutions.yaml`. Both are for agents and pipelines; the command reads neither. See the [README](../README.md#environments-and-solutions).
 
