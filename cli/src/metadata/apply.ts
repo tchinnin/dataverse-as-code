@@ -4,15 +4,15 @@ import { SOLUTION_HEADER, odataText } from '../core/api.ts';
 import { OperationError } from '../core/errors.ts';
 import type { Json } from '../core/json.ts';
 import {
-  elements, entries, get, has, isDict, item, lower, setItem, sortText, str, toFloat, toInt, truthy,
+  elements, entries, equal, get, has, isDict, item, lower, setItem, sortText, str, toFloat, toInt, truthy,
 } from '../core/python.ts';
 import type { Dict, Value } from '../core/python.ts';
-import { cascadeApiKey, cascadeToApi, cascadeValueToApi, expandCascade } from './cascade.ts';
+import { cascadeApiKey, cascadeToApi, cascadeValueToApi } from './cascade.ts';
 import type { Action } from './diff.ts';
 import { normaliseFormula } from './formula.ts';
 import {
-  BOOL_LABELS, STRING_TYPES, desiredColumn, effectiveType, localized, modelLanguages, modelLcid, requiredLevel,
-  solutionName,
+  BOOL_LABELS, COMPONENT, STRING_TYPES, desiredColumn, effectiveType, isExisting, localized, lookupTargets, modelLanguages, modelLcid,
+  prefixes, relatedTables, requiredLevel, solutionName,
 } from './model.ts';
 import type { Model } from './model.ts';
 import { SOURCE_FORMULA } from './server.ts';
@@ -70,6 +70,7 @@ function setProperty(body: Dict, name: string, value: Value): void {
   body.set(name, new Map(truthy(current) ? (current as Dict) : []).set('Value', value));
 }
 
+const MANY_TO_MANY = `${CRM}.ManyToManyRelationshipMetadata`;
 const tablePath = (table: string): string => `EntityDefinitions(LogicalName=${odataText(table.toLowerCase())})`;
 
 export type ApplyApi = Pick<Api, 'request' | 'requestId' | 'get' | 'getOrNull' | 'sleep'>;
@@ -81,8 +82,12 @@ export class Applier {
   private readonly lcid: number;
   private readonly languages: number[];
   private readonly solution: string;
+  private readonly prefix: string;
+  private readonly relationships: Map<string, [string, Value]>;
   readonly touchedTables = new Set<string>();
   readonly touchedChoices = new Set<string>();
+  /** Whether the changes made so far were published before the first delete. */
+  private publishedForDeletes = false;
   /** Ids of the Choices created in this run, by lowercase name. */
   private readonly createdChoices = new Map<string, string>();
 
@@ -90,9 +95,11 @@ export class Applier {
     this.api = api;
     this.choices = new Map([...model.choices].map(([name, spec]) => [lower(name), [str(name), spec]]));
     this.tables = new Map(model.tables.map((t) => [lower(item(t, 'key')), t]));
+    this.relationships = new Map([...model.relationships ?? []].map(([name, spec]) => [lower(name), [str(name), spec]]));
     this.lcid = modelLcid(model.meta);
     this.languages = modelLanguages(model.meta);
     this.solution = solutionName(model.meta);
+    [this.prefix] = prefixes(model.meta);
   }
 
   // -- requests -------------------------------------------------------------
@@ -112,10 +119,11 @@ export class Applier {
     });
   }
 
-  private addComponent(id: string, type: number): Promise<void> {
+  /** `alone`: a table without what it holds (its other columns, forms, views…). */
+  private addComponent(id: string, type: number, alone = false): Promise<void> {
     return this.call('AddSolutionComponent', {
       ComponentId: id, ComponentType: type, SolutionUniqueName: this.solution, AddRequiredComponents: false,
-      DoNotIncludeSubcomponents: false,
+      DoNotIncludeSubcomponents: alone,
     });
   }
 
@@ -199,8 +207,14 @@ export class Applier {
       p.DateTimeBehavior = { Value: translate(BEHAVIOR_TO_API, behavior) };
       p.ImeMode = 'Inactive';
     } else if (type === 'choice' || type === 'multichoice') {
-      // The global Choice is bound by MetadataId.
-      p['GlobalOptionSet@odata.bind'] = `GlobalOptionSetDefinitions(${await this.choiceId(str(item(col, 'choice')))})`;
+      if (has(col, 'options')) {
+        p.OptionSet = {
+          '@odata.type': `${CRM}.OptionSetMetadata`, OptionSetType: 'Picklist', IsGlobal: false, Options: this.options(item(col, 'options')),
+        };
+      } else {
+        // The global Choice is bound by MetadataId.
+        p['GlobalOptionSet@odata.bind'] = `GlobalOptionSetDefinitions(${await this.choiceId(str(item(col, 'choice')))})`;
+      }
       if (type === 'choice' && get(col, 'default') !== null) p.DefaultFormValue = toInt(get(col, 'default'));
     } else if (type === 'file' || type === 'image') {
       if (has(col, 'max_size_kb')) p.MaxSizeInKB = get(col, 'max_size_kb');
@@ -226,6 +240,31 @@ export class Applier {
   }
 
   // -- Choices --------------------------------------------------------------
+  private options(options: Value): Body[] {
+    return elements(options).map((o) => ({
+      Value: item(o, 'value'),
+      Label: this.label(item(o, 'label')),
+      Color: truthy(get(o, 'color')) ? get(o, 'color') : undefined,
+    }));
+  }
+
+  /** What holds the option: a global Choice, or the column of a local one (statuscode included). */
+  private optionOwner(a: Action): { fields: Body; options: () => Value; touch: () => void } {
+    const { choice } = a;
+    if (choice !== undefined) {
+      return {
+        fields: { OptionSetName: choice.toLowerCase() }, options: () => item(this.choice(choice)[1], 'options'),
+        touch: () => this.touchedChoices.add(choice),
+      };
+    }
+    const table = a.table ?? '';
+    return {
+      fields: { EntityLogicalName: table.toLowerCase(), AttributeLogicalName: (a.column ?? 'statuscode').toLowerCase() },
+      options: () => (a.column === undefined ? get(this.table(table), 'status_reasons') : item(this.column(table, a.column), 'options')),
+      touch: () => this.touchedTables.add(table.toLowerCase()),
+    };
+  }
+
   private async createChoice(a: Action): Promise<void> {
     const [name, spec] = this.choice(a.name);
     // The solution header attaches the new Choice to the solution. The id of the response is
@@ -240,11 +279,7 @@ export class Applier {
         IsGlobal: true,
         DisplayName: this.label(item(spec, 'label')),
         Description: this.label(get(spec, 'description', item(spec, 'label'))),
-        Options: elements(item(spec, 'options')).map((o) => ({
-          Value: item(o, 'value'),
-          Label: this.label(item(o, 'label')),
-          Color: truthy(get(o, 'color')) ? get(o, 'color') : undefined,
-        })),
+        Options: this.options(item(spec, 'options')),
       },
       { headers: { [SOLUTION_HEADER]: this.solution } },
     );
@@ -265,22 +300,27 @@ export class Applier {
     this.touchedChoices.add(name);
   }
 
+  /** Creates an option of a Choice, or a status reason, which belongs to a status. */
   private async createOption(a: Action): Promise<void> {
-    const choice = a.choice ?? '';
-    await this.call('InsertOptionValue', {
-      OptionSetName: choice.toLowerCase(), Value: a.value, Label: this.label(a.label ?? null),
+    const { fields, touch } = this.optionOwner(a);
+    const status = a.kind === 'status';
+    await this.call(status ? 'InsertStatusValue' : 'InsertOptionValue', {
+      ...fields, Value: a.value, Label: this.label(a.label ?? null), Color: a.color, ...(status ? { StateCode: a.state } : {}),
       SolutionUniqueName: this.solution,
     });
-    this.touchedChoices.add(choice);
+    touch();
   }
 
   private async updateOption(a: Action): Promise<void> {
-    const choice = a.choice ?? '';
+    const { fields, options, touch } = this.optionOwner(a);
+    // The label is always sent: the action replaces what it is given.
+    const option = elements(options()).find((o) => equal(item(o, 'value'), a.value));
+    const color = newValue(a, 'color');
     await this.call('UpdateOptionValue', {
-      OptionSetName: choice.toLowerCase(), Value: a.value, Label: this.label(newValue(a, 'label')), MergeLabels: true,
-      SolutionUniqueName: this.solution,
+      ...fields, Value: a.value, Label: this.label(a.changes?.label ? newValue(a, 'label') : get(option, 'label')),
+      Color: truthy(color) ? color : undefined, MergeLabels: true, SolutionUniqueName: this.solution,
     });
-    this.touchedChoices.add(choice);
+    touch();
   }
 
   // -- tables ---------------------------------------------------------------
@@ -327,7 +367,7 @@ export class Applier {
     const key = str(item(t, 'key'));
     if (a.solution_component) {
       const row = await this.api.get(`${tablePath(key)}?$select=MetadataId`);
-      return this.addComponent(str(item(row, 'MetadataId')), a.solution_component);
+      return this.addComponent(str(item(row, 'MetadataId')), a.solution_component, isExisting(t));
     }
     const body = (await this.api.get(tablePath(key))) as Dict;
     const changes = a.changes ?? {};
@@ -349,6 +389,19 @@ export class Applier {
       await this.updateColumn({ ...a, type: 'image', changes: { primary_image: [false, true] } });
     }
     this.touchedTables.add(table.toLowerCase());
+  }
+
+  /** Adds a column to the solution, with the relationships of a lookup. */
+  private async addColumn(a: Action): Promise<void> {
+    const table = a.table ?? '';
+    const name = a.name.toLowerCase();
+    const row = await this.api.get(`${tablePath(table)}/Attributes(LogicalName=${odataText(name)})?$select=MetadataId`);
+    await this.addComponent(str(item(row, 'MetadataId')), COMPONENT.column);
+    if (a.kind !== 'lookup') return;
+    const found = await this.api.get(
+      `${tablePath(table)}/ManyToOneRelationships?$select=MetadataId&$filter=ReferencingAttribute eq ${odataText(name)}`,
+    );
+    for (const r of elements(get(found, 'value'))) await this.addComponent(str(item(r, 'MetadataId')), COMPONENT.relationship);
   }
 
   private async updateColumn(a: Action): Promise<void> {
@@ -437,24 +490,58 @@ export class Applier {
   }
 
   // -- lookups and keys -----------------------------------------------------
-  private async createLookup(a: Action): Promise<void> {
-    const table = a.table ?? '';
-    const spec = this.column(table, a.name);
+  /** Deterministic, always publisher-prefixed. `target`: for one of the relationships of a polymorphic lookup. */
+  private relationshipName(table: string, column: string, target?: string): string {
+    const owned = table.toLowerCase().startsWith(`${this.prefix}_`) ? table : `${this.prefix}_${table}`;
+    return [owned, column.slice(column.indexOf('_') + 1), ...(target === undefined ? [] : [target])].join('_');
+  }
+
+  private relationship(table: string, column: string, target: string, cascade: Dict, several: boolean): Body {
+    return {
+      '@odata.type': `${CRM}.OneToManyRelationshipMetadata`,
+      SchemaName: this.relationshipName(table, column, several ? target : undefined),
+      ReferencedEntity: target,
+      ReferencingEntity: table.toLowerCase(),
+      CascadeConfiguration: cascadeToApi(cascade),
+    };
+  }
+
+  private lookupPayload(name: string, spec: Value): Body {
     const lookup: Body = {
       '@odata.type': `${CRM}.LookupAttributeMetadata`,
-      SchemaName: a.name,
+      SchemaName: name,
       DisplayName: this.label(item(spec, 'label')),
       RequiredLevel: { Value: translate(REQUIRED_TO_API, requiredLevel(spec)) },
     };
     this.describe(lookup, spec);
+    return lookup;
+  }
+
+  private async createLookup(a: Action): Promise<void> {
+    const table = a.table ?? '';
+    const spec = this.column(table, a.name);
+    const targets = [...lookupTargets(spec)];
+    const relationships = targets.map(([target, cascade]) => this.relationship(table, a.name, target, cascade, targets.length > 1));
+    const lookup = this.lookupPayload(a.name, spec);
+    if (relationships.length > 1) {
+      await this.call('CreatePolymorphicLookupAttribute', {
+        OneToManyRelationships: relationships,
+        Lookup: { ...lookup, '@odata.type': `${CRM}.ComplexLookupAttributeMetadata`, AttributeType: 'Lookup', AttributeTypeName: { Value: 'LookupType' } },
+        SolutionUniqueName: this.solution,
+      });
+    } else await this.post('RelationshipDefinitions', { ...relationships[0], Lookup: lookup });
+    this.touchedTables.add(table.toLowerCase());
+  }
+
+  /** One more target for a polymorphic lookup: a relationship whose column already exists. */
+  private async createTarget(a: Action): Promise<void> {
+    const table = a.table ?? '';
+    const spec = this.column(table, a.name);
+    const target = a.target ?? '';
+    const cascade = lookupTargets(spec).get(target);
+    if (!cascade) throw new OperationError(`target ${target} of ${table}.${a.name} is not in the model`);
     await this.post('RelationshipDefinitions', {
-      '@odata.type': `${CRM}.OneToManyRelationshipMetadata`,
-      // Deterministic, always publisher-prefixed.
-      SchemaName: `${table}_${a.name.slice(a.name.indexOf('_') + 1)}`,
-      ReferencedEntity: lower(item(spec, 'target')),
-      ReferencingEntity: table.toLowerCase(),
-      CascadeConfiguration: cascadeToApi(expandCascade(item(spec, 'cascade'))),
-      Lookup: lookup,
+      ...this.relationship(table, a.name, target, cascade, true), Lookup: this.lookupPayload(a.name, spec),
     });
     this.touchedTables.add(table.toLowerCase());
   }
@@ -478,6 +565,42 @@ export class Applier {
     this.touchedTables.add(table.toLowerCase());
   }
 
+  // -- many-to-many relationships -------------------------------------------
+  private async createManyToMany(a: Action): Promise<void> {
+    const [name, spec] = this.manyToMany(a.name);
+    const [first = '', second = ''] = relatedTables(spec);
+    // The related menu of the forms belongs to the forms: its default, never changed afterwards.
+    const menu = { Behavior: 'UseCollectionName', Group: 'Details', Order: 10000 };
+    await this.post('RelationshipDefinitions', {
+      '@odata.type': MANY_TO_MANY,
+      SchemaName: name,
+      Entity1LogicalName: first,
+      Entity2LogicalName: second,
+      IntersectEntityName: lower(get(spec, 'intersect', name)),
+      IsValidForAdvancedFind: truthy(get(spec, 'searchable', true)),
+      Entity1AssociatedMenuConfiguration: menu,
+      Entity2AssociatedMenuConfiguration: menu,
+    });
+    this.touchedTables.add(first).add(second);
+  }
+
+  private async updateManyToMany(a: Action): Promise<void> {
+    const [name, spec] = this.manyToMany(a.name);
+    const body = (await this.api.get(`RelationshipDefinitions(SchemaName=${odataText(a.name)})/${MANY_TO_MANY}`)) as Dict;
+    const id = str(item(body, 'MetadataId'));
+    if (a.solution_component) return this.addComponent(id, a.solution_component);
+    if (!a.changes?.searchable) throw new OperationError(`relationship ${name}: nothing to update`);
+    body.set('@odata.type', MANY_TO_MANY).set('IsValidForAdvancedFind', newValue(a, 'searchable'));
+    await this.put(`RelationshipDefinitions(${id})`, body);
+    for (const table of relatedTables(spec)) this.touchedTables.add(table);
+  }
+
+  private manyToMany(name: string): [string, Value] {
+    const found = this.relationships.get(name.toLowerCase());
+    if (!found) throw new OperationError(`relationship ${name} is not in the model`);
+    return found;
+  }
+
   /** Dataverse builds the index of the key asynchronously. */
   private async createKey(a: Action): Promise<void> {
     const table = a.table ?? '';
@@ -496,13 +619,48 @@ export class Applier {
     return toDict(this.label(value));
   }
 
+  // -- deletes --------------------------------------------------------------
+  private async delete(a: Action): Promise<void> {
+    // A formula that no longer reads a column still uses it until it is published.
+    if (!this.publishedForDeletes && a.kind !== 'key') {
+      this.publishedForDeletes = true;
+      await this.publish();
+    }
+    const table = (a.table ?? '').toLowerCase();
+    if (a.kind === 'option' || a.kind === 'status') {
+      const { fields, touch } = this.optionOwner(a);
+      await this.call('DeleteOptionValue', { ...fields, Value: a.value, SolutionUniqueName: this.solution });
+      touch();
+      return;
+    }
+    if (!a.id) throw new OperationError(`${a.kind} ${a.name}: its id is not known`);
+    await this.api.request('DELETE', Applier.address(a, a.id, tablePath(table)));
+    if (a.kind === 'table') this.touchedTables.delete(a.name.toLowerCase());
+    else if (table) this.touchedTables.add(table);
+  }
+
+  private static address({ kind, relationship_id: relationship }: Action, id: string, table: string): string {
+    switch (kind) {
+      case 'table': return `EntityDefinitions(${id})`;
+      case 'choice': return `GlobalOptionSetDefinitions(${id})`;
+      case 'target': case 'n:n': return `RelationshipDefinitions(${id})`;
+      case 'key': return `${table}/Keys(${id})`;
+      // The relationship of a lookup takes its column with it.
+      default: return relationship === undefined ? `${table}/Attributes(${id})` : `RelationshipDefinitions(${relationship})`;
+    }
+  }
+
   // -- entry points ---------------------------------------------------------
   async run(a: Action): Promise<void> {
+    if (a.solution_component === COMPONENT.column) return this.addColumn(a);
+    if (a.op === 'delete') return this.delete(a);
     switch (`${a.op} ${a.kind}` as const) {
       case 'create choice': return this.createChoice(a);
       case 'update choice': return this.updateChoice(a);
       case 'create option': return this.createOption(a);
       case 'update option': return this.updateOption(a);
+      case 'create status': return this.createOption(a);
+      case 'update status': return this.updateOption(a);
       case 'create table': return this.createTable(a);
       case 'update table': return this.updateTable(a);
       case 'create column': return this.createColumn(a);
@@ -511,6 +669,10 @@ export class Applier {
       case 'update formula': return this.updateFormula(a);
       case 'create lookup': return this.createLookup(a);
       case 'update lookup': return this.updateLookup(a);
+      case 'create target': return this.createTarget(a);
+      case 'update target': throw new OperationError('a target cannot be updated');
+      case 'create n:n': return this.createManyToMany(a);
+      case 'update n:n': return this.updateManyToMany(a);
       case 'create key': return this.createKey(a);
       case 'update key': throw new OperationError('an alternate key cannot be updated');
     }

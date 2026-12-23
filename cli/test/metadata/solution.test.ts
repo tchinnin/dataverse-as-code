@@ -195,16 +195,15 @@ describe('dvac-metadata-solution TestSkipped', () => {
     addAttribute(
       attribute(
         'prfx_Local', 'picklist', 'Local',
-        '<optionset Name="prfx_local"><OptionSetType>picklist</OptionSetType></optionset>',
+        '<optionset Name="prfx_local"><OptionSetType>picklist</OptionSetType></optionset>', // no option
       ),
     );
     addAttribute(attribute('prfx_Total', 'decimal', 'Total', '<SourceType>2</SourceType>'));
     const { code, out } = await importInto();
     assert.equal(code, 0, out);
     includes(out, "prfx_crm_Order.prfx_Memo: text column with format 'textarea'");
-    includes(out, 'prfx_crm_Order.prfx_Local: local choice');
+    includes(out, 'prfx_crm_Order.prfx_Local: choice column without any option');
     includes(out, 'prfx_crm_Order.prfx_Total: rollup column');
-    includes(out, 'table Account: not prefixed with the publisher prefix');
   });
 
   test('test_polymorphic_lookup', async () => {
@@ -214,10 +213,13 @@ describe('dvac-metadata-solution TestSkipped', () => {
         '<EntityRelationshipType>OneToMany</EntityRelationshipType>' +
         '<ReferencingEntityName>prfx_crm_Order</ReferencingEntityName>' +
         '<ReferencedEntityName>Account</ReferencedEntityName>' +
-        '<ReferencingAttributeName>prfx_CustomerId</ReferencingAttributeName>' +
+        '<ReferencingAttributeName>prfx_CustomerId</ReferencingAttributeName><CascadeDelete>RemoveLink</CascadeDelete>' +
         '</EntityRelationship></EntityRelationships>',
     );
-    includes((await importInto()).out, 'prfx_crm_Order.prfx_CustomerId: lookup with 2 targets (polymorphic)');
+    assert.equal((await importInto(['--write'])).code, 0);
+    assert.deepEqual(get(get(columnsOf(ORDER), 'prfx_CustomerId'), 'target'), [
+      'account', dict({ table: 'prfx_crm_Customer', cascade: 'restrict' }),
+    ]);
   });
 });
 
@@ -287,7 +289,6 @@ describe('dvac-metadata-solution TestCompare', () => {
     excludes(out, 'NEXT');
     // Values the solution holds that the sample leaves unmanaged are informational.
     includes(out, '· prfx_crm_Order.prfx_OrderNumber.max_length = 100');
-    includes(out, '! table Account: not prefixed with the publisher prefix');
     assert.deepEqual(snapshot(), before, 'compare writes nothing');
   });
 
@@ -312,9 +313,12 @@ describe('dvac-metadata-solution TestCompare', () => {
   test('test_table_only_on_one_side', async () => {
     withSamples();
     fs.unlinkSync(path.join(model, CUSTOMER));
+    fs.unlinkSync(path.join(model, 'relationships.dv.metadata.yaml'));
     editFile(model, ORDER, '    target: prfx_crm_Customer', '    target: account');
+    editFile(model, ORDER, 'target: [Account, prfx_crm_Customer]', 'target: [Account, Contact]');
     const { out } = await compare();
     includes(out, '+ table prfx_crm_customer');
+    includes(out, 'prfx_crm_Order_Account');
     includes(out, "~ prfx_crm_Order.prfx_CustomerId.target: model='account'  solution='prfx_crm_customer'");
   });
 

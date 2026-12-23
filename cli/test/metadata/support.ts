@@ -1,8 +1,8 @@
 import { json } from '../support.ts';
 import { SAMPLES } from '../support.ts';
-import { sortText, deepCopy, elements, entries, get, item, lower, str, truthy } from '../../src/core/python.ts';
+import { sortText, deepCopy, elements, entries, get, has, item, lower, str, truthy } from '../../src/core/python.ts';
 import type { Dict, Value } from '../../src/core/python.ts';
-import { desiredColumn, loadModel } from '../../src/metadata/model.ts';
+import { desiredColumn, loadModel, relatedTables, stateCode } from '../../src/metadata/model.ts';
 import type { Model } from '../../src/metadata/model.ts';
 import type { ServerState, ServerTable } from '../../src/metadata/server.ts';
 
@@ -18,11 +18,23 @@ export const columnOf = (model: Model, name: string): Dict => item(columnsOf(mod
 
 export const label = (text: string, lcid = 1033): Dict => new Map([[lcid, text]]);
 
+const optionState = (options: Value): { options: Dict; colors: Dict } => ({
+  options: new Map(elements(options).map((o) => [item(o, 'value'), get(o, 'label')])),
+  colors: new Map(elements(options).map((o) => [item(o, 'value'), get(o, 'color')])),
+});
+
 /** Server state identical to the model (what a read would return after an apply). */
 export function mirrorServer(model: Model): ServerState {
   const state: ServerState = {
-    components: new Set(), choices: new Map(), tables: new Map(), scopeChoices: [], scopeTables: [],
+    components: new Set(), choices: new Map(), tables: new Map(), relationships: new Map(), scopeChoices: [], scopeTables: [],
   };
+  for (const [key, spec] of model.relationships ?? []) {
+    const name = str(key);
+    state.components.add(`n-${name}`.toLowerCase());
+    state.relationships.set(name.toLowerCase(), {
+      name, id: `n-${name}`, tables: relatedTables(spec), intersect: lower(get(spec, 'intersect', name)), searchable: truthy(get(spec, 'searchable', true)),
+    });
+  }
   for (const [key, spec] of model.choices) {
     const name = str(key);
     state.components.add(`c-${name}`.toLowerCase());
@@ -31,7 +43,7 @@ export function mirrorServer(model: Model): ServerState {
       metadataId: `c-${name}`,
       label: get(spec, 'label'),
       description: get(spec, 'description', ''),
-      options: new Map(elements(get(spec, 'options')).map((o) => [item(o, 'value'), get(o, 'label')])),
+      ...optionState(get(spec, 'options')),
     });
   }
   for (const table of model.tables) {
@@ -41,7 +53,10 @@ export function mirrorServer(model: Model): ServerState {
     for (const [name, spec] of entries(get(table, 'columns'))) {
       const have = new Map<Value, Value>([['description', ''], ['auditing', true], ['searchable', true]]);
       for (const [field, value] of desiredColumn(spec)) have.set(field, deepCopy(value));
-      if (have.get('type') === 'lookup') have.set('relationship', `${key}_${str(name)}`);
+      if (have.get('type') === 'lookup') {
+        have.set('relationships', new Map([...item(have, 'targets') as Dict].map(([target]) => [target, `${key}_${str(name)}`])));
+      }
+      for (const [field, value] of Object.entries(optionState(get(spec, 'options')))) if (has(spec, 'options')) have.set(field, value);
       columns.set(lower(name), have);
       if (truthy(get(spec, 'primary'))) primary = lower(name);
     }
@@ -58,6 +73,9 @@ export function mirrorServer(model: Model): ServerState {
       primary,
       columns,
       unmanagedColumns: [],
+      statuses: new Map(elements(get(table, 'status_reasons')).map((r) => [Number(item(r, 'value')), {
+        label: get(r, 'label'), color: get(r, 'color'), state: stateCode(item(r, 'state')),
+      }])),
       keys: new Map(
         elements(get(table, 'keys')).map((k) => [lower(item(k, 'schema_name')), sortText(elements(item(k, 'columns')).map(lower))]),
       ),

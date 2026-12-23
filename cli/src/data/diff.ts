@@ -3,7 +3,7 @@ import { equal, get, item, lower, sortText, str, truthy } from '../core/python.t
 import type { Dict, Value } from '../core/python.ts';
 import { formatValue, keyToken, referenceId, referenceLabel, referenceOf, references, rowLabel, usesKeyOf } from './model.ts';
 import type { Model, Reference, Row, TableSpec, Tables } from './model.ts';
-import { BYPASS_PRIVILEGE, isLookup, keyAddress, serverKey, serverValue, skipsCustomLogic, typedToken } from './server.ts';
+import { BYPASS_PRIVILEGE, isLookup, keyValues, serverKey, serverValue, skipsCustomLogic, typedToken } from './server.ts';
 import type { BypassedLogic, Cascade, Column, ServerState, TableInfo, TableState } from './server.ts';
 import { encode, isWritable, sameValue, valueError } from './values.ts';
 
@@ -12,11 +12,17 @@ type Changes = Record<string, [string, string]>;
 type Target = { table: string; set: string; row: string };
 type Written = Target & {
   body: Record<string, Value>;
-  /** Navigation property → address of a row this plan creates, set once every row exists. */
-  links: Record<string, string>;
+  /** Navigation property → row this plan creates, set once every row exists. */
+  links: Links;
 };
+/** A row that has no id yet: its entity set, and `<table>[<row>]`. */
+type Links = Record<string, { set: string; row: string }>;
 
-export type CreateRow = { op: 'create' } & Written & { display: Record<string, string> };
+export type CreateRow = { op: 'create' } & Written & {
+  /** Links of the key: the rows they point to are created before, and the row is never written without its key. */
+  key_links?: Links;
+  display: Record<string, string>;
+};
 export type UpdateRow = { op: 'update' } & Written & {
   id: string;
   changes: Changes;
@@ -44,7 +50,11 @@ const TARGET = '@Microsoft.Dynamics.CRM.lookuplogicalname';
 /** A value that can't be applied. */
 class Refusal extends Error {}
 
-/** Referenced tables first. In a cycle, the order doesn't matter: links are set after every create. */
+/** Tables that the key of a table points to. */
+const keyTargets = (spec: TableSpec): string[] =>
+  sortText(new Set(references(spec).filter(([column]) => spec.key.includes(column)).map(([, { table }]) => table)));
+
+/** Referenced tables first. In a cycle, only the keys decide: the other links are set after every create. */
 export function tableOrder(tables: Tables): string[] {
   const order = new Set<string>();
   const entered = new Set<string>();
@@ -56,7 +66,17 @@ export function tableOrder(tables: Tables): string[] {
     order.add(name);
   };
   for (const name of sortText(tables.keys())) visit(name);
-  return [...order];
+  const placed = new Set<string>();
+  const started = new Set<string>();
+  const place = (name: string): void => {
+    const spec = tables.get(name);
+    if (!spec || started.has(name)) return;
+    started.add(name);
+    for (const target of keyTargets(spec)) place(target);
+    placed.add(name);
+  };
+  for (const name of order) place(name);
+  return [...placed];
 }
 
 /** What a reference writes. */
@@ -64,7 +84,9 @@ interface Binding {
   navigation: string;
   /** null: a row this plan creates. */
   id: string | null;
-  path: string;
+  set: string;
+  /** `<table>[<row>]` of a row this plan creates. */
+  row: string;
   shown: string;
 }
 
@@ -74,13 +96,16 @@ class TableDiff {
   private readonly info: TableInfo;
   private readonly model: Model;
   private readonly server: ServerState;
+  /** Tables whose rows are created before the rows of this one. */
+  private readonly before: readonly string[];
   readonly blocked: Blocked[] = [];
 
-  constructor(spec: TableSpec, info: TableInfo, model: Model, server: ServerState) {
+  constructor(spec: TableSpec, info: TableInfo, model: Model, server: ServerState, before: readonly string[]) {
     this.spec = spec;
     this.info = info;
     this.model = model;
     this.server = server;
+    this.before = before;
   }
 
   /** What has to be written for a row, null when the environment already holds it. */
@@ -89,6 +114,7 @@ class TableDiff {
       table: this.info.logical, set: this.info.set, row: rowLabel(row, this.spec.key), body: {}, links: {},
     };
     const display: Record<string, string> = {};
+    const keyLinks: Links = {};
     const changes: Changes = {};
     const unset: string[] = [];
     for (const [name, value] of row) {
@@ -104,13 +130,13 @@ class TableDiff {
         }
         display[name] = change.after;
         Object.assign(written.body, change.body);
-        Object.assign(written.links, change.links);
+        Object.assign(this.spec.key.includes(name) ? keyLinks : written.links, change.links);
       } catch (error) {
         if (!(error instanceof Refusal)) throw error;
         this.blocked.push({ table: this.info.logical, row: written.row, field: name, reason: error.message });
       }
     }
-    if (!existing) return { op: 'create', ...written, display };
+    if (!existing) return { op: 'create', ...written, ...(Object.keys(keyLinks).length ? { key_links: keyLinks } : {}), display };
     if (!Object.keys(changes).length) return null;
     return { op: 'update', ...written, id: str(item(existing, this.info.pk)), changes, unset };
   }
@@ -118,7 +144,7 @@ class TableDiff {
   /** What a value changes in a column, null when nothing. */
   private change(
     name: string, column: Column, value: Value, existing: Dict | undefined,
-  ): { before: string; after: string; body?: Record<string, Value>; links?: Record<string, string>; unset?: string } | null {
+  ): { before: string; after: string; body?: Record<string, Value>; links?: Links; unset?: string } | null {
     const { type } = column;
     const reference = referenceOf(value);
     const held = existing ? serverValue(this.info, existing, name) : null;
@@ -134,12 +160,16 @@ class TableDiff {
     };
     if (reference) {
       if (!isLookup(type)) throw new Refusal(`a reference needs a lookup column — ${name} is a ${type}`);
-      const { navigation, id, path, shown } = this.bind(name, type, reference);
+      const { navigation, id, set, row, shown } = this.bind(name, type, reference);
       const heldId = truthy(held) ? lower(held) : null;
-      if (existing && id !== null && id === heldId) return null;
+      if (existing && id !== null && lower(id) === heldId) return null;
       checkAllowed();
       const change = { before: heldName(heldId), after: shown };
-      return id === null ? { ...change, links: { [navigation]: path } } : { ...change, body: { [`${navigation}@odata.bind`]: path } };
+      if (id !== null) return { ...change, body: { [`${navigation}@odata.bind`]: `/${set}(${id})` } };
+      if (this.spec.key.includes(name) && !this.before.includes(reference.table)) {
+        throw new Refusal(`${shown} must exist before this row, whose key points to it — create it with a first plan, without this row`);
+      }
+      return { ...change, links: { [navigation]: { set, row } } };
     }
     if (isLookup(type)) {
       if (value !== null) throw new Refusal(`${name} is a lookup — it takes a reference {ref: <table>, key: {…}} or null`);
@@ -172,10 +202,13 @@ class TableDiff {
     if ('error' in found) throw new Refusal(found.error);
     const shown = referenceLabel(reference);
     const target = this.server.infos.get(table);
-    if (target && found.id !== null) return { navigation, id: found.id.toLowerCase(), path: `/${target.set}(${found.id})`, shown };
+    if (target && found.id !== null) return { navigation, id: found.id, set: target.set, row: '', shown };
     const spec = this.model.tables.get(table);
-    if (target && by === 'key' && spec && usesKeyOf(reference, spec) && spec.rows.has(keyToken(values, spec.key))) {
-      return { navigation, id: null, path: `/${target.set}(${keyAddress(target, values)})`, shown: `${shown} (created by this plan)` };
+    const created = by === 'key' && spec && usesKeyOf(reference, spec) ? spec.rows.get(keyToken(values, spec.key)) : undefined;
+    if (target && spec && created) {
+      return {
+        navigation, id: null, set: target.set, row: `${table}[${rowLabel(created, spec.key)}]`, shown: `${shown} (created by this plan)`,
+      };
     }
     throw new Refusal(`referenced row ${shown} not found`);
   }
@@ -195,7 +228,9 @@ function removals(spec: TableSpec, info: TableInfo, { filtered, states, cascade 
   return (filtered ?? []).flatMap((existing): Action[] => {
     const id = str(item(existing, info.pk));
     if (kept.has(id)) return [];
-    const target = { table: info.logical, set: info.set, row: rowLabel(serverKey(info, existing, spec.key), spec.key), id };
+    // A lookup shows the name of its row.
+    const shown = new Map([...serverKey(info, existing, spec.key)].map(([c, v]) => [c, get(existing, `_${c}_value${FORMATTED}`) ?? v]));
+    const target = { table: info.logical, set: info.set, row: rowLabel(shown, spec.key), id };
     if (spec.deletion !== 'deactivate') return [{ op: 'delete', ...target, cascade }];
     if (!states || !equal(get(existing, 'statecode'), states.active[0])) return [];
     return [{ op: 'deactivate', ...target, body: { statecode: states.inactive[0], statuscode: states.inactive[1] } }];
@@ -213,11 +248,21 @@ export function diff(model: Model, server: ServerState): DataDiff {
       continue;
     }
     const actions: Action[] = [];
-    const rows = new TableDiff(spec, info, model, server);
+    const rows = new TableDiff(spec, info, model, server, order.slice(0, order.indexOf(name)));
     const owned = table.filtered && new Set(table.filtered.map((r) => str(item(r, info.pk))));
     const kept = new Set<string>();
+    /** Label of each row by its key on the server: two references can find the same row. */
+    const labels = new Map<string, string>();
     for (const row of spec.rows.values()) {
-      const existing = table.rows.get(typedToken(info, row, spec.key));
+      const values = keyValues(row, spec.key, server.references);
+      const token = values && typedToken(info, values, spec.key);
+      const twin = token === null ? undefined : labels.get(token);
+      if (token !== null) labels.set(token, twin ?? rowLabel(row, spec.key));
+      if (twin !== undefined) {
+        result.blocked.push({ table: name, row: rowLabel(row, spec.key), field: spec.key.join(', '), reason: `the same row as ${twin}` });
+        continue;
+      }
+      const existing = token === null ? undefined : table.rows.get(token);
       if (existing) {
         const id = str(item(existing, info.pk));
         const label = rowLabel(row, spec.key);

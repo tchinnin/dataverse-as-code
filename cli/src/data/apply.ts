@@ -178,15 +178,23 @@ export class Applier {
   }
 
   /** What an operation writes in a row. */
-  private static bodyOf(op: Operation, a: Action): Record<string, Value> {
-    if (op === 'link' && 'links' in a) {
-      return Object.fromEntries(Object.entries(a.links).map(([navigation, path]) => [`${navigation}@odata.bind`, path]));
-    }
+  private bodyOf(op: Operation, a: Action): Record<string, Value> {
+    if (op === 'link' && 'links' in a) return this.binds(a.links);
+    if (a.op === 'create') return { ...a.body, ...this.binds(a.key_links ?? {}) };
     return 'body' in a ? a.body : {};
   }
 
+  /** Links to the rows this apply created. */
+  private binds(links: CreateRow['links']): Record<string, Value> {
+    return Object.fromEntries(Object.entries(links).map(([navigation, { set, row }]) => {
+      const id = this.created.get(row);
+      if (id === undefined) throw new PyError('KeyError', repr(row));
+      return [`${navigation}@odata.bind`, `/${set}(${id})`];
+    }));
+  }
+
   private async write(op: Operation, a: Action): Promise<void> {
-    const body = Applier.bodyOf(op, a);
+    const body = this.bodyOf(op, a);
     if (op === 'create') {
       const id = await this.api.requestId('POST', a.set, body, this.options(a));
       this.created.set(rowId(a), id ?? 'None');
@@ -284,7 +292,7 @@ export class Applier {
     if (!first) return;
     const { pk } = await this.tableOf(table);
     const targets = actions.map((a) => ({
-      '@odata.type': `Microsoft.Dynamics.CRM.${table}`, ...(op === 'create' ? {} : { [pk]: this.idOf(a) }), ...Applier.bodyOf(op, a),
+      '@odata.type': `Microsoft.Dynamics.CRM.${table}`, ...(op === 'create' ? {} : { [pk]: this.idOf(a) }), ...this.bodyOf(op, a),
     }));
     let answer: Value;
     try {

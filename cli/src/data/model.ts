@@ -98,8 +98,9 @@ export const keyColumns = (value: Value): string[] =>
 
 export const lowerKeys = (values: Value): Row => new Map(entries(values).map(([k, v]) => [str(k).toLowerCase(), v]));
 
-/** Alternate keys compare text without case; 5 and 5.0 are the same number. */
+/** Alternate keys compare text without case; 5 and 5.0 are the same number. A reference compares what it asks. */
 function tokenValue(v: Value): Value {
+  if (isDict(v)) return new Map([...v].map(([k, held]) => [k, tokenValue(held)]));
   if (typeof v === 'string') return v.toLowerCase();
   return v instanceof PyFloat && Number.isInteger(v.value) ? toInt(v) : v;
 }
@@ -111,7 +112,11 @@ export const keyToken = (values: Row, columns: readonly string[]): string =>
 export const formatValue = (v: Value): string => (typeof v === 'string' ? `"${v}"` : dumps(v));
 
 export const rowLabel = (values: Row, columns: readonly string[]): string =>
-  columns.map((c) => `${c}=${formatValue(values.get(c) ?? null)}`).join(', ');
+  columns.map((c) => {
+    const value = values.get(c) ?? null;
+    const reference = referenceOf(value);
+    return `${c}=${reference ? referenceLabel(reference) : formatValue(value)}`;
+  }).join(', ');
 
 interface Source {
   file: string;

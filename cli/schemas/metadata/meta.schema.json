@@ -33,6 +33,12 @@
         }
       }
     },
+    "deletion": {
+      "type": "string",
+      "enum": ["none", "solution"],
+      "default": "none",
+      "description": "What happens to a table, column, Choice, option, status reason, lookup target or key that the solution holds and the model no longer declares. none: reported, never deleted. solution: deleted, after a double confirmation. What the format can't describe, or is outside the solution, is always kept."
+    },
     "locale": {
       "type": "string",
       "description": "Base language of Display Names and Descriptions (the environment's primary language).",

@@ -71,6 +71,7 @@ describe('dvac-metadata TestApiPerformance', () => {
     const state = await readServer(
       {
         url: 'https://a-dev.crm4.dynamics.com',
+        query: (path) => path,
         get: (path) => answer(path, null),
         getOrNull: (path) => answer(path, null),
         getAll: async (path) =>
@@ -79,7 +80,8 @@ describe('dvac-metadata TestApiPerformance', () => {
       loadSamples(),
     );
     assert.equal(state.tables.size, 0);
-    assert.equal(requested.length, 4); // solution, components, choices list, tables list
+    // solution, components, choices list, tables list, many-to-many relationships, and the one table that isn't the publisher's
+    assert.equal(requested.length, 6);
   });
 });
 

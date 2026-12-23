@@ -49,11 +49,11 @@ rows:
 
 - **Only the columns a row lists are managed.** Other columns are never read for the diff and never written. `null` clears a column.
 - Column names are logical names (lowercase).
-- Every row sets every key column with a plain value. Key values are unique within the file; Dataverse compares text keys without case, and so does the tool.
+- Every row sets every key column with a value, or a reference for a lookup. Key values are unique within the file; Dataverse compares text keys without case, and so does the tool.
 - **No GUIDs.** A row never carries the table's primary id column. Rows are found by key, and the GUIDs Dataverse generates stay on the server.
 - **No `statecode`.** The row state is managed by `deletion: deactivate`. `statuscode` may be set to a status of the active state.
 - Supported column types: text, multiline text, whole number, big integer, decimal, float, currency, yes/no, date and time, choice, multi-select choice, status reason, and lookups (lookup, customer, owner). Other types (file, image, calculated…) are blocked at plan.
-- Key columns may be text, whole number, decimal, choice or date columns. Lookup columns in a key are not supported.
+- Key columns may be text, whole number, decimal, choice, date or lookup columns (lookup, not customer nor owner) — see [Lookups in a key](#lookups-in-a-key).
 
 ## References
 
@@ -67,6 +67,26 @@ A lookup value names a row of another table, never its GUID:
 - `ownerid` takes a `systemuser` or `team` reference. Changing it reassigns the row. It can't be cleared.
 - Owners usually differ per stage: set `ownerid` in the stage overlays.
 - References between rows of the model need no ordering: referenced tables are written first, and lookups to rows created by the same plan are set after every create.
+
+### Lookups in a key
+
+A key column that is a lookup takes a reference, and so does the key of a reference to such a table:
+
+```yaml
+# prfx_rate.dv.data.yaml — one rate per region and code
+table: prfx_rate
+key: [prfx_regionid, prfx_code]
+rows:
+  - {prfx_regionid: {ref: prfx_region, key: {prfx_code: EU}}, prfx_code: STD, prfx_value: 20}
+
+# another table that points to it
+  - prfx_code: A
+    prfx_rateid: {ref: prfx_rate, key: {prfx_regionid: {ref: prfx_region, key: {prfx_code: EU}}, prfx_code: STD}}
+```
+
+- The row a key points to may be created by the same plan: it is created before, and the new row is written with its key at once. When that row is in the same table, or when the keys of two tables point to each other, the row is blocked: create the first one with its own plan.
+- Two rows whose references find the same row are blocked, however they are written.
+- An overlay row matches a base row when the reference is written the same way.
 
 ## Deletion
 

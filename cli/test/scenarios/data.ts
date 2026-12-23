@@ -84,6 +84,74 @@ export const DATA_SCENARIOS: readonly Omit<Scenario, 'domain'>[] = [
     },
   },
   {
+    name: 'keys that hold a lookup',
+    run: async (w) => {
+      const tables = w.server.state.data?.tables;
+      tables?.push(
+        {
+          logical: 'prfx_rate', set: 'prfx_rates', key: ['prfx_regionid', 'prfx_code'], bulk: ['CreateMultiple'], rows: [],
+          lookups: [['prfx_regionid', 'prfx_region', 'prfx_RegionId']],
+          columns: { prfx_regionid: 'LookupType', prfx_code: 'StringType', prfx_value: 'IntegerType' },
+        },
+        {
+          logical: 'prfx_detail', set: 'prfx_details', key: ['prfx_rateid'], bulk: [], rows: [],
+          lookups: [['prfx_rateid', 'prfx_rate', 'prfx_RateId'], ['prfx_twinid', 'prfx_detail', 'prfx_TwinId']],
+          columns: { prfx_rateid: 'LookupType', prfx_name: 'StringType', prfx_twinid: 'LookupType' },
+        },
+      );
+      const region = (n: number): string => `{ref: prfx_region, key: {prfx_code: ${code(n)}}}`;
+      const rate = (n: number, by: string): string => `{ref: prfx_rate, key: {prfx_regionid: ${region(n)}, prfx_code: ${by}}}`;
+      const rates = (rows: [number, string, number][], settings = ''): void => {
+        w.write('prfx_rate.dv.data.yaml', `table: prfx_rate\nkey: [prfx_regionid, prfx_code]\n${settings}rows:\n` +
+          rows.map(([n, by, value]) => `  - {prfx_regionid: ${region(n)}, prfx_code: ${by}, prfx_value: ${value}}\n`).join(''));
+      };
+      const details = (rows: string[]): void => {
+        w.write('prfx_detail.dv.data.yaml', `table: prfx_detail\nkey: prfx_rateid\nrows:\n${rows.map((r) => `  - {${r}}\n`).join('')}`);
+      };
+      w.write(PARAMETER, NO_ROWS);
+      w.write(REGION, regions(2));
+      rates([[0, 'A', 1], [0, 'B', 2], [1, 'A', 3]]);
+      details([`prfx_rateid: ${rate(0, 'A')}, prfx_name: first`, `prfx_rateid: ${rate(1, 'A')}, prfx_twinid: {ref: prfx_detail, key: {prfx_rateid: ${rate(0, 'A')}}}`]);
+      await w.planAndApply(); // everything is created by the same plan
+      await w.run(PLAN);
+      w.write(REGION, regions(3));
+      rates([[0, 'a', 10], [1, 'A', 3], [2, 'A', 4]], 'deletion: delete\ndelete_filter: all\n');
+      details([`prfx_rateid: ${rate(0, 'A')}, prfx_name: changed`]);
+      await w.planAndApply();
+      // Two ways to name the same row, a row nobody creates, a column that isn't a lookup.
+      w.write('prfx_rate.dv.data.yaml', 'table: prfx_rate\nkey: [prfx_regionid, prfx_code]\nrows:\n' +
+        `  - {prfx_regionid: ${region(0)}, prfx_code: A}\n  - {prfx_regionid: {ref: prfx_region, match: {prfx_name: Region 0}}, prfx_code: A}\n` +
+        `  - {prfx_regionid: ${region(8)}, prfx_code: A}\n  - {prfx_regionid: R00, prfx_code: A}\n` +
+        `  - {prfx_regionid: ${region(0)}, prfx_code: ${region(0)}}\n`);
+      details([
+        'prfx_rateid: {ref: prfx_rate, key: {prfx_regionid: R00, prfx_code: A}}',
+        `prfx_rateid: {ref: prfx_rate, key: {prfx_regionid: ${region(0)}, prfx_code: ${region(0)}}}`,
+        `prfx_rateid: {ref: prfx_rate, key: {prfx_regionid: ${rate(0, 'A')}, prfx_code: A}}`,
+        `prfx_rateid: {ref: prfx_rate, match: {prfx_regionid: ${region(8)}}}`,
+        `prfx_rateid: {ref: prfx_rate, match: {prfx_regionid: ${region(0)}}}, prfx_name: found`,
+      ]);
+      await w.run(PLAN);
+    },
+  },
+  {
+    name: 'a key that points to its own table',
+    run: async (w) => {
+      const table = w.server.dataRows.table('prfx_region');
+      table.key = ['prfx_parentid', 'prfx_code'];
+      table.rows.push({ prfx_regionid: 'top', prfx_code: 'TOP', _prfx_parentid_value: null });
+      const top = '{ref: prfx_region, match: {prfx_code: TOP}}';
+      const child = `{ref: prfx_region, key: {prfx_parentid: ${top}, prfx_code: A}}`;
+      w.write(PARAMETER, NO_ROWS);
+      const write = (rows: string): void => { w.write(REGION, `table: prfx_region\nkey: [prfx_parentid, prfx_code]\nrows:\n${rows}`); };
+      write(`  - {prfx_parentid: ${top}, prfx_code: A}\n  - {prfx_parentid: ${child}, prfx_code: B}\n`);
+      await w.run(PLAN);
+      write(`  - {prfx_parentid: ${top}, prfx_code: A}\n`);
+      await w.planAndApply();
+      write(`  - {prfx_parentid: ${top}, prfx_code: A}\n  - {prfx_parentid: ${child}, prfx_code: B}\n`);
+      await w.planAndApply();
+    },
+  },
+  {
     name: 'many rows, in batches',
     run: async (w) => {
       w.write(PARAMETER, NO_ROWS);

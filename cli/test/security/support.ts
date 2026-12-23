@@ -52,7 +52,7 @@ export function serverFor(model: Model, existing = false): ServerState {
     const { desired } = resolvePrivileges(spec, server);
     server.roles.set(roleKey(get(spec, 'name')), [{
       id: `role-${i}`, name: item(spec, 'name'), description: str(get(spec, 'description', '')),
-      member_inheritance: str(get(spec, 'member_inheritance', 'direct_and_team')), managed: false, customizable: true,
+      member_inheritance: str(get(spec, 'member_inheritance', 'direct_and_team')), managed: false, customizable: true, filtered: [],
       privileges: new Map([...desired].map(([id, { name, depth }]) => [id, { name, depth }])),
     }]);
     server.solutionRoles.add(`role-${i}`);

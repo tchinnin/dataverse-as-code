@@ -7,7 +7,8 @@ import type { Plan } from '../core/plan.ts';
 import { isDict, str } from '../core/python.ts';
 import type { Action, Blocked, Unmanaged } from './diff.ts';
 
-export const targetOf = (a: Action): string => (a.table ? `${a.table}.${a.name}` : a.name);
+export const targetOf = (a: Action): string =>
+  `${a.table ? `${a.table}.` : ''}${a.name}${a.target === undefined ? '' : ` → ${a.target}`}`;
 
 export function formatValue(v: Json): string {
   if (typeof v === 'string') return `"${v}"`;
@@ -30,6 +31,10 @@ export function renderPlan(plan: Plan<Action, Blocked, Unmanaged>): void {
       print(`  ${green('+ create')}  ${line}${a.detail ? `  ${grey(a.detail)}` : ''}`);
       continue;
     }
+    if (a.op === 'delete') {
+      print(`  ${red('- delete')}  ${line}${a.detail ? `  ${grey(a.detail)}` : ''}`);
+      continue;
+    }
     print(`  ${yellow('~ update')}  ${line}`);
     for (const [field, [before, after]] of Object.entries(a.changes ?? {})) {
       print(`              ${field}: ${formatValue(before)} → ${formatValue(after)}`);
@@ -43,12 +48,15 @@ export function renderPlan(plan: Plan<Action, Blocked, Unmanaged>): void {
     }
   }
   if (unmanaged.length) {
-    print(`\n${grey('Unmanaged — on the server but not in the model (reported only, never deleted):')}`);
-    for (const u of unmanaged) print(`  ? ${u.kind.padEnd(7)} ${u.name}${u.detail ? `  ${grey(u.detail)}` : ''}`);
+    print(`\n${yellow('Unmanaged — on the server but not in the model (warning only, never touched):')}`);
+    for (const u of unmanaged) {
+      const notes = [u.detail, u.kept && `kept: ${u.kept}`].filter(Boolean).join(' — ');
+      print(`  ? ${u.kind.padEnd(7)} ${u.name}${notes ? `  ${grey(notes)}` : ''}`);
+    }
   }
-  const creates = actions.filter((a) => a.op === 'create').length;
+  const count = (op: Action['op']): number => actions.filter((a) => a.op === op).length;
   print(
-    `\nSummary: ${creates} to create, ${actions.length - creates} to update, ` +
+    `\nSummary: ${count('create')} to create, ${count('update')} to update, ${count('delete')} to delete, ` +
       `${blocked.length} blocked, ${unmanaged.length} unmanaged.`,
   );
   if (!actions.length && !blocked.length) print(green('No changes — the environment matches the model.'));

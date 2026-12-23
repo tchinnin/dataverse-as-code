@@ -171,6 +171,11 @@ export class Schema {
           yield error(`${repr(v)} ${size === 1 ? 'should be non-empty' : 'is too short'}`);
         }
         return;
+      case 'maxItems':
+        if (Array.isArray(v) && v.length > size) {
+          yield error(`${repr(v)} ${size === 0 ? 'is expected to be empty' : 'is too long'}`);
+        }
+        return;
       case 'minProperties':
         if (isDict(v) && v.size < size) {
           yield error(`${repr(v)} ${size === 1 ? 'should be non-empty' : 'does not have enough properties'}`);

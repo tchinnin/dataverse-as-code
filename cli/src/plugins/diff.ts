@@ -251,6 +251,9 @@ class UnitDiff {
         'cannot be changed on an existing step that has no table in the model — rename the step so the plan recreates it',
       );
     } else if (Object.keys(changes).length) this.act('update', 'step', want.name, { id: have.id, changes });
+    if (have.impersonates) {
+      this.out.unmanaged.push({ kind: 'step', name: want.name, detail: 'runs as a chosen user, which the format does not describe' });
+    }
     this.membership('step', want.name, have.id);
     const duplicates = new Set(have.duplicate_images.map((n) => n.toLowerCase()));
     for (const name of have.duplicate_images) {

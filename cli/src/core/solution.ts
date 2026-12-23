@@ -322,7 +322,7 @@ function printComparison(tool: SolutionTool, c: Comparison): void {
   section(`Only in the ${tool.words.model}`, '-', c.onlyModel, red);
   section('Differs', '~', c.differs, yellow);
   section(`In the solution, not declared in the ${tool.words.it} (informational)`, '·', c.undeclared, grey);
-  section(`${tool.words.notCompared} (informational)`, '!', c.skipped, grey);
+  section(`${tool.words.notCompared} (warning, never touched)`, '!', c.skipped, yellow);
 }
 
 /** Writes nothing. */

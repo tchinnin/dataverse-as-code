@@ -11,7 +11,7 @@
       "description": "Logical name of the table. The file is named <table>.dv.data.yaml."
     },
     "key": {
-      "description": "Alternate key columns that identify each row (an Active alternate key with exactly these columns must exist). Required in a base file; an overlay inherits it.",
+      "description": "Alternate key columns that identify each row, a lookup included (an Active alternate key with exactly these columns must exist). Required in a base file; an overlay inherits it.",
       "oneOf": [
         {"$ref": "#/definitions/name"},
         {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/definitions/name"}}
@@ -68,7 +68,9 @@
       "type": "object",
       "minProperties": 1,
       "propertyNames": {"$ref": "#/definitions/name"},
-      "additionalProperties": {"type": ["string", "number", "boolean"]}
+      "additionalProperties": {
+        "oneOf": [{"type": ["string", "number", "boolean"]}, {"$ref": "#/definitions/reference"}]
+      }
     }
   }
 }

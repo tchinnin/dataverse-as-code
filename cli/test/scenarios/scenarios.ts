@@ -1,16 +1,16 @@
 /** What both versions run: a model, an environment, and a list of commands with changes in between. */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { CHOICES, CUSTOMER, META, ORDER } from '../support.ts';
+import { ACCOUNT, CHOICES, CUSTOMER, META, ORDER } from '../support.ts';
 import type { DomainName } from '../support.ts';
 import { DATA_SCENARIOS } from './data.ts';
 import { PLUGIN_SCENARIOS } from './plugins.ts';
 import type { FakeDataverse, Fault } from './server.ts';
 
-const ACCOUNT = {
+const SUBSCRIPTION = {
   id: 'sub-1', name: 'Sub 1', tenantId: 'tenant-1', isDefault: true, state: 'Enabled', user: { name: 'dev@contoso.com' },
 };
-const OTHER = { ...ACCOUNT, id: 'sub-0', name: 'Sub 0', tenantId: 'tenant-0', user: { name: 'me@other.com' } };
+const OTHER = { ...SUBSCRIPTION, id: 'sub-0', name: 'Sub 0', tenantId: 'tenant-0', user: { name: 'me@other.com' } };
 
 /** Where a scenario runs. */
 export interface World {
@@ -94,6 +94,18 @@ keys:
   - {schema_name: prfx_crm_wide_key, columns: [prfx_Number, prfx_Email]}
 `;
 
+const RELATIONSHIPS = 'relationships.dv.metadata.yaml';
+const DELETES: [string, string] = ['locale: en', 'deletion: solution\nlocale: en'];
+
+/** Drops what the samples put between two lines, the second one kept. */
+function cut(w: World, file: string, from: string, to: string): void {
+  const text = fs.readFileSync(path.join(w.model, file), 'utf8');
+  const start = text.indexOf(from);
+  const end = to ? text.indexOf(to, start) : text.length;
+  if (start < 0 || end < 0) throw new Error(`${file} doesn't hold ${from} … ${to}`);
+  w.write(file, text.slice(0, start) + text.slice(end));
+}
+
 const FRENCH: [string, string] = ['locale: en', 'locale: en\nlanguages: [1033, 1036]'];
 
 const METADATA: readonly Scenario[] = [
@@ -152,6 +164,39 @@ const METADATA: readonly Scenario[] = [
     },
   },
   {
+    name: 'local Choices, status reasons, targets and colors',
+    applied: true,
+    run: async (w) => {
+      edit(w, ACCOUNT, [
+        ['label: Email, color: "#1B8ED4"', 'label: Mail, color: "#000000"'],
+        ['      - {value: 100000001, label: Phone}\n', '      - {value: 100000001, label: Phone}\n      - {value: 100000002, label: Chat, color: "#37B400"}\n'],
+      ]);
+      w.write(ACCOUNT, `${fs.readFileSync(path.join(w.model, ACCOUNT), 'utf8')}
+  prfx_TopicCodes: {label: Topics, type: multichoice, options: [{value: 100000000, label: A}, {value: 100000001, label: B}]}
+  prfx_OwnerRefId: {label: Owner Ref, type: lookup, target: prfx_crm_Customer, cascade: referential}
+
+status_reasons:
+  - {value: 1, label: In progress, state: active}
+  - {value: 100000005, label: Frozen, state: inactive, color: "#E81123"}
+keys:
+  - {schema_name: prfx_account_key, columns: [prfx_LoyaltyTier]}
+`);
+      edit(w, CHOICES, [['label: Draft,     color: "#9EA6B3"', 'label: Draft,     color: "#9EA6B4"']]);
+      edit(w, ORDER, [
+        ['target: [Account, prfx_crm_Customer]', 'target: [Account, {table: prfx_crm_Customer, cascade: restrict}, {table: prfx_crm_Order, cascade: {delete: all}}]'],
+        ['label: On Hold, state: active', 'label: Waiting, state: active'],
+      ]);
+      await w.planAndApply();
+      await w.run(PLAN);
+      await w.run('metadata doc <model>');
+      w.edit(ORDER, 'target: prfx_crm_Customer', 'target: [prfx_crm_Customer, account]');
+      w.edit(ORDER, 'label: Waiting, state: active', 'label: Waiting, state: inactive');
+      w.edit(ACCOUNT, 'key: Account', 'key: Absent');
+      fs.renameSync(path.join(w.model, ACCOUNT), path.join(w.model, 'tables/Absent.dv.metadata.yaml'));
+      await w.run(PLAN);
+    },
+  },
+  {
     name: 'blocked changes',
     applied: true,
     run: async (w) => {
@@ -173,6 +218,120 @@ const METADATA: readonly Scenario[] = [
     },
   },
   {
+    name: 'what the model no longer declares is deleted',
+    applied: true,
+    run: async (w) => {
+      const { server } = w;
+      cut(w, ORDER, '  prfx_CustomerId:', '  prfx_StatusCode:');
+      cut(w, ORDER, '  prfx_Amount:', '  prfx_OrderedOn:');
+      cut(w, ORDER, 'status_reasons:', '');
+      cut(w, ACCOUNT, '      - {value: 100000001', '');
+      cut(w, CHOICES, '  prfx_crm_choice_Industry:', '  prfx_crm_choice_OrderStatus:');
+      cut(w, CUSTOMER, '  prfx_IndustryCode:', '  prfx_Notes:');
+      cut(w, CUSTOMER, '  prfx_CustomerNumber:', '');
+      edit(w, CHOICES, [['      - {value: 100000003, label: Cancelled, color: "#E81123"}\n', '']]);
+      server.state.counts = { 'prfx_crm_orders.prfx_customerid': 12, 'prfx_crm_orders.prfx_amount': 0, prfx_crm_customers: 5000 };
+      await w.run(PLAN); // deletes nothing by default
+      w.edit(META, ...DELETES);
+      await w.planAndApply();
+      await w.run(PLAN);
+      // A table goes with the lookups to it.
+      fs.rmSync(path.join(w.model, CUSTOMER));
+      w.edit(ORDER, 'target: [Account, prfx_crm_Customer]', 'target: Account');
+      await w.planAndApply();
+    },
+  },
+  {
+    name: 'what a delete never touches, and what blocks it',
+    applied: true,
+    run: async (w) => {
+      const { server } = w;
+      const text = { '@odata.type': '#Microsoft.Dynamics.CRM.StringAttributeMetadata' };
+      const order = server.table('prfx_crm_order');
+      const account = server.table('account');
+      const used = server.addColumn(order, { ...text, SchemaName: 'prfx_Used' });
+      server.addColumn(order, { ...text, SchemaName: 'prfx_Free' });
+      server.addColumn(order, { ...text, SchemaName: 'prfx_Total', SourceType: 2 });
+      server.addColumn(order, { ...text, SchemaName: 'prfx_Area', FormatName: { Value: 'TextArea' } });
+      server.addColumn(order, { ...text, SchemaName: 'other_Column' });
+      server.addColumn(order, { ...text, SchemaName: 'prfx_Shipped', IsManaged: true });
+      server.addColumn(account, { ...text, SchemaName: 'prfx_Elsewhere' });
+      server.addColumn(account, { ...text, SchemaName: 'msdyn_Column', IsManaged: true });
+      order.Keys.push({ SchemaName: 'prfx_crm_order_free_key', KeyAttributes: ['prfx_free'], MetadataId: 'key-1' });
+      const table = (name: string, extra: object): void => {
+        const LogicalName = `prfx_crm_${name}`;
+        const primary = { ...structuredClone(order.Attributes.find((a: { LogicalName: string }) => a.LogicalName === 'prfx_ordernumber')), MetadataId: `${name}-primary` };
+        server.state.tables.push({
+          ...structuredClone(order), LogicalName, MetadataId: `table-${name}`, EntitySetName: `${LogicalName}s`, PrimaryIdAttribute: `${LogicalName}id`,
+          Attributes: [primary], Keys: [], Relationships: [], ...extra,
+        });
+      };
+      table('linked', {});
+      table('elsewhere', {});
+      table('gone', {});
+      const relate = (SchemaName: string, first: string, second: string, extra = {}): void => { server.relate({
+        SchemaName, IntersectEntityName: SchemaName, Entity1LogicalName: first, Entity2LogicalName: second, MetadataId: `n-${SchemaName}`, ...extra,
+      }); };
+      relate('other_linked_order', 'prfx_crm_linked', 'prfx_crm_order'); // without the prefix: it keeps its table
+      relate('prfx_managed', 'prfx_crm_order', 'account', { IsManaged: true });
+      relate('msdyn_managed', 'prfx_crm_order', 'account', { IsManaged: true });
+      relate('prfx_gone_order', 'prfx_crm_gone', 'prfx_crm_order');
+      for (const name of ['linked', 'gone']) server.state.components.push({ objectid: `table-${name}`, componenttype: 1, rootcomponentbehavior: 0 });
+      server.state.users = {
+        [used.MetadataId]: [
+          { type: 60, id: 'form-1', name: 'Order main form' }, { type: 29, id: 'flow-1' }, { type: 999, id: 'x' },
+          { type: 1, id: order.MetadataId, internal: true },
+        ],
+      };
+      server.state.counts = { 'prfx_crm_orders.prfx_free': 3, 'prfx_crm_orders.prfx_used': 1, prfx_crm_gones: 0 };
+      w.edit(META, ...DELETES);
+      await w.run(PLAN);
+      await w.run(APPLY);
+      server.state.users = {};
+      await w.run(PLAN);
+      server.state.counts = { ...server.state.counts, prfx_crm_gones: 1 };
+      await w.run(APPLY); // the table was empty when the plan was approved
+      await w.planAndApply();
+    },
+  },
+  {
+    name: 'many-to-many relationships',
+    run: async (w) => {
+      const { server } = w;
+      await w.planAndApply();
+      await w.run(PLAN);
+      w.edit(RELATIONSHIPS, '    searchable: false\n', '    searchable: true\n');
+      const link = server.state.relationships.find((r) => r.SchemaName === 'prfx_crm_Order_Account');
+      server.state.components = server.state.components.map((c) => (c.componenttype === 1 ? { ...c, rootcomponentbehavior: 1 } : c))
+        .filter((c) => c.objectid !== link?.MetadataId);
+      await w.planAndApply();
+      w.edit(RELATIONSHIPS, 'intersect: prfx_crm_partnership', 'intersect: prfx_crm_partners');
+      w.edit(RELATIONSHIPS, '[prfx_crm_Order, Account]', '[Account, prfx_crm_Customer]');
+      await w.run(PLAN); // fixed at creation
+      w.write(RELATIONSHIPS, 'relationships: {}\n');
+      server.state.counts = { prfx_crm_partnershipset: 4 };
+      await w.run(PLAN);
+      w.edit(META, ...DELETES);
+      await w.planAndApply();
+    },
+  },
+  {
+    name: 'a key with other columns, and an error in the middle of the deletes',
+    applied: true,
+    run: async (w) => {
+      w.edit(CUSTOMER, 'columns: [prfx_customernumber]', 'columns: [prfx_customernumber, prfx_contactemail]');
+      await w.run(PLAN);
+      w.edit(META, ...DELETES);
+      await w.planAndApply();
+      cut(w, CUSTOMER, '  prfx_Notes:', '  prfx_FoundedOn:');
+      cut(w, CUSTOMER, 'keys:', '');
+      await w.run(PLAN);
+      w.fail({ method: 'DELETE', path: '/Attributes(', times: 1, code: '0x8004f01f' });
+      await w.run(APPLY);
+      await w.planAndApply();
+    },
+  },
+  {
     name: 'components that are only on the server, or outside the solution',
     applied: true,
     run: async (w) => {
@@ -186,6 +345,8 @@ const METADATA: readonly Scenario[] = [
       server.choice('prfx_crm_choice_industry').Options.push({ Value: 7, Label: { LocalizedLabels: [{ Label: 'Seven', LanguageCode: 1033 }] } });
       server.state.tables.push({ ...structuredClone(order), LogicalName: 'prfx_crm_old' });
       server.state.choices.push({ ...server.choice('prfx_crm_choice_industry'), Name: 'prfx_crm_choice_old' });
+      server.relate({ SchemaName: 'prfx_order_account', IntersectEntityName: 'prfx_order_account', MetadataId: 'n-1', Entity1LogicalName: 'prfx_crm_order', Entity2LogicalName: 'account' });
+      server.options({ EntityLogicalName: 'prfx_crm_order', AttributeLogicalName: 'statuscode' }).push({ Value: 100000009, State: 1, Label: { LocalizedLabels: [{ Label: 'Lost', LanguageCode: 1033 }] } });
       server.state.components = server.state.components.slice(1, 4);
       await w.planAndApply();
       await w.run(PLAN);
@@ -358,12 +519,12 @@ const METADATA: readonly Scenario[] = [
     run: async (w) => {
       w.write('../../.env.dev', `export ENVIRONMENT_STAGE="dev"\nDATAVERSE_URL='${w.server.url}' # dev\nTENANT_ID=TENANT-1\n`);
       await w.run('metadata doctor <model>');
-      w.az({ accounts: [OTHER, { ...ACCOUNT, isDefault: false }] });
+      w.az({ accounts: [OTHER, { ...SUBSCRIPTION, isDefault: false }] });
       await w.run('metadata doctor <model>');
       await w.run(PLAN);
-      w.az({ accounts: [OTHER, { ...ACCOUNT, isDefault: false }], fail: ['--subscription'] });
+      w.az({ accounts: [OTHER, { ...SUBSCRIPTION, isDefault: false }], fail: ['--subscription'] });
       await w.run(PLAN);
-      w.az({ accounts: [OTHER, { ...ACCOUNT, isDefault: false }], fail: ['--subscription', '--tenant'] });
+      w.az({ accounts: [OTHER, { ...SUBSCRIPTION, isDefault: false }], fail: ['--subscription', '--tenant'] });
       await w.run(PLAN);
       w.az({ accounts: [OTHER], fail: ['show'] });
       await w.run('metadata doctor <model>');
@@ -519,7 +680,7 @@ const SECURITY: readonly Omit<Scenario, 'domain'>[] = [
       first.Depth = 0;
       second.Depth = 3;
       third.Depth = 'RecordFilter';
-      role.Privileges.push({ ...second, PrivilegeId: 'x', RecordFilterId: '11111111-1111-1111-1111-111111111111' });
+      role.Privileges.push({ ...second, PrivilegeId: 'x', RecordFilterId: '11111111-1111-1111-1111-111111111111', PrivilegeName: 'prvReadLimited' });
       role.description = null;
       for (let i = 0; i < 9; i++) {
         server.state.roles.push({ ...role, roleid: `u${i}`, name: `Unmanaged ${i}` });
@@ -653,4 +814,4 @@ export const SCENARIOS: readonly Scenario[] = [
   ...DATA_SCENARIOS.map((s): Scenario => ({ ...s, name: `data: ${s.name}`, domain: 'data' })),
 ];
 
-export const DEFAULT_ACCOUNTS = { accounts: [ACCOUNT] };
+export const DEFAULT_ACCOUNTS = { accounts: [SUBSCRIPTION] };

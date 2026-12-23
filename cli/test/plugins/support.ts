@@ -47,7 +47,7 @@ export function mirror(units: readonly Unit[]): ServerState {
     const assembly = { id: u.kind === 'package' ? member() : u.id, name: u.name };
     const classes = [...u.steps.map((s) => s.plugin), ...[...u.custom_apis.values()].map((a) => a.plugin)];
     const steps = u.steps.map((s): ServerStep => ({
-      configuration: '', description: '', async_auto_delete: false, ...s, id: member(), duplicate_images: [],
+      configuration: '', description: '', async_auto_delete: false, ...s, id: member(), duplicate_images: [], impersonates: false,
       images: new Map([...s.images].map(([key, image]): [string, ServerImage] => [key, { ...image, id: id() }])),
     }));
     const param = (api: CustomApi, p: Param): ServerParam => {

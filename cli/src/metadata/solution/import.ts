@@ -10,7 +10,7 @@ import { SolutionError, headerOf, splitNames } from '../../core/solution.ts';
 import type { Built, FileChange, SolutionOptions } from '../../core/solution.ts';
 import { dumpYaml } from '../../core/yaml/dump.ts';
 import { loadYaml } from '../../core/yaml/load.ts';
-import { CHOICES_FILE, EXT, LOCALE_LCID, META_FILE, TABLES_DIR, localizeModel, tableFiles } from '../model.ts';
+import { CHOICES_FILE, EXT, LOCALE_LCID, META_FILE, RELATIONSHIPS_FILE, TABLES_DIR, isExisting, localizeModel, tableFiles } from '../model.ts';
 import { Builder } from './builder.ts';
 import { byName, mergeSolutions, readSolution } from './read.ts';
 import type { Solution } from './read.ts';
@@ -71,6 +71,14 @@ function newMeta(first: Solution): Dict {
   return meta;
 }
 
+export const NOT_PREFIXED = 'not prefixed with the publisher prefix';
+export const NO_METADATA = 'the solution holds no metadata for it (forms or views only)';
+export const NOTHING_OWNED = 'table of Dataverse or of another publisher, without any column, key or status reason of yours';
+
+/** An existing table without anything the model could manage. */
+export const holdsNothing = (doc: Dict): boolean =>
+  isExisting(doc) && !['columns', 'keys', 'status_reasons'].some((field) => truthy(get(doc, field)));
+
 export function build(options: SolutionOptions, modelDir: string): Built {
   const solutions = options.solutions.map(readSolution);
   const metaFile = path.join(modelDir, META_FILE);
@@ -81,6 +89,9 @@ export function build(options: SolutionOptions, modelDir: string): Built {
   const meta = truthy(existingMeta) ? existingMeta : newMeta(first);
   const choicesDoc = isFile(choicesFile) ? loadYamlFile(choicesFile) : null;
   const existingChoices = entries(truthy(choicesDoc) ? get(choicesDoc, 'choices') : null);
+  const relationshipsFile = path.join(modelDir, RELATIONSHIPS_FILE);
+  const relationshipsDoc = isFile(relationshipsFile) ? loadYamlFile(relationshipsFile) : null;
+  const existingRelationships = entries(truthy(relationshipsDoc) ? get(relationshipsDoc, 'relationships') : null);
   const existingTables = new Map<string, { file: string; doc: Dict }>();
   for (const file of tableFiles(modelDir)) {
     const doc = loadYamlFile(file);
@@ -91,6 +102,7 @@ export function build(options: SolutionOptions, modelDir: string): Built {
   const builder = new Builder(meta, {
     tables: new Map([...existingTables].map(([k, { doc }]) => [k, doc])),
     choices: new Map(existingChoices.map(([k, v]) => [lower(k), v])),
+    relationships: new Map(existingRelationships.map(([k, v]) => [lower(k), v])),
   });
   const wanted = wantedTables(options.only);
   const isWanted = (name: string): boolean => wanted === null || wanted.has(name.toLowerCase());
@@ -105,7 +117,7 @@ export function build(options: SolutionOptions, modelDir: string): Built {
   // Choices: only those owned by the publisher.
   const choices: Dict = new Map();
   for (const [name, spec] of byName(merged.choices)) {
-    if (!builder.owned(name)) builder.skipped.push([`choice ${name}`, 'not prefixed with the publisher prefix']);
+    if (!builder.owned(name)) builder.skipped.push([`choice ${name}`, NOT_PREFIXED]);
     else {
       const existingName = existingChoices.find(([k]) => lower(k) === name.toLowerCase())?.[0] ?? name;
       choices.set(existingName, builder.choice(name, spec));
@@ -116,20 +128,33 @@ export function build(options: SolutionOptions, modelDir: string): Built {
     changes.push(fileChange(choicesFile, doc, meta, 'choices.schema.json', [choicesFile]));
   }
 
+  // Many-to-many relationships: only those owned by the publisher.
+  const relationships: Dict = new Map();
+  for (const [name, found] of wanted === null ? byName(merged.manyToMany) : []) {
+    if (!builder.owned(name)) builder.skipped.push([`relationship ${name}`, NOT_PREFIXED]);
+    else {
+      const existingName = existingRelationships.find(([k]) => lower(k) === name.toLowerCase())?.[0] ?? name;
+      relationships.set(existingName, builder.relationship(name, found, modelKeys));
+    }
+  }
+  if (relationships.size || (existingRelationships.length && wanted === null)) {
+    const doc = dict({ relationships: builder.ordered(relationships, new Map(existingRelationships), 'relationships', 'relationship') });
+    changes.push(fileChange(relationshipsFile, doc, meta, 'relationships.schema.json', [relationshipsFile]));
+  }
+
   // Tables.
-  const bare = new Set(solutions.flatMap((s) => s.noMetadata).filter((n) => !merged.tables.has(n)));
-  for (const [key] of byName(new Map([...bare].map((n) => [n, null])))) {
-    if (builder.owned(key) && isWanted(key)) {
-      builder.skipped.push([`table ${key}`, 'the solution holds no metadata for it (forms or views only)']);
+  for (const [key] of byName(new Map(merged.noMetadata.map((n) => [n, null])))) {
+    if (isWanted(key)) {
+      builder.skipped.push([`table ${key}`, NO_METADATA]);
     }
   }
   for (const [key, raw] of byName(merged.tables)) {
-    if (!builder.owned(key)) {
-      builder.skipped.push([`table ${key}`, 'not prefixed with the publisher prefix (standard table)']);
-      continue;
-    }
     if (!isWanted(key)) continue;
     const doc = builder.table(key, raw, merged, modelKeys);
+    if (holdsNothing(doc)) {
+      builder.skipped.push([`table ${key}`, NOTHING_OWNED]);
+      continue;
+    }
     const file = existingTables.get(key.toLowerCase())?.file ?? path.join(modelDir, TABLES_DIR, `${key}${EXT}`);
     changes.push(fileChange(file, doc, meta, 'table.schema.json', tableFiles(modelDir)));
   }
@@ -138,6 +163,9 @@ export function build(options: SolutionOptions, modelDir: string): Built {
     if (!inSolution.has(key) && isWanted(key)) {
       builder.kept.push([`table ${str(item(doc, 'key'))}`, 'not in the solution — file left as is']);
     }
+  }
+  for (const { table, where, what } of merged.outOfModel) {
+    if (table === null ? wanted === null : isWanted(table)) builder.skipped.push([where, what]);
   }
   return { changes, kept: builder.kept, skipped: builder.skipped };
 }

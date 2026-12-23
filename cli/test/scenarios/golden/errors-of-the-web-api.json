@@ -5,7 +5,7 @@
   "out": [
    "",
    "STATUS: error",
-   "REASON: 403 0x80040220 EntityDefinitions?$select=LogicalName,MetadataId&$filter=IsCustomEntity eq true: fault on EntityDefinitions",
+   "REASON: 403 0x80040220 EntityDefinitions?$select=LogicalName,MetadataId,IsIntersect&$filter=IsCustomEntity eq true: fault on EntityDefinitions",
    "FIX: see 'Common Dataverse errors' in references/plan-apply.md, then re-run plan",
    ""
   ],
@@ -15,9 +15,9 @@
   "waits": [],
   "requests": [
    "GET | /api/data/v9.2/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename%20eq%20'prfx_crm_Core' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
-   "GET | /api/data/v9.2/solutioncomponents?$select=objectid,componenttype&$filter=_solutionid_value%20eq%20sol-1%20and%20(componenttype%20eq%201%20or%20componenttype%20eq%209) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/solutioncomponents?$select=objectid,componenttype,rootcomponentbehavior&$filter=_solutionid_value%20eq%20sol-1%20and%20(componenttype%20eq%201%20or%20componenttype%20eq%202%20or%20componenttype%20eq%209%20or%20componenttype%20eq%2010%20or%20componenttype%20eq%2014) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/GlobalOptionSetDefinitions?$select=Name,MetadataId,IsManaged | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata",
-   "GET | /api/data/v9.2/EntityDefinitions?$select=LogicalName,MetadataId&$filter=IsCustomEntity%20eq%20true | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata"
+   "GET | /api/data/v9.2/EntityDefinitions?$select=LogicalName,MetadataId,IsIntersect&$filter=IsCustomEntity%20eq%20true | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-metadata"
   ],
   "files": {
    ".env.dev": [
@@ -63,6 +63,37 @@
     "      - {value: 100000001, label: Confirmed, color: \"#1B8ED4\"}",
     "      - {value: 100000002, label: Shipped,   color: \"#37B400\"}",
     "      - {value: 100000003, label: Cancelled, color: \"#E81123\"}",
+    ""
+   ],
+   "dataverse/metadata/relationships.dv.metadata.yaml": [
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/relationships.schema.json",
+    "# Every many-to-many relationship of the model. One-to-many relationships are lookup columns.",
+    "relationships:",
+    "  prfx_crm_Order_Account:",
+    "    tables: [prfx_crm_Order, Account]",
+    "  prfx_crm_Customer_Partner:",
+    "    tables: [prfx_crm_Customer, prfx_crm_Customer]",
+    "    intersect: prfx_crm_partnership",
+    "    searchable: false",
+    ""
+   ],
+   "dataverse/metadata/tables/Account.dv.metadata.yaml": [
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/table.schema.json",
+    "key: Account",
+    "existing: true                       # a table of Dataverse — only the columns below are managed, never the table",
+    "",
+    "columns:",
+    "  prfx_LoyaltyTier:",
+    "    label: Loyalty Tier",
+    "    type: text",
+    "    max_length: 50",
+    "",
+    "  prfx_ChannelCode:",
+    "    label: Preferred Channel",
+    "    type: choice",
+    "    options:                         # local Choice — belongs to this column alone",
+    "      - {value: 100000000, label: Email, color: \"#1B8ED4\"}",
+    "      - {value: 100000001, label: Phone}",
     ""
    ],
    "dataverse/metadata/tables/prfx_crm_Customer.dv.metadata.yaml": [
@@ -207,6 +238,16 @@
     "    label: Signed Order Form",
     "    type: file",
     "    max_size_kb: 10240",
+    "",
+    "  prfx_SourceId:",
+    "    label: Source",
+    "    type: lookup",
+    "    target: [Account, prfx_crm_Customer]   # several targets → polymorphic lookup",
+    "    cascade: referential",
+    "    description: Account or customer the order came from.",
+    "",
+    "status_reasons:                      # on top of the ones Dataverse creates (1 Active, 2 Inactive)",
+    "  - {value: 100000001, label: On Hold, state: active}",
     ""
    ]
   }

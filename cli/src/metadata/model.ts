@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { isFile, listFiles } from '../core/files.ts';
 import { loadYamlFile } from '../core/model.ts';
 import {
-  PyError, elements, entries, equal, get, has, isDict, item, lower, setItem, str, toInt, truthy,
+  PyError, elements, entries, equal, get, has, isDict, item, lower, setItem, sortText, str, toInt, truthy,
 } from '../core/python.ts';
 import type { Dict, Value } from '../core/python.ts';
 import { expandCascade } from './cascade.ts';
@@ -12,6 +12,7 @@ import { normaliseFormula } from './formula.ts';
 export const EXT = '.dv.metadata.yaml';
 export const META_FILE = `_meta${EXT}`;
 export const CHOICES_FILE = `choices${EXT}`;
+export const RELATIONSHIPS_FILE = `relationships${EXT}`;
 export const TABLES_DIR = 'tables';
 
 export const LOCALE_LCID: Record<string, number> = { en: 1033, fr: 1036, es: 3082, de: 1031, it: 1040, pt: 2070, nl: 1043 };
@@ -29,10 +30,15 @@ export const LABEL_FIELDS = ['label', 'label_plural', 'description', 'true_label
 /** Kind of a computed column by SourceType. */
 export const SOURCE_NAMES: Record<number, string> = { 1: 'calculated', 2: 'rollup', 3: 'formula' };
 
+/** Types of the solution components dvac reads. */
+export const COMPONENT = { table: 1, column: 2, choice: 9, relationship: 10, key: 14 } as const;
+
 export interface Model {
   meta: Value;
   choices: Dict;
   tables: Dict[];
+  /** Many-to-many relationships by name. */
+  relationships?: Dict;
 }
 
 export const tableFiles = (modelDir: string): string[] => listFiles(path.join(modelDir, TABLES_DIR), EXT);
@@ -40,16 +46,16 @@ export const tableFiles = (modelDir: string): string[] => listFiles(path.join(mo
 export function loadModel(modelDir: string): Model {
   const loaded = loadYamlFile(path.join(modelDir, META_FILE));
   const meta = truthy(loaded) ? loaded : new Map();
-  let choices: Dict = new Map();
-  const choicesFile = path.join(modelDir, CHOICES_FILE);
-  if (isFile(choicesFile)) {
-    const data = loadYamlFile(choicesFile);
-    const value = truthy(data) ? get(data, 'choices') : null;
-    if (truthy(value)) choices = value as Dict;
-  }
+  const named = (name: string, field: string): Dict => {
+    const file = path.join(modelDir, name);
+    const data = isFile(file) ? loadYamlFile(file) : null;
+    const value = truthy(data) ? get(data, field) : null;
+    return truthy(value) ? value as Dict : new Map();
+  };
+  const choices = named(CHOICES_FILE, 'choices');
   const tables = tableFiles(modelDir).map(loadYamlFile).filter(isDict);
   localizeModel(meta, choices, tables);
-  return { meta, choices, tables };
+  return { meta, choices, tables, relationships: named(RELATIONSHIPS_FILE, 'relationships') };
 }
 
 /** Publisher prefix, and the schema-name prefix that scopes '? unmanaged' reporting. */
@@ -103,6 +109,17 @@ export function labelChange(have: Value | undefined, want: Value | undefined, ba
   return [new Map([...diff.keys()].map((l) => [l, get(before, l)])), diff];
 }
 
+/** What `choice` holds, once normalised, for a Choice that belongs to its column alone. */
+export const LOCAL_CHOICE = '(local)';
+/** Custom option values start here; Dataverse creates the ones below. */
+export const CUSTOM_OPTION_MIN = 100000000;
+
+/** The table belongs to Dataverse or to another publisher: only what its file declares is managed. */
+export const isExisting = (table: Value | undefined): boolean => truthy(get(table, 'existing'));
+
+/** The two tables of a many-to-many relationship, in lowercase. */
+export const relatedTables = (spec: Value): string[] => elements(get(spec, 'tables')).map(lower);
+
 /** Every mapping of a model that holds localizable fields. */
 function* labelled(choices: Dict, tables: readonly Dict[]): Generator<Value> {
   for (const spec of choices.values()) {
@@ -111,7 +128,12 @@ function* labelled(choices: Dict, tables: readonly Dict[]): Generator<Value> {
   }
   for (const t of tables) {
     yield t;
-    for (const [, col] of entries(get(t, 'columns'))) if (truthy(col)) yield col;
+    for (const [, col] of entries(get(t, 'columns'))) {
+      if (!truthy(col)) continue;
+      yield col;
+      yield* elements(get(col, 'options'));
+    }
+    yield* elements(get(t, 'status_reasons'));
     yield* elements(get(t, 'keys'));
   }
 }
@@ -156,6 +178,19 @@ const COLUMN_FIELDS = [
   'default', 'max_size_kb', 'true_label', 'false_label', 'primary_image',
 ];
 
+/** Cascade by target table (lowercase) of a lookup, in the order of the model. */
+export function lookupTargets(col: Value): Map<string, Dict> {
+  const target = item(col, 'target');
+  const list = Array.isArray(target) ? target : [target];
+  return new Map(list.map((t) => (isDict(t)
+    ? [lower(item(t, 'table')), expandCascade(item(t, 'cascade'))]
+    : [lower(t), expandCascade(item(col, 'cascade'))])));
+}
+
+/** `statecode` of a status reason. */
+export const stateCode = (state: Value): Value => (state === 'active' ? 0 : state === 'inactive' ? 1 : state);
+export const stateName = (code: Value): Value => (code === 0 ? 'active' : code === 1 ? 'inactive' : code);
+
 /** Model column → the fields this tool manages for it. */
 export function desiredColumn(col: Value): Dict {
   const out: Dict = new Map();
@@ -176,10 +211,13 @@ export function desiredColumn(col: Value): Dict {
     copy(COLUMN_FIELDS);
   }
   if (type === 'datetime') copy(['behavior', 'display']);
-  if (isFormula ? type === 'choice' : CHOICE_TYPES.includes(str(type))) out.set('choice', lower(item(col, 'choice')));
+  if (isFormula ? type === 'choice' : CHOICE_TYPES.includes(str(type))) {
+    out.set('choice', has(col, 'options') ? LOCAL_CHOICE : lower(item(col, 'choice')));
+  }
   if (!isFormula && type === 'lookup') {
-    out.set('target', lower(item(col, 'target')));
-    out.set('cascade', expandCascade(item(col, 'cascade')));
+    const targets = lookupTargets(col);
+    out.set('target', sortText(targets.keys()).join(','));
+    out.set('targets', new Map(targets)); // cascade by target
   }
   return out;
 }

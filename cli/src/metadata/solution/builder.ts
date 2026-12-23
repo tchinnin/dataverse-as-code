@@ -1,13 +1,15 @@
 /** Turns the content of solutions into model documents, keeping what the solutions lack. */
 import {
-  compareText, dict, elements, entries, equal, findKey, get, has, isDict, isNumber, item, lower, setItem, str, strip,
-  toNumber, truthy,
+  compareText, dict, elements, entries, equal, findKey, get, has, hashKey, isDict, isNumber, item, lower, numericCompare, setItem,
+  sortText, str, strip, toInt, toNumber, truthy,
 } from '../../core/python.ts';
 import type { Dict, Value } from '../../core/python.ts';
 import type { XmlElement } from '../../core/xml.ts';
 import { presetOf } from '../cascade.ts';
-import { BOOL_LABELS, SOURCE_NAMES, STRING_TYPES, baseText, modelLanguages, modelLcid, prefixes } from '../model.ts';
-import { integerOf, numberOf, relationshipKey, texts } from './read.ts';
+import {
+  BOOL_LABELS, CUSTOM_OPTION_MIN, SOURCE_NAMES, STRING_TYPES, baseText, modelLanguages, modelLcid, prefixes, stateName,
+} from '../model.ts';
+import { integerOf, numberOf, readOptions, relationshipKey, texts } from './read.ts';
 import type { SolutionContent, SolutionTable } from './read.ts';
 
 const OWNERSHIP: Record<string, string> = { UserOwned: 'user', OrgOwned: 'org' };
@@ -65,6 +67,7 @@ export interface Existing {
   /** Raw YAML documents by lowercase name. */
   tables: ReadonlyMap<string, Dict>;
   choices: ReadonlyMap<string, Value>;
+  relationships?: ReadonlyMap<string, Value>;
 }
 
 export class Builder {
@@ -107,16 +110,22 @@ export class Builder {
     const doc: Dict = new Map([['label', truthy(label) ? label : name]]);
     const description = this.label(item(spec, 'description') as Dict, get(old, 'description'));
     if (truthy(description)) doc.set('description', description);
+    return doc.set('options', this.options(elements(item(spec, 'options')), elements(get(old, 'options')), `choice ${name}`));
+  }
+
+  /** Options of a Choice, or status reasons: those only in the model are kept. */
+  private options(found: readonly Value[], old: readonly Value[], where: string, what = 'option'): Value[] {
     const previous: Dict = new Map();
-    for (const o of elements(get(old, 'options'))) setItem(previous, get(o, 'value'), o);
+    for (const o of old) setItem(previous, get(o, 'value'), o);
     const options: Value[] = [];
     const seen: Dict = new Map();
-    for (const o of elements(item(spec, 'options'))) {
+    for (const o of found) {
       const value = item(o, 'value');
       const before = truthy(get(previous, value)) ? get(previous, value) : new Map();
       const text = this.label(item(o, 'label') as Dict, get(before, 'label'));
       const option: Dict = new Map([['value', value], ['label', truthy(text) ? text : str(value)]]);
-      const color = truthy(item(o, 'color')) ? item(o, 'color') : get(before, 'color'); // set at creation only
+      if (has(o, 'state')) option.set('state', stateName(item(o, 'state')));
+      const color = truthy(item(o, 'color')) ? item(o, 'color') : get(before, 'color');
       if (truthy(color)) option.set('color', color);
       options.push(option);
       setItem(seen, value, true);
@@ -124,9 +133,40 @@ export class Builder {
     for (const [value, option] of previous) {
       if (findKey(seen, value) !== undefined) continue;
       options.push(option);
-      this.kept.push([`choice ${name}`, `option ${str(value)} (not in the solution)`]);
+      this.kept.push([where, `${what} ${str(value)} (not in the solution)`]);
     }
-    return doc.set('options', options);
+    return options;
+  }
+
+  /** Status reasons: the custom ones, and the built-in ones the model declares. */
+  private statuses(key: string, entity: XmlElement, old: readonly Value[]): Value[] {
+    const column = [...entity.iter('attribute')].find((a) => (a.findText('Name') ?? '').toLowerCase() === 'statuscode');
+    const declared = new Set(old.map((o) => hashKey(get(o, 'value'))));
+    const found = [...column?.find('optionset')?.iter('status') ?? []]
+      .map((s) => dict({
+        value: toInt(s.get('value')), state: toInt(s.get('state') ?? '0'), label: texts(s.find('labels'), 'label'), color: s.get('Color') || null,
+      }))
+      .filter((o) => this.complete || numericCompare(item(o, 'value') as number, CUSTOM_OPTION_MIN) >= 0 || declared.has(hashKey(item(o, 'value'))));
+    return this.options(found, old, `table ${key}`, 'status reason');
+  }
+
+  // -- many-to-many relationships --------------------------------------------
+  relationship(name: string, found: Dict, modelKeys: ReadonlyMap<string, string>): Dict {
+    const known = this.existing.relationships?.get(name.toLowerCase()) ?? null;
+    const old = truthy(known) ? known : new Map();
+    const spelling = elements(get(old, 'tables')).map(str);
+    const names = elements(item(found, 'tables')).map(str);
+    const same = equal(sortText(spelling.map(lower)), sortText(names.map(lower)));
+    const doc: Dict = new Map([['tables', same ? spelling : names.map((t) => modelKeys.get(t.toLowerCase()) ?? t)]]);
+    const intersect = get(found, 'intersect');
+    if (truthy(intersect) && (this.complete || has(old, 'intersect') || lower(intersect) !== name.toLowerCase())) {
+      const before = get(old, 'intersect');
+      doc.set('intersect', truthy(before) && lower(before) === lower(intersect) ? before : intersect);
+    }
+    const searchable = get(found, 'searchable');
+    if (searchable !== null && (this.complete || has(old, 'searchable') || (!searchable && !truthy(old)))) doc.set('searchable', searchable);
+    else if (searchable === null && has(old, 'searchable')) doc.set('searchable', get(old, 'searchable'));
+    return doc;
   }
 
   // -- Tables ---------------------------------------------------------------
@@ -135,6 +175,13 @@ export class Builder {
     const found = this.existing.tables.get(key.toLowerCase());
     const old: Dict = found && truthy(found) ? found : new Map();
     const doc: Dict = new Map([['key', get(old, 'key', key)]]);
+    if (this.owned(key)) this.tableFields(doc, key, entity, old);
+    else doc.set('existing', true);
+    this.tableContent(doc, key, raw, content, modelKeys, old);
+    return doc;
+  }
+
+  private tableFields(doc: Dict, key: string, entity: XmlElement, old: Dict): void {
     const declared = (field: string): boolean => this.complete || has(old, field);
     const label = this.label(texts(entity.find('LocalizedNames'), 'LocalizedName'), get(old, 'label'));
     doc.set('label', truthy(label) ? label : key);
@@ -154,31 +201,48 @@ export class Builder {
     if (type !== 'standard' || declared('table_type')) doc.set('table_type', type);
     const auditing = entity.findText('IsAuditEnabled') === '1';
     if (auditing || declared('auditing')) doc.set('auditing', auditing);
+  }
 
+  private tableContent(
+    doc: Dict, key: string, raw: SolutionTable, content: SolutionContent, modelKeys: ReadonlyMap<string, string>, old: Dict,
+  ): void {
+    const { entity } = raw;
     const oldColumns = new Map(
       entries(get(old, 'columns')).map(([k, v]): [string, [string, Value]] => [lower(k), [str(k), truthy(v) ? v : new Map()]]),
     );
     const columns: Dict = new Map();
     for (const attribute of entity.iter('attribute')) {
       const name = attribute.get('PhysicalName') || attribute.findText('Name') || '';
-      if (attribute.findText('IsCustomField') !== '1' || !this.owned(name)) continue;
+      if (attribute.findText('IsCustomField') !== '1') continue;
+      if (!this.owned(name)) {
+        this.skipped.push([`${key}.${name}`, 'column without the publisher prefix']);
+        continue;
+      }
       const [oldName, oldColumn] = oldColumns.get(name.toLowerCase()) ?? [name, new Map()];
       const where = `${key}.${name}`;
       const column = this.column({
-        name, attribute, old: oldColumn, formulas: raw.formulas, modelKeys,
+        where, name, attribute, old: oldColumn, formulas: raw.formulas, modelKeys,
         relationships: content.relationships.get(relationshipKey(key.toLowerCase(), name.toLowerCase()))?.items ?? [],
       });
       if (typeof column === 'string') this.skipped.push([where, column]);
       else columns.set(oldName, column);
     }
-    doc.set('columns', this.ordered(columns, get(old, 'columns'), `table ${key}`, 'column'));
+    const all = this.ordered(columns, get(old, 'columns'), `table ${key}`, 'column');
+    if (all.size || !has(doc, 'existing')) doc.set('columns', all);
+    const reasons = this.statuses(key, entity, elements(get(old, 'status_reasons')));
+    if (reasons.length) doc.set('status_reasons', reasons);
     const keys = this.keys(key, entity, elements(get(old, 'keys')));
     if (keys.length) doc.set('keys', keys);
-    return doc;
   }
 
   private keys(table: string, entity: XmlElement, old: readonly Value[]): Value[] {
-    const keys: Value[] = [...entity.iter('EntityKey')].map((k) => {
+    const ours = [...entity.iter('EntityKey')].filter((k) => {
+      const name = k.findText('Name') || k.findText('LogicalName') || '';
+      if (this.owned(table) || this.owned(name)) return true;
+      this.skipped.push([`${table}.${name}`, 'key without the publisher prefix']);
+      return false;
+    });
+    const keys: Value[] = ours.map((k) => {
       const columns = [...k.iter('AttributeName')].filter((a) => a.text).map((a) => a.text.toLowerCase());
       const entry = dict({ schema_name: k.findText('Name') || k.findText('LogicalName'), columns });
       const label = this.label(texts(k.find('displaynames'), 'displayname'));
@@ -255,16 +319,23 @@ export class Builder {
     }
     if (type === 'choice' || type === 'multichoice') {
       const choice = attribute.findText('OptionSetName');
-      if (!choice) return 'local choice — the format references global Choices only';
-      col.set('choice', choice);
+      const before = get(old, 'choice');
+      // The solution holds the logical name: the spelling of the model stays.
+      if (choice) col.set('choice', truthy(before) && lower(before) === choice.toLowerCase() ? before : choice);
+      else {
+        const options = readOptions(attribute.find('optionset/options'));
+        if (isFormula) return 'formula column with a local Choice';
+        if (!options.length) return 'choice column without any option';
+        col.set('options', this.options(options, elements(get(old, 'options')), source.where));
+      }
     }
     if (type === 'lookup') {
-      const [relationship, ...others] = source.relationships;
-      if (relationship === undefined) return 'lookup with no relationship';
-      if (others.length) return `lookup with ${others.length + 1} targets (polymorphic)`;
-      const target = lower(item(relationship, 'target'));
-      col.set('target', source.modelKeys.get(target) ?? target);
-      col.set('cascade', cascadeValue(item(relationship, 'cascade') as Dict));
+      const targets = this.targets(source);
+      const [first] = targets;
+      if (first === undefined) return 'lookup with no relationship';
+      col.set('target', targets.length === 1 ? first[0] : targets.map(([table, cascade]) =>
+        (equal(cascade, first[1]) ? table : dict({ table, cascade: cascadeValue(cascade) }))));
+      col.set('cascade', cascadeValue(first[1]));
     }
     if (!isFormula) {
       const level = lookup(REQUIRED, (attribute.findText('RequiredLevel') || 'none').toLowerCase()) ?? 'none';
@@ -279,6 +350,18 @@ export class Builder {
     this.typeFields(col, type, isFormula, source, mask, declared);
     if (truthy(old)) for (const field of OPTIONAL_COLUMN) if (!has(old, field)) col.delete(field);
     return col;
+  }
+
+  /** Targets of a lookup and their cascade: in the order of the model, then by name. */
+  private targets({ relationships, modelKeys, old }: ColumnSource): [string, Dict][] {
+    const target = truthy(old) && get(old, 'type') === 'lookup' ? get(old, 'target') : [];
+    const spelling = (Array.isArray(target) ? target : [target]).map((t) => str(isDict(t) ? get(t, 'table') : t));
+    const known = spelling.map((name) => name.toLowerCase());
+    const rank = (name: string): number => (known.includes(name) ? known.indexOf(name) : known.length);
+    return relationships
+      .map((r): [string, Dict] => [lower(item(r, 'target')), item(r, 'cascade') as Dict])
+      .sort(([a], [b]) => rank(a) - rank(b) || compareText(a, b))
+      .map(([name, cascade]) => [spelling[known.indexOf(name)] ?? modelKeys.get(name) ?? name, cascade]);
   }
 
   /** Fields that depend on the type: lengths, ranges, precision, defaults, sizes. */
@@ -330,6 +413,7 @@ export class Builder {
 }
 
 interface ColumnSource {
+  where: string;
   name: string;
   attribute: XmlElement;
   /** The column of the model, or an empty mapping. */

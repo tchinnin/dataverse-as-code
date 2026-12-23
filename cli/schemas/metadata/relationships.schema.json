@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Dataverse relationships.dv.metadata.yaml",
+  "description": "All many-to-many relationships of the model, keyed by Schema Name. One-to-many relationships are the lookup columns of the tables.",
+  "type": "object",
+  "required": ["relationships"],
+  "additionalProperties": false,
+  "properties": {
+    "relationships": {
+      "type": "object",
+      "description": "Many-to-many relationships keyed by Schema Name (must start with the publisher prefix).",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9]{1,7}_[A-Za-z0-9_]+$"
+      },
+      "additionalProperties": { "$ref": "#/definitions/relationship" }
+    }
+  },
+  "definitions": {
+    "relationship": {
+      "type": "object",
+      "required": ["tables"],
+      "additionalProperties": false,
+      "properties": {
+        "tables": {
+          "type": "array",
+          "description": "The two tables, by Schema Name; twice the same for a relationship of a table with itself. Fixed at creation.",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" }
+        },
+        "intersect": {
+          "type": "string",
+          "description": "Name of the hidden table that holds the links (default: the name of the relationship). Fixed at creation.",
+          "pattern": "^[a-z][a-z0-9]{1,7}_[A-Za-z0-9_]+$"
+        },
+        "searchable": {
+          "type": "boolean",
+          "description": "Whether Advanced Find proposes the relationship (true at creation). Managed only if declared."
+        }
+      }
+    }
+  }
+}

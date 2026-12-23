@@ -31,8 +31,7 @@ function checkRows(report: Report, data: Dict, key: readonly string[], where: st
     const missing = key.filter((c) => (row.get(c) ?? null) === null);
     if (missing.length) report.error(at, `every row sets the key column(s) — missing ${missing.join(', ')}`);
     for (const column of key) {
-      const value = row.get(column);
-      if (value instanceof Map || Array.isArray(value)) report.error(at, `key column ${column} takes a plain value`);
+      if (Array.isArray(row.get(column))) report.error(at, `key column ${column} takes one value, or a reference`);
     }
     if (row.has('statecode')) {
       report.error(at, 'statecode is not set in rows — deletion: deactivate manages the row state');

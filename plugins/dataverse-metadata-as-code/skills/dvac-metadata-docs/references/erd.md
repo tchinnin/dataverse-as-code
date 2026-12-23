@@ -12,23 +12,25 @@ Each line is `<type> <Schema Name> [keys] "<comment>"`:
 
 | Line | Meaning |
 |---|---|
-| `guid <logicalname>id PK` | The table's primary key, created by Dataverse. Its comment is the table label. |
+| `guid <logicalname>id PK` | The table's primary key, created by Dataverse. Its comment is the table label, or `existing table (partial)` when the model only holds what the project adds to it. |
 | `<type> <column>` | A column of the model, in model order; the primary (name) column comes first. `<type>` is the model `type`. |
 | `fx_<result_type>` | A Power Fx formula column and the type of the value it returns. |
 | `FK` | A lookup column. |
 | `UK` | A column of an alternate key. |
 
-The comment holds the column label, then `primary name`, `required` and `choice <global Choice>` when they apply. Double quotes in labels become single quotes (Mermaid cannot escape them).
+The comment holds the column label, then `primary name`, `required` and `choice <global Choice>` or `local choice, <n> options` when they apply. Double quotes in labels become single quotes (Mermaid cannot escape them).
 
 ## Relationships
 
-One relationship per lookup column: `<target> <parent>--o{ <table> : "<column> (<cascade>)"`.
+One relationship per target of a lookup column: `<target> <parent>--o{ <table> : "<column> (<cascade>)"`.
 
 - `||` — the lookup is required: every row has exactly one parent.
 - `|o` — the lookup is optional: zero or one parent.
 - `<cascade>` is the preset (`parental`, `referential`, `restrict`) or the custom mapping, as in the plan.
 
-A target outside the model (`account`, `systemuser`…) or outside `--tables` appears as an entity without columns. N:N relationships are outside the model, so they are not drawn.
+A target outside the model (`account`, `systemuser`…) or outside `--tables` appears as an entity without columns.
+
+A many-to-many relationship is drawn as `<table> }o--o{ <table> : "<relationship>"`, as soon as one of its tables is in the diagram.
 
 ## Languages
 

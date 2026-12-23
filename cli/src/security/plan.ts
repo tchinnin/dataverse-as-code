@@ -52,7 +52,7 @@ export function renderPlan(plan: Plan<Action, Blocked, Unmanaged>): void {
     }
   }
   if (unmanaged.length) {
-    print(`\n${grey("Unmanaged — roles of the solution that the model doesn't describe (reported only, never deleted):")}`);
+    print(`\n${yellow("Unmanaged — roles of the solution or privileges that the model doesn't describe (warning only, never touched):")}`);
     for (const u of unmanaged) print(`  ? ${u.kind.padEnd(9)} ${u.name}`);
   }
   const count = (op: Action['op']): number => actions.filter((a) => a.op === op).length;

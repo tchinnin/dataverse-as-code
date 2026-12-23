@@ -57,6 +57,37 @@
     "      - {value: 100000003, label: Cancelled, color: \"#E81123\"}",
     ""
    ],
+   "dataverse/metadata/relationships.dv.metadata.yaml": [
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/relationships.schema.json",
+    "# Every many-to-many relationship of the model. One-to-many relationships are lookup columns.",
+    "relationships:",
+    "  prfx_crm_Order_Account:",
+    "    tables: [prfx_crm_Order, Account]",
+    "  prfx_crm_Customer_Partner:",
+    "    tables: [prfx_crm_Customer, prfx_crm_Customer]",
+    "    intersect: prfx_crm_partnership",
+    "    searchable: false",
+    ""
+   ],
+   "dataverse/metadata/tables/Account.dv.metadata.yaml": [
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/table.schema.json",
+    "key: Account",
+    "existing: true                       # a table of Dataverse — only the columns below are managed, never the table",
+    "",
+    "columns:",
+    "  prfx_LoyaltyTier:",
+    "    label: Loyalty Tier",
+    "    type: text",
+    "    max_length: 50",
+    "",
+    "  prfx_ChannelCode:",
+    "    label: Preferred Channel",
+    "    type: choice",
+    "    options:                         # local Choice — belongs to this column alone",
+    "      - {value: 100000000, label: Email, color: \"#1B8ED4\"}",
+    "      - {value: 100000001, label: Phone}",
+    ""
+   ],
    "dataverse/metadata/tables/prfx_crm_Customer.dv.metadata.yaml": [
     "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/table.schema.json",
     "key: prfx_crm_Customer               # = file name; English, singular",
@@ -199,6 +230,16 @@
     "    label: Signed Order Form",
     "    type: file",
     "    max_size_kb: 10240",
+    "",
+    "  prfx_SourceId:",
+    "    label: Source",
+    "    type: lookup",
+    "    target: [Account, prfx_crm_Customer]   # several targets → polymorphic lookup",
+    "    cascade: referential",
+    "    description: Account or customer the order came from.",
+    "",
+    "status_reasons:                      # on top of the ones Dataverse creates (1 Active, 2 Inactive)",
+    "  - {value: 100000001, label: On Hold, state: active}",
     ""
    ]
   }
@@ -210,9 +251,10 @@
    "  ⚠ [choices.dv.metadata.yaml:prfx_crm_choice_CustomerSegment] missing translations: label [1036]; description [1036]; option 100000000 [1036]; option 100000001 [1036]; option 100000002 [1036]",
    "  ⚠ [choices.dv.metadata.yaml:prfx_crm_choice_Industry] missing translations: label [1036]; description [1036]; option 100000000 [1036]; option 100000001 [1036]; option 100000002 [1036]; option 100000003 [1036]",
    "  ⚠ [choices.dv.metadata.yaml:prfx_crm_choice_OrderStatus] missing translations: label [1036]; description [1036]; option 100000000 [1036]; option 100000001 [1036]; option 100000002 [1036]; option 100000003 [1036]",
+   "  ⚠ [tables/Account.dv.metadata.yaml] missing translations: prfx_LoyaltyTier.label [1036]; prfx_ChannelCode.label [1036]; prfx_ChannelCode option 100000000 [1036]; prfx_ChannelCode option 100000001 [1036]",
    "  ⚠ [tables/prfx_crm_Customer.dv.metadata.yaml] missing translations: label [1036]; label_plural [1036]; description [1036]; prfx_Name.label [1036]; prfx_Website.label [1036]; prfx_EmployeeCount.label [1036]; prfx_AnnualRevenue.label [1036]; prfx_IsActive.label [1036]; prfx_SegmentCode.label [1036]; prfx_SegmentCode.description [1036]; prfx_IndustryCode.label [1036]; prfx_IndustryCode.description [1036]; prfx_Notes.label [1036]; prfx_ContactEmail.label [1036]; prfx_FoundedOn.label [1036]; prfx_CustomerNumber.label [1036]; prfx_crm_customer_customernumber_key.label [1036]",
-   "  ⚠ [tables/prfx_crm_Order.dv.metadata.yaml] missing translations: label [1036]; label_plural [1036]; description [1036]; prfx_OrderNumber.label [1036]; prfx_CustomerId.label [1036]; prfx_CustomerId.description [1036]; prfx_StatusCode.label [1036]; prfx_StatusCode.description [1036]; prfx_Amount.label [1036]; prfx_AmountWithTax.label [1036]; prfx_AmountWithTax.description [1036]; prfx_OrderedOn.label [1036]; prfx_HasPriority.label [1036]; prfx_Attachment.label [1036]",
-   "Valid — 5 warning(s).",
+   "  ⚠ [tables/prfx_crm_Order.dv.metadata.yaml] missing translations: label [1036]; label_plural [1036]; description [1036]; prfx_OrderNumber.label [1036]; prfx_CustomerId.label [1036]; prfx_CustomerId.description [1036]; prfx_StatusCode.label [1036]; prfx_StatusCode.description [1036]; prfx_Amount.label [1036]; prfx_AmountWithTax.label [1036]; prfx_AmountWithTax.description [1036]; prfx_OrderedOn.label [1036]; prfx_HasPriority.label [1036]; prfx_Attachment.label [1036]; prfx_SourceId.label [1036]; prfx_SourceId.description [1036]; status reason 100000001 [1036]",
+   "Valid — 6 warning(s).",
    ""
   ],
   "err": [
@@ -241,13 +283,14 @@
    "  ⚠ [choices.dv.metadata.yaml:prfx_crm_choice_CustomerSegment] missing translations: label [1036]; description [1036]; option 100000000 [1036]; option 100000001 [1036]; option 100000002 [1036]",
    "  ⚠ [choices.dv.metadata.yaml:prfx_crm_choice_Industry] missing translations: label [1036]; description [1036]; option 100000000 [1036]; option 100000001 [1036]; option 100000002 [1036]; option 100000003 [1036]",
    "  ⚠ [choices.dv.metadata.yaml:prfx_crm_choice_OrderStatus] missing translations: label [1036]; description [1036]; option 100000000 [1036]; option 100000001 [1036]; option 100000002 [1036]; option 100000003 [1036]",
+   "  ⚠ [tables/Account.dv.metadata.yaml] missing translations: prfx_LoyaltyTier.label [1036]; prfx_ChannelCode.label [1036]; prfx_ChannelCode option 100000000 [1036]; prfx_ChannelCode option 100000001 [1036]",
    "  ⚠ [tables/prfx_crm_Customer.dv.metadata.yaml] missing translations: label [1036]; label_plural [1036]; description [1036]; prfx_Name.label [1036]; prfx_Website.label [1036]; prfx_EmployeeCount.label [1036]; prfx_AnnualRevenue.label [1036]; prfx_IsActive.label [1036]; prfx_SegmentCode.label [1036]; prfx_SegmentCode.description [1036]; prfx_IndustryCode.label [1036]; prfx_IndustryCode.description [1036]; prfx_Notes.label [1036]; prfx_ContactEmail.label [1036]; prfx_FoundedOn.label [1036]; prfx_CustomerNumber.label [1036]; prfx_crm_customer_customernumber_key.label [1036]",
-   "  ⚠ [tables/prfx_crm_Order.dv.metadata.yaml] missing translations: label [1036]; label_plural [1036]; description [1036]; prfx_OrderNumber.label [1036]; prfx_CustomerId.label [1036]; prfx_CustomerId.description [1036]; prfx_StatusCode.label [1036]; prfx_StatusCode.description [1036]; prfx_Amount.label [1036]; prfx_AmountWithTax.label [1036]; prfx_AmountWithTax.description [1036]; prfx_OrderedOn.label [1036]; prfx_HasPriority.label [1036]; prfx_Attachment.label [1036]",
+   "  ⚠ [tables/prfx_crm_Order.dv.metadata.yaml] missing translations: label [1036]; label_plural [1036]; description [1036]; prfx_OrderNumber.label [1036]; prfx_CustomerId.label [1036]; prfx_CustomerId.description [1036]; prfx_StatusCode.label [1036]; prfx_StatusCode.description [1036]; prfx_Amount.label [1036]; prfx_AmountWithTax.label [1036]; prfx_AmountWithTax.description [1036]; prfx_OrderedOn.label [1036]; prfx_HasPriority.label [1036]; prfx_Attachment.label [1036]; prfx_SourceId.label [1036]; prfx_SourceId.description [1036]; status reason 100000001 [1036]",
    "  ✗ [tables/prfx_crm_Order.dv.metadata.yaml:prfx_Amount] 'min' does not apply to type 'text'",
    "  ✗ [tables/prfx_crm_Order.dv.metadata.yaml:prfx_Amount] 'max' does not apply to type 'text'",
    "  ✗ [tables/prfx_crm_Order.dv.metadata.yaml:prfx_Amount] 'precision' does not apply to type 'text'",
    "",
-   "Invalid — 3 error(s), 5 warning(s).",
+   "Invalid — 3 error(s), 6 warning(s).",
    ""
   ],
   "err": [
@@ -317,6 +360,16 @@
     "    label: Signed Order Form",
     "    type: file",
     "    max_size_kb: 10240",
+    "",
+    "  prfx_SourceId:",
+    "    label: Source",
+    "    type: lookup",
+    "    target: [Account, prfx_crm_Customer]   # several targets → polymorphic lookup",
+    "    cascade: referential",
+    "    description: Account or customer the order came from.",
+    "",
+    "status_reasons:                      # on top of the ones Dataverse creates (1 Active, 2 Inactive)",
+    "  - {value: 100000001, label: On Hold, state: active}",
     ""
    ]
   }

@@ -1,7 +1,7 @@
 {
   "name": "dataverse-metadata-as-code",
   "version": "1.0.0",
-  "description": "Dataverse schema as code: tables, columns, lookups, keys and Choices in .dv.metadata.yaml, plan → confirm → apply where the solution is unmanaged (never deletes), Mermaid ERD, import and compare with unpacked solutions.",
+  "description": "Dataverse schema as code: tables, columns, lookups, N:N relationships, keys and Choices in .dv.metadata.yaml, plan → confirm → apply where the solution is unmanaged (deletes only on opt-in), Mermaid ERD, import and compare with unpacked solutions.",
   "author": {
     "name": "Théophile Chin-nin",
     "url": "https://github.com/tchinnin"

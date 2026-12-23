@@ -140,7 +140,7 @@
    ],
    ".dvac/data/dev/plan.json": [
     "{",
-    "  \"plan_version\": 2,",
+    "  \"plan_version\": 3,",
     "  \"created\": \"\",",
     "  \"stage\": \"dev\",",
     "  \"env_url\": \"<url>\",",
@@ -193,7 +193,10 @@
     "        \"prfx_origin\": 100000000",
     "      },",
     "      \"links\": {",
-    "        \"prfx_RegionId\": \"/prfx_regions(prfx_code='EU')\"",
+    "        \"prfx_RegionId\": {",
+    "          \"set\": \"prfx_regions\",",
+    "          \"row\": \"prfx_region[prfx_code=\\\"EU\\\"]\"",
+    "        }",
     "      },",
     "      \"display\": {",
     "        \"prfx_code\": \"\\\"MAX_RETRY\\\"\",",
@@ -302,7 +305,7 @@
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')?$select=PrimaryIdAttribute,TableType | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
    "GET | /api/data/v9.2/sdkmessagefilters?$select=sdkmessagefilterid&$filter=primaryobjecttypecode%20eq%20'prfx_parameter'%20and%20(sdkmessageid/name%20eq%20'CreateMultiple'%20or%20sdkmessageid/name%20eq%20'UpdateMultiple')&$expand=sdkmessageid($select=name) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
    "POST | /api/data/v9.2/prfx_parameters/Microsoft.Dynamics.CRM.CreateMultiple | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | mscrm.bypassbusinesslogicexecution=CustomSync | user-agent=dvac-data | {\"Targets\": [{\"@odata.type\": \"Microsoft.Dynamics.CRM.prfx_parameter\", \"prfx_code\": \"MAX_RETRY\", \"prfx_value\": \"3\", \"prfx_origin\": 100000000}, {\"@odata.type\": \"Microsoft.Dynamics.CRM.prfx_parameter\", \"prfx_code\": \"SUPPORT_EMAIL\", \"prfx_value\": \"support-test@contoso.com\", \"prfx_origin\": 100000000}]}",
-   "PATCH | /api/data/v9.2/prfx_parameters(00000000-0000-0000-0000-000000000031) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | if-match=* | mscrm.bypassbusinesslogicexecution=CustomSync | user-agent=dvac-data | {\"prfx_RegionId@odata.bind\": \"/prfx_regions(prfx_code='EU')\"}",
+   "PATCH | /api/data/v9.2/prfx_parameters(00000000-0000-0000-0000-000000000040) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | if-match=* | mscrm.bypassbusinesslogicexecution=CustomSync | user-agent=dvac-data | {\"prfx_RegionId@odata.bind\": \"/prfx_regions(00000000-0000-0000-0000-000000000038)\"}",
    "GET | /api/data/v9.2/WhoAmI | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
    "GET | /api/data/v9.2/organizations(org-1)?$select=name | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
@@ -356,7 +359,7 @@
   "files": {
    ".dvac/data/dev/plan.json": [
     "{",
-    "  \"plan_version\": 2,",
+    "  \"plan_version\": 3,",
     "  \"created\": \"\",",
     "  \"stage\": \"dev\",",
     "  \"env_url\": \"<url>\",",
@@ -409,7 +412,7 @@
   "code": 0,
   "out": [
    "{",
-   "  \"plan_version\": 2,",
+   "  \"plan_version\": 3,",
    "  \"created\": \"\",",
    "  \"stage\": \"dev\",",
    "  \"env_url\": \"<url>\",",
@@ -487,7 +490,7 @@
   "files": {
    "out/other.json": [
     "{",
-    "  \"plan_version\": 2,",
+    "  \"plan_version\": 3,",
     "  \"created\": \"\",",
     "  \"stage\": \"dev\",",
     "  \"env_url\": \"<url>\",",

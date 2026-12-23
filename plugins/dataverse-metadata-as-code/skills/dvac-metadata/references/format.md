@@ -12,15 +12,16 @@ Every file starts with the `yaml-language-server` directive so VS Code validates
 
 | File | Schema | Content |
 |---|---|---|
-| `_meta.dv.metadata.yaml` | `meta.schema.json` | `version`, `publisher.{prefix, scope?, solution}`, `locale`, `languages?` |
+| `_meta.dv.metadata.yaml` | `meta.schema.json` | `version`, `publisher.{prefix, scope?, solution}`, `locale`, `languages?`, `deletion?` |
 | `choices.dv.metadata.yaml` | `choices.schema.json` | `choices:` map of global Choices |
+| `relationships.dv.metadata.yaml` | `relationships.schema.json` | `relationships:` map of many-to-many relationships |
 | `tables/<key>.dv.metadata.yaml` | `table.schema.json` | One table, with its columns and alternate keys |
 
-The tool finds table files with a glob over `tables/*.dv.metadata.yaml`. There is no manifest, and the tool works out the dependency order itself: Choices → tables → columns → lookups → formula columns → keys.
+The tool finds table files with a glob over `tables/*.dv.metadata.yaml`. There is no manifest, and the tool works out the dependency order itself: Choices → tables → status reasons → columns → lookups and their targets → many-to-many relationships → formula columns → keys, then the deletes.
 
 ## Names
 
-Every table, column, global Choice and alternate key name starts with the publisher prefix (`{prefix}_…`) — a Dataverse rule for custom components. The rest of the name is yours: the format and the validator impose no naming convention. Apply your team's best practices; the samples use one possible scheme (`prfx_crm_Order`, `prfx_crm_choice_OrderStatus`, `prfx_CustomerId`).
+Every table, column, global Choice, many-to-many relationship and alternate key name starts with the publisher prefix (`{prefix}_…`) — a Dataverse rule for custom components. The only exception is the `key` of an [existing table](#existing-tables). The rest of the name is yours: the format and the validator impose no naming convention. Apply your team's best practices; the samples use one possible scheme (`prfx_crm_Order`, `prfx_crm_choice_OrderStatus`, `prfx_CustomerId`).
 
 YAML keys are **Schema Names**, so their casing is kept. The tool compares names case-insensitively, the way Dataverse logical names work. References such as `choice:`, `target:` and key `columns:` may be written in either case.
 
@@ -34,6 +35,7 @@ YAML keys are **Schema Names**, so their casing is kept. The tool compares names
 | `publisher.solution` | yes | Unique name of the **unmanaged** solution |
 | `locale` | yes | `en`, `fr`, `es`, `de`, `it`, `pt` or `nl` — the base language (environment's primary language). A plain-string label is written in it. |
 | `languages` | no | LCIDs the labels are translated into, e.g. `[1033, 1036]` — see [Localization](#localization) |
+| `deletion` | no | `none` (default): what the model no longer declares is reported, never deleted. `solution`: it is deleted — see [Deletion](plan-apply.md#deletion) |
 
 ## Localization
 
@@ -54,7 +56,7 @@ columns:
     description: {1033: Customer legal name., 1036: Raison sociale du client.}
 ```
 
-Localizable fields: table `label`, `label_plural`, `description`; column `label`, `description`, `true_label`, `false_label`; key `label`; Choice `label`, `description` and option `label`.
+Localizable fields: table `label`, `label_plural`, `description`; column `label`, `description`, `true_label`, `false_label`; key `label`; Choice `label`, `description`, option `label` and status reason `label`.
 
 - A map must contain the base language (`locale`) — Dataverse needs it to create the component.
 - A language of `languages` that a label doesn't translate is a **warning**, not an error. Without `languages`, no translation is expected.
@@ -74,8 +76,8 @@ choices:
 ```
 
 - Custom option values start at `100000000`. Values must be unique.
-- `color` is applied **when the Choice is created** only. After that the API cannot change an option's color, so change it in the maker portal.
-- An option you remove from the YAML is reported as `? unmanaged`. It is never deleted.
+- `color` is managed only if declared.
+- An option you remove from the YAML is reported as `? unmanaged`, or deleted with `deletion: solution`. Rows that hold a deleted option keep a number without a label.
 
 ## Table
 
@@ -89,7 +91,40 @@ choices:
 | `table_type` | `standard` (`activity`, `elastic`) | **blocked** if it differs |
 | `auditing` | `false` | yes |
 | `columns` | — (required, exactly one `primary: true`) | see below |
-| `keys` | none | create only; a change to a key's columns is **blocked** |
+| `existing` | `false` | — see [Existing tables](#existing-tables) |
+| `status_reasons` | none | yes — see [Status reasons](#status-reasons) |
+| `keys` | none | created; a change to a key's columns is **blocked**, or a delete and a create with `deletion: solution` |
+
+### Existing tables
+
+A table the project doesn't own — standard (`Account`, `Contact`…) or from another product — is modeled for what the project adds to it:
+
+```yaml
+# tables/Account.dv.metadata.yaml
+key: Account
+existing: true
+columns:
+  prfx_LoyaltyNumber:
+    label: Loyalty Number
+    type: text
+    max_length: 20
+```
+
+- It takes `columns`, `status_reasons` and `keys` only, without a primary column. `label`, `ownership`, `auditing`… are refused: they belong to the owner of the table.
+- `key` may lack the publisher prefix; its columns and keys may not.
+- The table must exist in the environment. It is never created, changed or deleted. A table outside the solution is added to it **without its other components**.
+
+### Status reasons
+
+```yaml
+status_reasons:
+  - {value: 100000001, label: On Hold, state: active, color: "#FFB900"}
+  - {value: 100000002, label: Returned, state: inactive}
+```
+
+- They are the project's own options of `statuscode`: values start at `100000000`. The built-in ones (1, 2…) are not declared.
+- `state` is `active`, `inactive`, or the number of a state for a table with other ones. It can't change once created (**blocked**).
+- `label` is managed; `color` only if declared.
 
 ## Columns
 
@@ -115,12 +150,77 @@ Type-specific attributes:
 | `boolean` | `default`, `true_label`, `false_label` | labels default to Yes/No in each language |
 | `date` | — | date only |
 | `datetime` | `behavior`: `userlocal` \| `timezoneindependent`; `display`: `datetime` (default) \| `date` | `display` is the form format only, independent of storage. `userlocal` → another behavior is allowed once; anything else is **blocked** |
-| `choice` | `choice` (required), `default` | `default` must be an option value |
-| `multichoice` | `choice` (required) | Dataverse doesn't support a default value |
-| `lookup` | `target` (required), `cascade` (required) — see [Relationship behavior](#relationship-behavior) | creates the N:1 relationship `{table}_{ColumnName}`; `target` change → **blocked** |
+| `choice` | `choice` or `options` (one of them), `default` | `default` must be an option value |
+| `multichoice` | `choice` or `options` (one of them) | Dataverse doesn't support a default value |
+| `lookup` | `target` (required), `cascade` (required) — see [Lookup targets](#lookup-targets) and [Relationship behavior](#relationship-behavior) | creates the N:1 relationship `{table}_{ColumnName}` |
 | `file` | `max_size_kb` (default 32768) | size can't be changed later |
 | `image` | `max_size_kb`, `primary_image: true` | at most one primary image per table; it can be moved to another column but never unset |
 | `formula` | `formula` (required), `result_type` (required), then the attributes of the result type | Power Fx formula column — see [Formula columns](#formula-columns) |
+
+### Local Choices
+
+`options` holds the options of a Choice that only this column uses, in the format of a [global Choice](#global-choice):
+
+```yaml
+prfx_ChannelCode:
+  label: Channel
+  type: choice
+  options:
+    - {value: 100000000, label: Web, color: "#0078D4"}
+    - {value: 100000001, label: Phone}
+  default: 100000000
+```
+
+A column can't move between a local and a global Choice (**blocked**).
+
+## Lookup targets
+
+`target` is a table, or the list of tables of a **polymorphic** lookup:
+
+```yaml
+prfx_SourceId:
+  label: Source
+  type: lookup
+  target: [Account, prfx_crm_Customer]
+  cascade: referential           # for every target
+
+prfx_OriginId:
+  label: Origin
+  type: lookup
+  target:
+    - {table: Account, cascade: restrict}
+    - {table: prfx_crm_Customer, cascade: referential}
+```
+
+- Each target is a relationship with its own `cascade`: the one of the target, else the one of the column.
+- A target can be added to a polymorphic lookup, and removed with `deletion: solution` (the rows that point to that table lose the link).
+- A lookup created with **one** target can't get a second one (**blocked**): Dataverse makes it a different kind of lookup.
+- To replace every target is **blocked**: it is another column.
+- The Customer and Owner types of Dataverse are outside the model.
+
+## Many-to-many relationships
+
+`relationships.dv.metadata.yaml` holds them all, because they belong to two tables. One-to-many relationships are not listed here: they are lookup columns.
+
+```yaml
+relationships:
+  prfx_crm_Order_Account:
+    tables: [prfx_crm_Order, Account]
+  prfx_crm_Customer_Partner:
+    tables: [prfx_crm_Customer, prfx_crm_Customer]   # a table with itself
+    intersect: prfx_crm_partnership
+    searchable: false
+```
+
+| Key | Required | Notes |
+|---|---|---|
+| `tables` | yes | The two tables, in any order. A table of the publisher must be in the model; another one (`Account`) needs no file. Fixed at creation. |
+| `intersect` | no | Name of the hidden table that holds the links (default: the name of the relationship). Fixed at creation. |
+| `searchable` | no | Whether Advanced Find proposes the relationship (`true` at creation). Managed only if declared. |
+
+- To rename one, or change its tables, is to create another one: the links don't follow.
+- How the relationship shows in the related menu of the forms belongs to the forms: created with the plural name of the table, never changed afterwards.
+- A many-to-many relationship holds no column of its own. When the link needs data, model a table with two lookups instead.
 
 ## Relationship behavior
 
@@ -179,7 +279,7 @@ prfx_AmountWithTax:
 - The plan compares formulas with whitespace and line breaks collapsed (outside string literals), so a multi-line YAML block (`formula: |`) and a single-line one are the same.
 - A change of `formula`, `label`, `description` or a result-type attribute is a `~ update`. A change of `result_type`, or between a simple column and a formula column, is **blocked**.
 
-Calculated and rollup columns, N:N relationships, forms and views are **outside the model**. Handle them with `dataverse:dv-metadata`.
+Calculated and rollup columns, column security profiles, forms and views are **outside the model**: never touched. `plan` warns about calculated and rollup columns, and `compare` about everything the solution holds that the model can't. Handle them with `dataverse:dv-metadata`.
 
 ## Alternate keys
 

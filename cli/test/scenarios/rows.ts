@@ -210,7 +210,8 @@ export class DataRows {
   }
 
   private checkKey(table: DataTable, row: Row): void {
-    const same = (r: Row): boolean => table.key.every((c) => String(r[c]).toLowerCase() === String(row[c]).toLowerCase());
+    const held = (r: Row, c: string): string => String(r[table.columns[c] === 'LookupType' ? `_${c}_value` : c]).toLowerCase();
+    const same = (r: Row): boolean => table.key.every((c) => held(r, c) === held(row, c));
     if (table.rows.some((r) => r[`${table.logical}id`] !== row[`${table.logical}id`] && same(r))) {
       throw new Rejected('0x80040237', `A record with matching key values already exists: ${String(row[table.key[0] ?? ''])}`);
     }

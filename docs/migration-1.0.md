@@ -1,6 +1,6 @@
 # Migrating to dvac 1.0
 
-The Python scripts of the plugins are replaced by one command, `dvac`. The model files, their folders and their schemas don't change; neither do the exit codes and the `STATUS` / `NEXT` footer. What does change is how the tool is installed and called, and which environments it accepts.
+The Python scripts of the plugins are replaced by one command, `dvac`. The model files and their folders stay valid (metadata and data accept more, see [below](#what-the-models-accept-now)); neither do the exit codes and the `STATUS` / `NEXT` footer. What does change is how the tool is installed and called, and which environments it accepts.
 
 It applies to the plugins published before 1.0.0 whatever number they carried (up to 5.0.0 for `dataverse-metadata-as-code` and `dataverse-plugins-as-code`, 3.0.0 for `dataverse-data-as-code`, 2.0.0 for `dataverse-security-as-code`). There is no compatibility mode.
 
@@ -47,6 +47,15 @@ Python and the cached environment in `~/.cache/dataverse-as-code` (`%LOCALAPPDAT
 | `python3 …/hook_validate.py` | `npx --no-install dvac hook validate` |
 
 The options are the same. `doctor` has a new one, `--min-cli <version>`: it says whether the command suits the skills that call it.
+
+## What the models accept now
+
+Nothing to change in existing files. New, all optional:
+
+- **Metadata**: custom columns, keys and status reasons of tables the project doesn't own (`existing: true`), local Choices (`options:`), status reasons (`status_reasons:`), polymorphic lookups (a list in `target:`), colors of existing options, many-to-many relationships (`relationships.dv.metadata.yaml`).
+- **Metadata deletion**: `deletion: solution` in `_meta` deletes what the solution holds and the model no longer declares. The default, `none`, deletes nothing, as before.
+- **Data**: lookups in the key of a table.
+- **Warnings**: `metadata plan` and `compare` now list what the model can't describe (rollup columns, forms, views, columns without the prefix…), `security plan` the privileges limited by a record filter, `plugins plan` the steps that run as a chosen user. `dvac` never touches them, and they don't count as drift. An `import` can propose local Choices, status reasons, many-to-many relationships and existing tables it used to skip.
 
 ## Environments
 

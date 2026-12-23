@@ -72,7 +72,7 @@ export async function exportCommand(args: Args, open: Connect): Promise<number> 
     name: strip(str(item(row, 'name'))), description: get(row, 'description'),
     member_inheritance: inheritanceFromApi(get(row, 'isinherited')),
   });
-  const held = await rolePrivileges(api, lower(item(row, 'roleid')));
+  const { held } = await rolePrivileges(api, lower(item(row, 'roleid')));
   const onTable = new Map<string, OnTable>();
   for (const table of await api.getAll('EntityDefinitions?$select=LogicalName,Privileges')) {
     for (const p of elements(get(table, 'Privileges'))) {

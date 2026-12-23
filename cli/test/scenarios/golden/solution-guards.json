@@ -62,6 +62,37 @@
     "      - {value: 100000003, label: Cancelled, color: \"#E81123\"}",
     ""
    ],
+   "dataverse/metadata/relationships.dv.metadata.yaml": [
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/relationships.schema.json",
+    "# Every many-to-many relationship of the model. One-to-many relationships are lookup columns.",
+    "relationships:",
+    "  prfx_crm_Order_Account:",
+    "    tables: [prfx_crm_Order, Account]",
+    "  prfx_crm_Customer_Partner:",
+    "    tables: [prfx_crm_Customer, prfx_crm_Customer]",
+    "    intersect: prfx_crm_partnership",
+    "    searchable: false",
+    ""
+   ],
+   "dataverse/metadata/tables/Account.dv.metadata.yaml": [
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/table.schema.json",
+    "key: Account",
+    "existing: true                       # a table of Dataverse — only the columns below are managed, never the table",
+    "",
+    "columns:",
+    "  prfx_LoyaltyTier:",
+    "    label: Loyalty Tier",
+    "    type: text",
+    "    max_length: 50",
+    "",
+    "  prfx_ChannelCode:",
+    "    label: Preferred Channel",
+    "    type: choice",
+    "    options:                         # local Choice — belongs to this column alone",
+    "      - {value: 100000000, label: Email, color: \"#1B8ED4\"}",
+    "      - {value: 100000001, label: Phone}",
+    ""
+   ],
    "dataverse/metadata/tables/prfx_crm_Customer.dv.metadata.yaml": [
     "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/table.schema.json",
     "key: prfx_crm_Customer               # = file name; English, singular",
@@ -204,6 +235,16 @@
     "    label: Signed Order Form",
     "    type: file",
     "    max_size_kb: 10240",
+    "",
+    "  prfx_SourceId:",
+    "    label: Source",
+    "    type: lookup",
+    "    target: [Account, prfx_crm_Customer]   # several targets → polymorphic lookup",
+    "    cascade: referential",
+    "    description: Account or customer the order came from.",
+    "",
+    "status_reasons:                      # on top of the ones Dataverse creates (1 Active, 2 Inactive)",
+    "  - {value: 100000001, label: On Hold, state: active}",
     ""
    ]
   }

@@ -7,12 +7,12 @@ import type { Dict, Value } from '../../core/python.ts';
 import type { Comparison, SolutionOptions } from '../../core/solution.ts';
 import { CASCADE_ACTIONS, cascadeLabel } from '../cascade.ts';
 import { diff } from '../diff.ts';
-import { desiredColumn, loadModel, localizeModel, localized, modelLcid, primaryColumn } from '../model.ts';
+import { desiredColumn, isExisting, loadModel, localizeModel, localized, modelLcid, primaryColumn, relatedTables, stateCode } from '../model.ts';
 import type { Model } from '../model.ts';
 import { emptyState } from '../server.ts';
 import type { ServerTable } from '../server.ts';
 import { Builder } from './builder.ts';
-import { wantedTables } from './import.ts';
+import { NOTHING_OWNED, NOT_PREFIXED, NO_METADATA, holdsNothing, wantedTables } from './import.ts';
 import { byName, mergeSolutions, readSolution } from './read.ts';
 
 /** Readable value: a label in one language is shown as its text. */
@@ -27,7 +27,23 @@ function show(v: Json, base: number): string {
   return typeof value === 'string' ? repr(value) : str(value);
 }
 
-const skippedName = (where: string): string => where.replace(/^(?:table|choice) /, '').toLowerCase();
+const skippedName = (where: string): string => where.replace(/^(?:table|choice|relationship) /, '').toLowerCase();
+
+/** Labels and colors by value, as a plan reads them on the server. */
+function optionState(list: Value, base: number): { options: Dict; colors: Dict } {
+  const out = { options: new Map() as Dict, colors: new Map() as Dict };
+  for (const o of elements(list)) {
+    setItem(out.options, item(o, 'value'), localized(item(o, 'label'), base));
+    setItem(out.colors, item(o, 'value'), get(o, 'color'));
+  }
+  return out;
+}
+
+function columnState(col: Value, base: number): Dict {
+  const state = desiredColumn(col);
+  if (has(col, 'options')) for (const [field, value] of Object.entries(optionState(item(col, 'options'), base))) state.set(field, value);
+  return state;
+}
 
 function localizedCopy(meta: Value, doc: Dict): Dict {
   const copy = deepCopy(doc);
@@ -44,6 +60,7 @@ export function compare(options: SolutionOptions, modelDir: string): Comparison 
   const wanted = wantedTables(options.only);
   if (wanted !== null) {
     model.choices = new Map();
+    model.relationships = new Map();
     model.tables = model.tables.filter((t) => wanted.has(lower(item(t, 'key'))));
   }
   const modelTables = new Map(model.tables.map((t) => [lower(item(t, 'key')), t]));
@@ -56,14 +73,15 @@ export function compare(options: SolutionOptions, modelDir: string): Comparison 
   const undeclared: string[] = [];
 
   for (const [name, spec] of wanted === null ? byName(merged.choices) : []) {
-    if (!full.owned(name)) continue;
+    if (!full.owned(name)) {
+      full.skipped.push([`choice ${name}`, NOT_PREFIXED]);
+      continue;
+    }
     const doc = full.choice(name, spec);
     const low = name.toLowerCase();
     const description = localized(get(doc, 'description'), base) ?? new Map();
-    const options: Dict = new Map();
-    for (const o of elements(item(doc, 'options'))) setItem(options, item(o, 'value'), localized(item(o, 'label'), base));
     state.scopeChoices.push(low);
-    state.choices.set(low, { label: localized(item(doc, 'label'), base), description, options });
+    state.choices.set(low, { label: localized(item(doc, 'label'), base), description, ...optionState(item(doc, 'options'), base) });
     const declared = [...model.choices].find(([n]) => lower(n) === low)?.[1];
     if (declared !== undefined && has(mini.choice(name, spec), 'description') && !has(declared, 'description')) {
       undeclared.push(`choice ${name}.description = ${show(description, base)}`);
@@ -72,27 +90,30 @@ export function compare(options: SolutionOptions, modelDir: string): Comparison 
 
   for (const [key, raw] of byName(merged.tables)) {
     const low = key.toLowerCase();
-    if (!full.owned(key)) {
-      full.skipped.push([`table ${key}`, 'not prefixed with the publisher prefix (standard table)']);
-      continue;
-    }
     if (wanted !== null && !wanted.has(low)) continue;
     const doc = localizedCopy(meta, full.table(key, raw, merged, modelKeys));
+    if (holdsNothing(doc)) {
+      full.skipped.push([`table ${key}`, NOTHING_OWNED]);
+      continue;
+    }
     const minimal = localizedCopy(meta, mini.table(key, raw, merged, modelKeys));
     const modelTable = modelTables.get(low);
     const modelColumns = new Map(entries(get(modelTable ?? new Map(), 'columns')).map(([c, spec]) => [lower(c), spec]));
     const columns = entries(get(doc, 'columns'));
     const primary = columns.find(([, spec]) => truthy(get(spec, 'primary')))?.[0];
     const table: ServerTable = {
-      label: item(doc, 'label'),
+      label: get(doc, 'label'),
       label_plural: get(doc, 'label_plural', new Map()),
       description: get(doc, 'description', new Map()),
-      ownership: str(item(doc, 'ownership')),
-      table_type: str(item(doc, 'table_type')),
-      auditing: truthy(item(doc, 'auditing')),
-      primary: primary !== undefined ? lower(primary) : modelTable ? primaryColumn(get(modelTable, 'columns')).toLowerCase() : '',
+      ownership: str(get(doc, 'ownership')),
+      table_type: str(get(doc, 'table_type')),
+      auditing: truthy(get(doc, 'auditing')),
+      primary: primary !== undefined ? lower(primary) : modelTable && !isExisting(modelTable) ? primaryColumn(get(modelTable, 'columns')).toLowerCase() : '',
       columns: new Map(),
       unmanagedColumns: [],
+      statuses: new Map(elements(get(doc, 'status_reasons')).map((r) => [Number(item(r, 'value')), {
+        label: localized(item(r, 'label'), base), color: get(r, 'color'), state: stateCode(item(r, 'state')),
+      }])),
       keys: new Map(
         elements(get(doc, 'keys')).map((k) => [lower(item(k, 'schema_name')), sortText(elements(item(k, 'columns')).map(lower))]),
       ),
@@ -103,7 +124,7 @@ export function compare(options: SolutionOptions, modelDir: string): Comparison 
         table.unmanagedColumns.push({ name: str(name), type: str(get(col, 'result_type', item(col, 'type'))) });
         continue;
       }
-      table.columns.set(lower(name), desiredColumn(col));
+      table.columns.set(lower(name), columnState(col, base));
       const want = desiredColumn(modelColumn);
       for (const [field, value] of desiredColumn(item(item(minimal, 'columns'), name))) {
         if (!has(want, field)) undeclared.push(`${key}.${str(name)}.${str(field)} = ${show(value, base)}`);
@@ -118,6 +139,28 @@ export function compare(options: SolutionOptions, modelDir: string): Comparison 
     }
     state.tables.set(low, table);
     state.scopeTables.push(low);
+  }
+  for (const [name, found] of wanted === null ? byName(merged.manyToMany) : []) {
+    if (!full.owned(name)) {
+      full.skipped.push([`relationship ${name}`, NOT_PREFIXED]);
+      continue;
+    }
+    const doc = full.relationship(name, found, modelKeys);
+    const intersect = truthy(get(doc, 'intersect')) ? lower(get(doc, 'intersect')) : name.toLowerCase();
+    const searchable = get(doc, 'searchable');
+    state.relationships.set(name.toLowerCase(), {
+      name, tables: relatedTables(doc), intersect, searchable: searchable === null ? null : truthy(searchable),
+    });
+    const declared = [...model.relationships ?? []].find(([n]) => lower(n) === name.toLowerCase())?.[1];
+    if (declared === undefined) continue;
+    if (searchable === false && !has(declared, 'searchable')) undeclared.push(`relationship ${name}.searchable = False`);
+    if (intersect !== name.toLowerCase() && !has(declared, 'intersect')) undeclared.push(`relationship ${name}.intersect = ${show(intersect, base)}`);
+  }
+  for (const name of merged.noMetadata) {
+    if (wanted === null || wanted.has(name.toLowerCase())) full.skipped.push([`table ${name}`, NO_METADATA]);
+  }
+  for (const { table, where, what } of merged.outOfModel) {
+    if (table === null ? wanted === null : !wanted || wanted.has(table)) full.skipped.push([where, what]);
   }
   const skipped = full.skipped.map(([where, why]) => `${where}: ${why}`);
   return { ...differences(model, state, new Set(full.skipped.map(([where]) => skippedName(where))), base), undeclared, skipped };
@@ -142,7 +185,8 @@ function differences(
       onlyModel.push(`${a.kind} ${name}`);
     }
   }
-  for (const b of blocked) differ(`${b.name}.${b.field}`, b.server, b.model);
+  for (const b of blocked.filter((found) => found.field === 'existing')) onlyModel.push(`${b.kind} ${b.name}`);
+  for (const b of blocked.filter((found) => found.field !== 'existing')) differ(`${b.name}.${b.field}`, b.server, b.model);
   const onlySolution = unmanaged
     .filter((u) => u.kind !== 'table' || !skipped.has(u.name))
     .map((u) => `${u.kind} ${u.name}${u.detail ? ` (${u.detail})` : ''}`);

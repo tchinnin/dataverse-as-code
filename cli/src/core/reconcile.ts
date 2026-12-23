@@ -115,7 +115,7 @@ export interface FolderTool<M, S, A, B, U> extends ModelFormat<M> {
   metaOf: (model: M) => Value;
   read: (api: Api, model: M) => Promise<S>;
   diff: (model: M, state: S) => PlanDiff<A, B, U>;
-  confirmations: (actions: readonly A[], model: M) => string[];
+  confirmations: (actions: readonly A[], model: M, state: S) => string[];
   render: (plan: Plan<A, B, U>) => void;
   executor: (api: Api, model: M, state: S) => Executor<A>;
   label: (action: A) => string;
@@ -151,7 +151,7 @@ export function folderTool<M, S, A extends Json, B extends Json, U extends Json>
         actions,
         blocked,
         unmanaged,
-        double_confirmation: format.confirmations(actions, model),
+        double_confirmation: format.confirmations(actions, model, state),
       };
     },
     target: 'solution',

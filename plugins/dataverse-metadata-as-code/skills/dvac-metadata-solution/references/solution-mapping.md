@@ -9,11 +9,11 @@
 | `Other/Solution.xml` | `UniqueName`, `Publisher/CustomizationPrefix`, `languagecode` — only to create a missing `_meta` |
 | `Other/Customizations.xml` | `<Languages>` — `languages` of a new `_meta` when there are several |
 | `OptionSets/*.xml` | Global Choices (`IsGlobal` = 1, `OptionSetType` = picklist) |
-| `Entities/<Table>/Entity.xml` | The table and its custom columns and alternate keys |
+| `Entities/<Table>/Entity.xml` | The table, its custom columns, status reasons and alternate keys; how many forms, views and charts it holds |
 | `Entities/<Table>/Formulas/*.yaml` | Power Fx definitions of formula columns (`<column>: =<formula>`) |
-| `Other/Relationships/*.xml` | Lookup targets and cascade behavior (one-to-many relationships) |
+| `Other/Relationships/*.xml` | Lookup targets and cascade behavior (one-to-many relationships); many-to-many relationships |
 
-Only components named with the publisher prefix (`{prefix}_…`) are imported. Everything else in the solution (forms, views, apps, roles…) is ignored.
+Only components named with the publisher prefix (`{prefix}_…`) are imported. Everything else in the solution (forms, views, apps, roles…) is listed as a warning, never described.
 
 ## Labels
 
@@ -23,7 +23,8 @@ Labels and descriptions are read for every language. With one language in the mo
 
 | XML | Field |
 |---|---|
-| `<Name>` / `entity Name` | `key` (file `tables/<key>.dv.metadata.yaml`) |
+| `<Name>` / `entity Name` | `key` (file `tables/<key>.dv.metadata.yaml`). Without the publisher prefix (`Account`…): `existing: true`, with its prefixed columns, status reasons and keys only |
+| options of `statuscode` from 100000000 | `status_reasons` |
 | `LocalizedNames` | `label` |
 | `LocalizedCollectionNames` | `label_plural` — new tables only, when it is not `label + "s"` |
 | `Descriptions` | `description` |
@@ -46,8 +47,8 @@ A column is imported when `IsCustomField` = 1 and its name has the publisher pre
 | `money` | `money` | `min`, `max`, `precision_source` ← `AccuracySource` (0 fixed, 1 pricing, 2 currency), `precision` when fixed |
 | `bit` | `boolean` | `default` ← `AppDefaultValue`; `true_label`/`false_label` when they differ from Yes/No |
 | `datetime` | `date` when `Behavior` = 2 (DateOnly), else `datetime` | `behavior` (1 userlocal, 3 timezoneindependent), `display: date` when `Format` = date |
-| `picklist` / `multiselectpicklist` with `OptionSetName` | `choice` / `multichoice` | `choice`, `default` (choice, when not -1) |
-| `lookup` | `lookup` | `target` and `cascade` from the relationship whose `ReferencingAttributeName` is the column |
+| `picklist` / `multiselectpicklist` | `choice` / `multichoice` | `choice` (`OptionSetName`) or `options` (inline `optionset`), `default` (choice, when not -1) |
+| `lookup` | `lookup` | `target` and `cascade` from the relationships whose `ReferencingAttributeName` is the column; a list when there are several |
 | `file` / `image` | `file` / `image` | `max_size_kb` ← `MaxValue`; `primary_image` from `DisplayMask` |
 | any type with `SourceType` = 3 | `formula` | `result_type` from the type, `formula` from `Formulas/` (leading `=` removed) |
 
@@ -61,20 +62,32 @@ The format manages `auditing`, `searchable`, `max_length`, `min`, `max`, `precis
 
 ## Global Choices
 
-`Name` → key, `displaynames` → `label`, `Descriptions` → `description`, each `option`: `value`, `labels` → `label`, `Color` → `color`. An option's color can only be set at creation, so an existing color is kept when the solution has none.
+`Name` → key, `displaynames` → `label`, `Descriptions` → `description`, each `option`: `value`, `labels` → `label`, `Color` → `color`. An existing color is kept when the solution has none.
+
+## Many-to-many relationships
+
+| XML (`EntityRelationshipType` = `ManyToMany`) | Field |
+|---|---|
+| `Name` | key |
+| `FirstEntityName`, `SecondEntityName` | `tables` — the spelling and order of the model are kept |
+| `IntersectEntityName` | `intersect` — written when it differs from the name, or already declared |
+| `IsValidForAdvancedFind` | `searchable` — written when already declared, or `false` on a new relationship |
+
+The display of the relationship on the forms is not described.
 
 ## Skipped
 
 | Component | Reason |
 |---|---|
-| Table without the publisher prefix (`Account`, `Contact`…) | The format describes custom tables only; their custom columns are skipped with them |
 | Table without `EntityInfo` | The solution carries only its forms or views — listed when it has the publisher prefix |
-| Local choice (inline `optionset`, no `OptionSetName`) | The format references global Choices only |
+| Table without the publisher prefix and without custom columns, status reasons or keys of the project | Nothing to describe |
+| Column, key, Choice or many-to-many relationship without the publisher prefix | Not the project's |
+| Forms, views, charts and every other kind of component | Outside the model |
 | `nvarchar` with format `textarea` (or another format without a model type) | No such type in the format |
 | `int` with a format (`duration`, `timezone`, `language`…) | No such type in the format |
 | Calculated (`SourceType` 1) and rollup (`SourceType` 2) columns | Outside the model |
 | Formula column without a definition in `Formulas/`, or returning a type that is not a formula result type | Cannot be described |
-| Lookup with no relationship, or several targets (polymorphic, customer) | The format has single-target lookups only |
+| Lookup with no relationship, Customer or Owner column | Cannot be described |
 
 When a skipped column is read by a formula, or a lookup targets a custom table of another solution, the validator rejects the result and nothing is written.
 
@@ -82,7 +95,7 @@ When a skipped column is read by a formula, or a lookup targets a custom table o
 
 - The same table in several solutions: columns are added; a column described differently is an error.
 - The same Choice or relationship described differently by two solutions is an error.
-- Only-in-the-model entries are kept: tables (file untouched), columns, keys, Choices and options.
+- Only-in-the-model entries are kept: tables (file untouched), columns, keys, Choices, options and many-to-many relationships.
 - Existing order is kept; new columns and keys come after, in solution order.
 
 ## Compare
@@ -92,4 +105,4 @@ When a skipped column is read by a formula, or a lookup targets a custom table o
 - **`~` differs** — a field the model declares (or a field the plan always manages: `type`, `label`, `required_level`, `ownership`, `table_type`, `auditing`, a lookup's `target` and `cascade`, the primary column, a key's columns) whose value differs from the solution. The solution value includes its defaults (Int32 bounds, `userlocal`, standard Yes/No labels…), so a model that declares a default is not reported.
 - **`·` not declared** — a value the solution holds, outside the defaults, that the model leaves out (a column's `max_length`, `min`, `max`, `precision`…; a table's `label_plural` or `description`; a Choice's `description`). The format does not manage what a file leaves out, so this is not drift.
 - **`+` / `-`** — components (table, column, key, Choice, option) on one side only. A table only in the model is one line, not one per column. A model component the solution holds in a form the format cannot read is listed under `!`, not as `-`.
-- Not compared: option colors (set at creation only) and solution membership.
+- Not compared: solution membership.
