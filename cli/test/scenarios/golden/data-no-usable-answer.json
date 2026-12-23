@@ -165,7 +165,7 @@
   "out": [
    "Applying 4 write(s) to <url> (stage dev)",
    "  ? create     prfx_region: batch of 4 row(s) — outcome unknown",
-   "      504  prfx_regions/Microsoft.Dynamics.CRM.CreateMultiple: <html>",
+   "      504  prfx_regions/Microsoft.Dynamics.CRM.CreateMultiple: a web page",
    "",
    "0/4 write(s) applied in 1 request(s).",
    "",

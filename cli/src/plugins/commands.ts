@@ -5,12 +5,11 @@ import type { Domain } from '../core/command.ts';
 import { ENV_OPTIONS } from '../core/command.ts';
 import { writeOrCheck } from '../core/doc.ts';
 import { findRepoRoot } from '../core/env.ts';
-import { ExitError, NetworkError } from '../core/errors.ts';
-import { run } from '../core/exec.ts';
+import { ExitError, GuardError, NetworkError, OperationError } from '../core/errors.ts';
 import { resolvePath } from '../core/files.ts';
 import { loadYamlFile } from '../core/model.ts';
 import { grey, print, printError, red } from '../core/output.ts';
-import { get, has, item, lower, splitLines, str, strip, truthy } from '../core/python.ts';
+import { get, has, item, lower, str, truthy } from '../core/python.ts';
 import type { Value } from '../core/python.ts';
 import { connect, reconcileCommands } from '../core/reconcile.ts';
 import type { DoctorChecks, Tool } from '../core/reconcile.ts';
@@ -22,7 +21,7 @@ import { diff, doubleConfirmation } from './diff.ts';
 import { renderDoc } from './doc.ts';
 import { exportCommand } from './export.ts';
 import { EXT, desiredApis, desiredSteps, findFiles, relativeTo, unitKind } from './model.ts';
-import { pacPath } from './pac.ts';
+import { checkPac, pacPath, pacProfile } from './pac.ts';
 import { renderPlan } from './plan.ts';
 import type { PluginPlan } from './plan.ts';
 import { readServer } from './server.ts';
@@ -70,12 +69,18 @@ function doctorChecks(given: string | undefined): DoctorChecks {
     folder: files[0] === undefined ? null : path.dirname(files[0]),
     tools: (line) => { line(pacPath() !== null, 'PAC CLI (pac) on PATH', 'install the Power Platform CLI'); },
     session: (env, line) => {
-      const pac = pacPath();
-      if (!pac) return;
-      const { code, stdout } = run(pac, ['auth', 'who']);
-      line(code === 0, 'pac auth profile', 'authenticate the PAC CLI (official skill: dataverse:dv-connect)');
-      for (const text of splitLines(stdout).filter((l) => l.includes(':')).slice(0, 6)) print(grey(`      ${strip(text)}`));
-      print(grey(`      pac plugin push always receives --environment ${env.url}`));
+      if (!pacPath()) return;
+      try {
+        const { found, lines } = pacProfile();
+        line(found, 'pac auth profile', 'authenticate the PAC CLI (official skill: dataverse:dv-connect)');
+        if (!found) return;
+        for (const text of lines) print(grey(`      ${text}`));
+        checkPac(env.url);
+        line(true, `pac access to ${env.url}`);
+      } catch (error) {
+        if (!(error instanceof GuardError || error instanceof OperationError)) throw error;
+        line(false, 'pac access to the environment', error.message);
+      }
     },
     server: async (api, line) => {
       for (const file of files) {
@@ -143,6 +148,9 @@ export const tool: Tool<Unit[], ServerState, PluginPlan> = {
       run: async (batch) => { for (const action of batch) await applier.run(action); },
       notes: () => applier.notes,
     };
+  },
+  ready: (plan) => {
+    if (plan.actions.some(({ op }) => op === 'push')) checkPac(plan.env_url);
   },
   stops: (error) => error instanceof NetworkError || 'syscall' in error,
   label: ({ op, kind, name }) => `${op.padEnd(6)} ${kind.padEnd(10)} ${name}`,

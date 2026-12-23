@@ -1,4 +1,4 @@
-// A fake Power Platform CLI. FAKE_PAC holds { fail }: `signed-out`, `exit` or `message`.
+// A fake Power Platform CLI. FAKE_PAC holds { fail }: `signed-out`, `other-tenant`, `exit` or `message` (the last two: the push).
 import * as fs from 'node:fs';
 import * as https from 'node:https';
 
@@ -8,6 +8,11 @@ const option = (name) => args[args.indexOf(name) + 1];
 if (args.join(' ') === 'auth who') {
   console.log(fail === 'signed-out' ? 'No profiles were found' : 'Connected as dev@contoso.com\n\nType:   User\nCloud:  Public\nUser:   dev\n');
   process.exit(fail === 'signed-out' ? 1 : 0);
+}
+if (args.slice(0, 2).join(' ') === 'org who') {
+  const refused = { 'signed-out': 'No profiles were found on this computer.', 'other-tenant': 'The user is not a member of the organization.' }[fail];
+  console.log(refused ? `Microsoft PowerPlatform CLI\n\nError: ${refused}` : 'Organization Information');
+  process.exit(refused ? 1 : 0);
 }
 if (fail === 'message') {
   console.log('Connected...\nError: the file is locked');

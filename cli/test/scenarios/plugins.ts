@@ -180,8 +180,13 @@ export const PLUGIN_SCENARIOS: readonly Omit<Scenario, 'domain'>[] = [
       w.pac('message');
       await w.run(PLAN);
       await w.run(APPLY);
-      w.pac('signed-out');
-      await w.run('plugins doctor <model>');
+      // Nothing is written when the push could not follow.
+      for (const fail of ['signed-out', 'other-tenant'] as const) {
+        w.pac(fail);
+        await w.run('plugins doctor <model>');
+        await w.run(PLAN);
+        await w.run(APPLY);
+      }
     },
   },
   {

@@ -6,7 +6,7 @@
 
 | Subcommand | Touches the server | Purpose |
 |---|---|---|
-| `doctor [path]` | read | Checks the CLI, the `az` session, the `pac` profile, the environment, each solution (unmanaged) and the build output |
+| `doctor [path]` | read | Checks the CLI, the `az` session, the `pac` profile and its access, the environment, each solution (unmanaged) and the build output |
 | `validate <file\|dir>` | no | Structural (JSON Schema) and semantic checks, plus a scan of the project's `.cs` files for the plug-in classes |
 | `plan <file\|dir> [--json]` | read | Diff: `+ create`, `~ update` (`field: old → new`), `↑ push`, `- delete`, `! blocked`, `? unmanaged` |
 | `apply <file\|dir> --plan-file <f>` | write | Runs exactly the saved plan. Aborts if the plan is stale. |
@@ -84,7 +84,7 @@ Every kind can also have an `~ update … solution: absent → <solution>` actio
    - assembly unit: assembly → Custom APIs → parameters → properties → steps → images
 8. Post-apply check: `plan` runs again with `Consistency: Strong` and must be empty. Because the read bypasses the cache, a remaining difference is real: investigate it rather than retrying.
 
-Updates use `PATCH` with `If-Match: *`, so an update never creates a record by accident. Transient errors are retried as in `dvac metadata`: lock contention, the metadata cache, and HTTP 429. Set `DVAC_DEBUG=1` to print every Web API call with its duration.
+Updates use `PATCH` with `If-Match: *`, so an update never creates a record by accident. Transient errors are retried as in `dvac metadata`: lock contention, the metadata cache, HTTP 429, and HTTP 503 on a read. Set `DVAC_DEBUG=1` to print every Web API call with its duration.
 
 ## Solution membership
 
@@ -154,7 +154,7 @@ A blocked change is never run. The plan exits with code 1, and `apply` refuses a
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `pac plugin push failed` … types used by steps | The new code removes a class still used by a step or Custom API | Remove those steps from the YAML in the same change (deletes run before the push) |
-| `pac plugin push failed` … authentication | The pac profile has no access to the environment | Authenticate the PAC CLI (`dataverse:dv-connect`), then re-plan |
+| `the active pac profile has no access to …` | `pac` isn't signed in, or is signed in to another tenant. `apply` checks it before the first change when the plan pushes a build, and `plan` warns about it | Authenticate the PAC CLI (`dataverse:dv-connect`), then re-plan |
 | `pac plugin push failed` after a major or minor version change of an assembly | Dataverse treats it as a different assembly | Go back to the registered major.minor; bump build or revision only |
 | `plugin type '…' not found … after upload` | Namespace or class name wrong, or the class doesn't implement `IPlugin` | Fix the YAML or the code, rebuild, re-plan |
 | `message '…' is not available on table '…'` | The message doesn't support that table | Check the message/table pair |
