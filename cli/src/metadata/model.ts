@@ -12,6 +12,7 @@ import { normaliseFormula } from './formula.ts';
 export const EXT = '.dv.metadata.yaml';
 export const META_FILE = `_meta${EXT}`;
 export const CHOICES_FILE = `choices${EXT}`;
+export const RELATIONSHIPS_FILE = `relationships${EXT}`;
 export const TABLES_DIR = 'tables';
 
 export const LOCALE_LCID: Record<string, number> = { en: 1033, fr: 1036, es: 3082, de: 1031, it: 1040, pt: 2070, nl: 1043 };
@@ -36,6 +37,8 @@ export interface Model {
   meta: Value;
   choices: Dict;
   tables: Dict[];
+  /** Many-to-many relationships by name. */
+  relationships?: Dict;
 }
 
 export const tableFiles = (modelDir: string): string[] => listFiles(path.join(modelDir, TABLES_DIR), EXT);
@@ -43,16 +46,16 @@ export const tableFiles = (modelDir: string): string[] => listFiles(path.join(mo
 export function loadModel(modelDir: string): Model {
   const loaded = loadYamlFile(path.join(modelDir, META_FILE));
   const meta = truthy(loaded) ? loaded : new Map();
-  let choices: Dict = new Map();
-  const choicesFile = path.join(modelDir, CHOICES_FILE);
-  if (isFile(choicesFile)) {
-    const data = loadYamlFile(choicesFile);
-    const value = truthy(data) ? get(data, 'choices') : null;
-    if (truthy(value)) choices = value as Dict;
-  }
+  const named = (name: string, field: string): Dict => {
+    const file = path.join(modelDir, name);
+    const data = isFile(file) ? loadYamlFile(file) : null;
+    const value = truthy(data) ? get(data, field) : null;
+    return truthy(value) ? value as Dict : new Map();
+  };
+  const choices = named(CHOICES_FILE, 'choices');
   const tables = tableFiles(modelDir).map(loadYamlFile).filter(isDict);
   localizeModel(meta, choices, tables);
-  return { meta, choices, tables };
+  return { meta, choices, tables, relationships: named(RELATIONSHIPS_FILE, 'relationships') };
 }
 
 /** Publisher prefix, and the schema-name prefix that scopes '? unmanaged' reporting. */
@@ -113,6 +116,9 @@ export const CUSTOM_OPTION_MIN = 100000000;
 
 /** The table belongs to Dataverse or to another publisher: only what its file declares is managed. */
 export const isExisting = (table: Value | undefined): boolean => truthy(get(table, 'existing'));
+
+/** The two tables of a many-to-many relationship, in lowercase. */
+export const relatedTables = (spec: Value): string[] => elements(get(spec, 'tables')).map(lower);
 
 /** Every mapping of a model that holds localizable fields. */
 function* labelled(choices: Dict, tables: readonly Dict[]): Generator<Value> {

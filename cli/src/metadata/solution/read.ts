@@ -23,6 +23,8 @@ export interface SolutionContent {
   tables: Map<string, SolutionTable>;
   /** `{name, target, cascade}` by `[table, column]` in lowercase. */
   relationships: Map<string, { key: [string, string]; items: Dict[] }>;
+  /** `{tables, intersect, searchable}` of the many-to-many relationships, by name. */
+  manyToMany: Map<string, Dict>;
   /** `[where, what]`: what dvac metadata never manages, listed so that nothing is silent. */
   outOfModel: OutOfModel[];
   /** Tables that travel without metadata (forms, views only). */
@@ -72,6 +74,7 @@ export function readSolution(folder: string): Solution {
     relationships: new Map(),
     noMetadata: [],
     outOfModel: [],
+    manyToMany: new Map(),
   };
   const customizations = path.join(dir, 'Other', 'Customizations.xml');
   if (isFile(customizations)) {
@@ -137,11 +140,18 @@ function readChoice(solution: Solution, root: XmlElement): void {
 
 function readRelationship(solution: Solution, r: XmlElement): void {
   const type = r.findText('EntityRelationshipType');
+  const tables = [r.findText('FirstEntityName'), r.findText('SecondEntityName')].filter((t) => t !== null);
+  if (type === 'ManyToMany' && tables.length === 2) {
+    const searchable = r.findText('IsValidForAdvancedFind');
+    solution.manyToMany.set(r.get('Name') ?? '', dict({
+      tables, intersect: r.findText('IntersectEntityName'), searchable: searchable === null ? null : searchable === '1',
+    }));
+    return;
+  }
   if (type !== 'OneToMany') {
-    const tables = [r.findText('FirstEntityName'), r.findText('SecondEntityName')];
     solution.outOfModel.push({
       table: null, where: `relationship ${r.get('Name') ?? '?'}`,
-      what: type === 'ManyToMany' ? `many-to-many ${tables.map((t) => t ?? '?').join(' ↔ ')}` : `type '${type ?? '?'}'`,
+      what: `type '${type ?? '?'}'${type === 'ManyToMany' ? ' without its two tables' : ''}`,
     });
     return;
   }
@@ -197,7 +207,7 @@ const physicalName = (attribute: XmlElement): string => (attribute.get('Physical
 
 /** One view of several solutions; a component described differently twice is an error. */
 export function mergeSolutions(solutions: readonly Solution[]): SolutionContent {
-  const merged: SolutionContent = { choices: new Map(), tables: new Map(), relationships: new Map(), outOfModel: [], noMetadata: [] };
+  const merged: SolutionContent = { choices: new Map(), tables: new Map(), relationships: new Map(), manyToMany: new Map(), outOfModel: [], noMetadata: [] };
   const conflicts = new Set<string>();
   for (const solution of solutions) {
     for (const found of solution.outOfModel) {
@@ -214,6 +224,11 @@ export function mergeSolutions(solutions: readonly Solution[]): SolutionContent 
       else if (!equal(other.items, relationship.items)) {
         conflicts.add(`relationship (${relationship.key.map(repr).join(', ')})`);
       }
+    }
+    for (const [name, relationship] of solution.manyToMany) {
+      const other = merged.manyToMany.get(name);
+      if (other === undefined) merged.manyToMany.set(name, relationship);
+      else if (!equal(other, relationship)) conflicts.add(`relationship ${name}`);
     }
     for (const [name, table] of solution.tables) {
       const other = merged.tables.get(name);

@@ -12,7 +12,7 @@ import type { Action } from './diff.ts';
 import { normaliseFormula } from './formula.ts';
 import {
   BOOL_LABELS, COMPONENT, STRING_TYPES, desiredColumn, effectiveType, isExisting, localized, lookupTargets, modelLanguages, modelLcid,
-  prefixes, requiredLevel, solutionName,
+  prefixes, relatedTables, requiredLevel, solutionName,
 } from './model.ts';
 import type { Model } from './model.ts';
 import { SOURCE_FORMULA } from './server.ts';
@@ -70,6 +70,7 @@ function setProperty(body: Dict, name: string, value: Value): void {
   body.set(name, new Map(truthy(current) ? (current as Dict) : []).set('Value', value));
 }
 
+const MANY_TO_MANY = `${CRM}.ManyToManyRelationshipMetadata`;
 const tablePath = (table: string): string => `EntityDefinitions(LogicalName=${odataText(table.toLowerCase())})`;
 
 export type ApplyApi = Pick<Api, 'request' | 'requestId' | 'get' | 'getOrNull' | 'sleep'>;
@@ -82,6 +83,7 @@ export class Applier {
   private readonly languages: number[];
   private readonly solution: string;
   private readonly prefix: string;
+  private readonly relationships: Map<string, [string, Value]>;
   readonly touchedTables = new Set<string>();
   readonly touchedChoices = new Set<string>();
   /** Whether the changes made so far were published before the first delete. */
@@ -93,6 +95,7 @@ export class Applier {
     this.api = api;
     this.choices = new Map([...model.choices].map(([name, spec]) => [lower(name), [str(name), spec]]));
     this.tables = new Map(model.tables.map((t) => [lower(item(t, 'key')), t]));
+    this.relationships = new Map([...model.relationships ?? []].map(([name, spec]) => [lower(name), [str(name), spec]]));
     this.lcid = modelLcid(model.meta);
     this.languages = modelLanguages(model.meta);
     this.solution = solutionName(model.meta);
@@ -562,6 +565,42 @@ export class Applier {
     this.touchedTables.add(table.toLowerCase());
   }
 
+  // -- many-to-many relationships -------------------------------------------
+  private async createManyToMany(a: Action): Promise<void> {
+    const [name, spec] = this.manyToMany(a.name);
+    const [first = '', second = ''] = relatedTables(spec);
+    // The related menu of the forms belongs to the forms: its default, never changed afterwards.
+    const menu = { Behavior: 'UseCollectionName', Group: 'Details', Order: 10000 };
+    await this.post('RelationshipDefinitions', {
+      '@odata.type': MANY_TO_MANY,
+      SchemaName: name,
+      Entity1LogicalName: first,
+      Entity2LogicalName: second,
+      IntersectEntityName: lower(get(spec, 'intersect', name)),
+      IsValidForAdvancedFind: truthy(get(spec, 'searchable', true)),
+      Entity1AssociatedMenuConfiguration: menu,
+      Entity2AssociatedMenuConfiguration: menu,
+    });
+    this.touchedTables.add(first).add(second);
+  }
+
+  private async updateManyToMany(a: Action): Promise<void> {
+    const [name, spec] = this.manyToMany(a.name);
+    const body = (await this.api.get(`RelationshipDefinitions(SchemaName=${odataText(a.name)})/${MANY_TO_MANY}`)) as Dict;
+    const id = str(item(body, 'MetadataId'));
+    if (a.solution_component) return this.addComponent(id, a.solution_component);
+    if (!a.changes?.searchable) throw new OperationError(`relationship ${name}: nothing to update`);
+    body.set('@odata.type', MANY_TO_MANY).set('IsValidForAdvancedFind', newValue(a, 'searchable'));
+    await this.put(`RelationshipDefinitions(${id})`, body);
+    for (const table of relatedTables(spec)) this.touchedTables.add(table);
+  }
+
+  private manyToMany(name: string): [string, Value] {
+    const found = this.relationships.get(name.toLowerCase());
+    if (!found) throw new OperationError(`relationship ${name} is not in the model`);
+    return found;
+  }
+
   /** Dataverse builds the index of the key asynchronously. */
   private async createKey(a: Action): Promise<void> {
     const table = a.table ?? '';
@@ -604,7 +643,7 @@ export class Applier {
     switch (kind) {
       case 'table': return `EntityDefinitions(${id})`;
       case 'choice': return `GlobalOptionSetDefinitions(${id})`;
-      case 'target': return `RelationshipDefinitions(${id})`;
+      case 'target': case 'n:n': return `RelationshipDefinitions(${id})`;
       case 'key': return `${table}/Keys(${id})`;
       // The relationship of a lookup takes its column with it.
       default: return relationship === undefined ? `${table}/Attributes(${id})` : `RelationshipDefinitions(${relationship})`;
@@ -632,6 +671,8 @@ export class Applier {
       case 'update lookup': return this.updateLookup(a);
       case 'create target': return this.createTarget(a);
       case 'update target': throw new OperationError('a target cannot be updated');
+      case 'create n:n': return this.createManyToMany(a);
+      case 'update n:n': return this.updateManyToMany(a);
       case 'create key': return this.createKey(a);
       case 'update key': throw new OperationError('an alternate key cannot be updated');
     }

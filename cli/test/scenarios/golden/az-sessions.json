@@ -70,6 +70,18 @@
     "      - {value: 100000003, label: Cancelled, color: \"#E81123\"}",
     ""
    ],
+   "dataverse/metadata/relationships.dv.metadata.yaml": [
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/relationships.schema.json",
+    "# Every many-to-many relationship of the model. One-to-many relationships are lookup columns.",
+    "relationships:",
+    "  prfx_crm_Order_Account:",
+    "    tables: [prfx_crm_Order, Account]",
+    "  prfx_crm_Customer_Partner:",
+    "    tables: [prfx_crm_Customer, prfx_crm_Customer]",
+    "    intersect: prfx_crm_partnership",
+    "    searchable: false",
+    ""
+   ],
    "dataverse/metadata/tables/Account.dv.metadata.yaml": [
     "# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/table.schema.json",
     "key: Account",
@@ -310,7 +322,6 @@
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute,ReferencedEntity,CascadeConfiguration,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='account')/Keys?$select=SchemaName,LogicalName,KeyAttributes,MetadataId,IsManaged | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
-   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName,IsCustomRelationship,Entity1LogicalName,Entity2LogicalName | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')?$select=MetadataId,LogicalName,DisplayName,DisplayCollectionName,Description,OwnershipType,IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute,PrimaryIdAttribute,EntitySetName,IsManaged | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType,IsManaged | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType,IsManaged&$skiptoken=7 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
@@ -325,7 +336,6 @@
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute,ReferencedEntity,CascadeConfiguration,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Keys?$select=SchemaName,LogicalName,KeyAttributes,MetadataId,IsManaged | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
-   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/ManyToManyRelationships?$select=SchemaName,IsCustomRelationship,Entity1LogicalName,Entity2LogicalName | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')?$select=MetadataId,LogicalName,DisplayName,DisplayCollectionName,Description,OwnershipType,IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute,PrimaryIdAttribute,EntitySetName,IsManaged | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType,IsManaged | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType,IsManaged&$skiptoken=7 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
@@ -339,7 +349,7 @@
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute,ReferencedEntity,CascadeConfiguration,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Keys?$select=SchemaName,LogicalName,KeyAttributes,MetadataId,IsManaged | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
-   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/ManyToManyRelationships?$select=SchemaName,IsCustomRelationship,Entity1LogicalName,Entity2LogicalName | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/RelationshipDefinitions/Microsoft.Dynamics.CRM.ManyToManyRelationshipMetadata?$select=SchemaName,MetadataId,IsCustomRelationship,IsManaged,IsValidForAdvancedFind,Entity1LogicalName,Entity2LogicalName,IntersectEntityName | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/RetrieveProvisionedLanguages() | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--subscription-sub-1 | user-agent=dvac-metadata"
   ],
   "files": {
@@ -358,7 +368,7 @@
     "  \"az_account\": \"dev@contoso.com (tenant tenant-1)\",",
     "  \"solution\": \"prfx_crm_Core\",",
     "  \"model_dir\": \"<root>/dataverse/metadata\",",
-    "  \"model_hash\": \"5ff0db5cb1b8c1bada70793e2c35173e2687a6e41dba71eb6944736fb6534a2f\",",
+    "  \"model_hash\": \"2163ffc3697bc4cf858e12151c546108a78391e6308235c47e5481a675958ded\",",
     "  \"actions\": [],",
     "  \"blocked\": [],",
     "  \"unmanaged\": [],",
@@ -405,7 +415,6 @@
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='account')/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute,ReferencedEntity,CascadeConfiguration,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='account')/Keys?$select=SchemaName,LogicalName,KeyAttributes,MetadataId,IsManaged | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='account')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
-   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='account')/ManyToManyRelationships?$select=SchemaName,IsCustomRelationship,Entity1LogicalName,Entity2LogicalName | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')?$select=MetadataId,LogicalName,DisplayName,DisplayCollectionName,Description,OwnershipType,IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute,PrimaryIdAttribute,EntitySetName,IsManaged | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType,IsManaged | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType,IsManaged&$skiptoken=7 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
@@ -420,7 +429,6 @@
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute,ReferencedEntity,CascadeConfiguration,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Keys?$select=SchemaName,LogicalName,KeyAttributes,MetadataId,IsManaged | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
-   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_customer')/ManyToManyRelationships?$select=SchemaName,IsCustomRelationship,Entity1LogicalName,Entity2LogicalName | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')?$select=MetadataId,LogicalName,DisplayName,DisplayCollectionName,Description,OwnershipType,IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute,PrimaryIdAttribute,EntitySetName,IsManaged | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType,IsManaged | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,RequiredLevel,IsAuditEnabled,IsValidForAdvancedFind,IsCustomAttribute,AttributeOf,AutoNumberFormat,SourceType,IsManaged&$skiptoken=7 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
@@ -434,7 +442,7 @@
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute,ReferencedEntity,CascadeConfiguration,MetadataId | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Keys?$select=SchemaName,LogicalName,KeyAttributes,MetadataId,IsManaged | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
-   "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_crm_order')/ManyToManyRelationships?$select=SchemaName,IsCustomRelationship,Entity1LogicalName,Entity2LogicalName | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
+   "GET | /api/data/v9.2/RelationshipDefinitions/Microsoft.Dynamics.CRM.ManyToManyRelationshipMetadata?$select=SchemaName,MetadataId,IsCustomRelationship,IsManaged,IsValidForAdvancedFind,Entity1LogicalName,Entity2LogicalName,IntersectEntityName | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata",
    "GET | /api/data/v9.2/RetrieveProvisionedLanguages() | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--tenant-TENANT-1 | user-agent=dvac-metadata"
   ],
   "files": {}

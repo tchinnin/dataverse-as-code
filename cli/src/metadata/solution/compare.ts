@@ -7,12 +7,12 @@ import type { Dict, Value } from '../../core/python.ts';
 import type { Comparison, SolutionOptions } from '../../core/solution.ts';
 import { CASCADE_ACTIONS, cascadeLabel } from '../cascade.ts';
 import { diff } from '../diff.ts';
-import { desiredColumn, isExisting, loadModel, localizeModel, localized, modelLcid, primaryColumn, stateCode } from '../model.ts';
+import { desiredColumn, isExisting, loadModel, localizeModel, localized, modelLcid, primaryColumn, relatedTables, stateCode } from '../model.ts';
 import type { Model } from '../model.ts';
 import { emptyState } from '../server.ts';
 import type { ServerTable } from '../server.ts';
 import { Builder } from './builder.ts';
-import { NOTHING_OWNED, NO_METADATA, holdsNothing, wantedTables } from './import.ts';
+import { NOTHING_OWNED, NOT_PREFIXED, NO_METADATA, holdsNothing, wantedTables } from './import.ts';
 import { byName, mergeSolutions, readSolution } from './read.ts';
 
 /** Readable value: a label in one language is shown as its text. */
@@ -27,7 +27,7 @@ function show(v: Json, base: number): string {
   return typeof value === 'string' ? repr(value) : str(value);
 }
 
-const skippedName = (where: string): string => where.replace(/^(?:table|choice) /, '').toLowerCase();
+const skippedName = (where: string): string => where.replace(/^(?:table|choice|relationship) /, '').toLowerCase();
 
 /** Labels and colors by value, as a plan reads them on the server. */
 function optionState(list: Value, base: number): { options: Dict; colors: Dict } {
@@ -60,6 +60,7 @@ export function compare(options: SolutionOptions, modelDir: string): Comparison 
   const wanted = wantedTables(options.only);
   if (wanted !== null) {
     model.choices = new Map();
+    model.relationships = new Map();
     model.tables = model.tables.filter((t) => wanted.has(lower(item(t, 'key'))));
   }
   const modelTables = new Map(model.tables.map((t) => [lower(item(t, 'key')), t]));
@@ -73,7 +74,7 @@ export function compare(options: SolutionOptions, modelDir: string): Comparison 
 
   for (const [name, spec] of wanted === null ? byName(merged.choices) : []) {
     if (!full.owned(name)) {
-      full.skipped.push([`choice ${name}`, 'not prefixed with the publisher prefix']);
+      full.skipped.push([`choice ${name}`, NOT_PREFIXED]);
       continue;
     }
     const doc = full.choice(name, spec);
@@ -138,6 +139,22 @@ export function compare(options: SolutionOptions, modelDir: string): Comparison 
     }
     state.tables.set(low, table);
     state.scopeTables.push(low);
+  }
+  for (const [name, found] of wanted === null ? byName(merged.manyToMany) : []) {
+    if (!full.owned(name)) {
+      full.skipped.push([`relationship ${name}`, NOT_PREFIXED]);
+      continue;
+    }
+    const doc = full.relationship(name, found, modelKeys);
+    const intersect = truthy(get(doc, 'intersect')) ? lower(get(doc, 'intersect')) : name.toLowerCase();
+    const searchable = get(doc, 'searchable');
+    state.relationships.set(name.toLowerCase(), {
+      name, tables: relatedTables(doc), intersect, searchable: searchable === null ? null : truthy(searchable),
+    });
+    const declared = [...model.relationships ?? []].find(([n]) => lower(n) === name.toLowerCase())?.[1];
+    if (declared === undefined) continue;
+    if (searchable === false && !has(declared, 'searchable')) undeclared.push(`relationship ${name}.searchable = False`);
+    if (intersect !== name.toLowerCase() && !has(declared, 'intersect')) undeclared.push(`relationship ${name}.intersect = ${show(intersect, base)}`);
   }
   for (const name of merged.noMetadata) {
     if (wanted === null || wanted.has(name.toLowerCase())) full.skipped.push([`table ${name}`, NO_METADATA]);

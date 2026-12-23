@@ -313,10 +313,12 @@ describe('dvac-metadata-solution TestCompare', () => {
   test('test_table_only_on_one_side', async () => {
     withSamples();
     fs.unlinkSync(path.join(model, CUSTOMER));
+    fs.unlinkSync(path.join(model, 'relationships.dv.metadata.yaml'));
     editFile(model, ORDER, '    target: prfx_crm_Customer', '    target: account');
     editFile(model, ORDER, 'target: [Account, prfx_crm_Customer]', 'target: [Account, Contact]');
     const { out } = await compare();
     includes(out, '+ table prfx_crm_customer');
+    includes(out, 'prfx_crm_Order_Account');
     includes(out, "~ prfx_crm_Order.prfx_CustomerId.target: model='account'  solution='prfx_crm_customer'");
   });
 

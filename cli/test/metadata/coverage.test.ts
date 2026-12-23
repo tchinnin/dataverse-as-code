@@ -1,15 +1,18 @@
 /** Existing tables, local Choices, status reasons, lookups with several targets, and what dvac doesn't manage. */
 import * as assert from 'node:assert/strict';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { beforeEach, describe, test } from 'node:test';
 import type { TestContext } from 'node:test';
+import { get } from '../../src/core/python.ts';
+import { loadYamlFile } from '../../src/core/model.ts';
 import { diff } from '../../src/metadata/diff.ts';
 import type { Model } from '../../src/metadata/model.ts';
 import { LOCAL_CHOICE } from '../../src/metadata/model.ts';
 import { normaliseColumn, setTargets } from '../../src/metadata/server.ts';
 import type { ServerState } from '../../src/metadata/server.ts';
 import { validateModel } from '../../src/metadata/validate.ts';
-import { ACCOUNT, ORDER, SOLUTION_FIXTURE, SampleModel, copyDir, dvac, editFile, includes, json } from '../support.ts';
+import { ACCOUNT, ORDER, SAMPLES, SOLUTION_FIXTURE, SampleModel, copyDir, dvac, editFile, includes, json } from '../support.ts';
 import { label, loadSamples, mirrorServer, serverColumn, serverTable } from './support.ts';
 
 describe('validation of what the format describes', () => {
@@ -138,7 +141,7 @@ describe('compare says what dvac does not manage', () => {
     const compare = () => dvac('metadata', 'compare', solution, '--model', model.dir);
     includes((await compare()).out, 'STATUS: in-sync');
     editFile(solution, 'Other/Relationships/Account.xml', '</EntityRelationships>',
-      '<EntityRelationship Name="prfx_order_account"><EntityRelationshipType>ManyToMany</EntityRelationshipType>' +
+      '<EntityRelationship Name="other_order_account"><EntityRelationshipType>ManyToMany</EntityRelationshipType>' +
       '<FirstEntityName>prfx_crm_Order</FirstEntityName><SecondEntityName>Account</SecondEntityName></EntityRelationship></EntityRelationships>');
     editFile(solution, 'Other/Solution.xml', '</SolutionManifest>',
       '<RootComponents><RootComponent type="1" schemaName="account" /><RootComponent type="61" schemaName="a" />' +
@@ -146,7 +149,7 @@ describe('compare says what dvac does not manage', () => {
     const view = path.join('Entities', 'Account', 'SavedQueries', 'a.xml');
     copyDir(path.join(solution, 'Other', 'Solution.xml'), path.join(solution, view));
     const { out } = await compare();
-    includes(out, '! relationship prfx_order_account: many-to-many prfx_crm_Order ↔ Account');
+    includes(out, '! relationship other_order_account: not prefixed with the publisher prefix');
     includes(out, '! solution prfx_crm_Core: 2 × web resource');
     includes(out, '! solution prfx_crm_Core: 1 × component of type 999');
     includes(out, '! table Account: 1 view(s)');
@@ -167,3 +170,64 @@ describe('compare says what dvac does not manage', () => {
   });
 });
 
+
+describe('many-to-many relationships', () => {
+  const FILE = 'relationships.dv.metadata.yaml';
+  const setup = (t: TestContext) => {
+    const model = new SampleModel(t);
+    const solution = path.join(model.root, 'solution');
+    copyDir(SOLUTION_FIXTURE, solution);
+    const xml = 'Other/Relationships/prfx_crm_Order.xml';
+    return { model, solution, xml, file: path.join(model.dir, FILE), at: ['--model', model.dir] };
+  };
+
+  test('compare reports each difference', async (t) => {
+    const { model, solution, xml, file, at } = setup(t);
+    const compare = async () => (await dvac('metadata', 'compare', solution, ...at)).out;
+    editFile(solution, xml, 'prfx_crm_partnership', 'prfx_crm_partners');
+    editFile(solution, xml, '<IsValidForAdvancedFind>1', '<IsValidForAdvancedFind>0');
+    const out = await compare();
+    includes(out, 'prfx_crm_Customer_Partner.intersect');
+    includes(out, '· relationship prfx_crm_Order_Account.searchable = False');
+    includes(out, 'STATUS: drift');
+    fs.unlinkSync(file);
+    includes(await compare(), '+ n:n prfx_crm_Order_Account');
+    fs.writeFileSync(file, 'relationships:\n  prfx_Extra: {tables: [Account, prfx_crm_Order]}\n');
+    includes(await compare(), '- n:n prfx_Extra');
+    assert.ok(model.dir);
+  });
+
+  test('import adopts them, keeps the spelling and what the solution does not say', async (t) => {
+    const { solution, file, at } = setup(t);
+    const write = () => dvac('metadata', 'import', solution, ...at, '--write');
+    const samples = fs.readFileSync(file, 'utf8');
+    fs.unlinkSync(file);
+    await write();
+    const adopted = loadYamlFile(file);
+    assert.deepEqual(get(adopted, 'relationships'), get(loadYamlFile(path.join(SAMPLES, FILE)), 'relationships'));
+    fs.writeFileSync(file, samples.replace('[prfx_crm_Order, Account]', '[account, prfx_crm_order]'));
+    includes((await dvac('metadata', 'import', solution, ...at)).out, 'STATUS: no-changes');
+  });
+
+  test('a choice keeps the spelling of the model', async (t) => {
+    const { solution, at } = setup(t);
+    const entity = 'Entities/prfx_crm_Customer/Entity.xml';
+    const text = fs.readFileSync(path.join(solution, entity), 'utf8');
+    fs.writeFileSync(path.join(solution, entity), text.replace(/<OptionSetName>.*?<\/OptionSetName>/g, (m) => `<OptionSetName>${m.slice(15, -16).toLowerCase()}</OptionSetName>`));
+    includes((await dvac('metadata', 'import', solution, ...at)).out, 'STATUS: no-changes');
+  });
+
+  test('validate checks the names and the tables', async (t) => {
+    const { model, file } = setup(t);
+    const validate = async (text: string) => {
+      fs.writeFileSync(file, `relationships:\n${text}`);
+      const { out, err } = await dvac('metadata', 'validate', model.dir);
+      return out + err;
+    };
+    includes(await validate('  prfx_A: {tables: [prfx_crm_Order, prfx_Nope]}\n'), "'prfx_nope' is not a table of the model");
+    includes(await validate('  other_A: {tables: [prfx_crm_Order, Account]}\n'), "must start with the publisher prefix 'prfx_'");
+    includes(await validate('  prfx_A: {tables: [prfx_crm_Order, Account]}\n  prfx_a: {tables: [prfx_crm_Order, Account]}\n'), 'duplicate relationship');
+    includes(await validate('  prfx_A: {tables: [prfx_crm_Order, Account, Account]}\n'), 'is too long');
+    includes(await validate('  prfx_A: {tables: [prfx_crm_Order]}\n'), 'is too short');
+  });
+});

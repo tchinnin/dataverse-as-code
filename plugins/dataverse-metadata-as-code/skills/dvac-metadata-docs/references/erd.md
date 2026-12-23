@@ -28,7 +28,9 @@ One relationship per target of a lookup column: `<target> <parent>--o{ <table> :
 - `|o` — the lookup is optional: zero or one parent.
 - `<cascade>` is the preset (`parental`, `referential`, `restrict`) or the custom mapping, as in the plan.
 
-A target outside the model (`account`, `systemuser`…) or outside `--tables` appears as an entity without columns. N:N relationships are outside the model, so they are not drawn.
+A target outside the model (`account`, `systemuser`…) or outside `--tables` appears as an entity without columns.
+
+A many-to-many relationship is drawn as `<table> }o--o{ <table> : "<relationship>"`, as soon as one of its tables is in the diagram.
 
 ## Languages
 

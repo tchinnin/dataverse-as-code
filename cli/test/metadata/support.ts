@@ -2,7 +2,7 @@ import { json } from '../support.ts';
 import { SAMPLES } from '../support.ts';
 import { sortText, deepCopy, elements, entries, get, has, item, lower, str, truthy } from '../../src/core/python.ts';
 import type { Dict, Value } from '../../src/core/python.ts';
-import { desiredColumn, loadModel, stateCode } from '../../src/metadata/model.ts';
+import { desiredColumn, loadModel, relatedTables, stateCode } from '../../src/metadata/model.ts';
 import type { Model } from '../../src/metadata/model.ts';
 import type { ServerState, ServerTable } from '../../src/metadata/server.ts';
 
@@ -26,8 +26,15 @@ const optionState = (options: Value): { options: Dict; colors: Dict } => ({
 /** Server state identical to the model (what a read would return after an apply). */
 export function mirrorServer(model: Model): ServerState {
   const state: ServerState = {
-    components: new Set(), choices: new Map(), tables: new Map(), scopeChoices: [], scopeTables: [],
+    components: new Set(), choices: new Map(), tables: new Map(), relationships: new Map(), scopeChoices: [], scopeTables: [],
   };
+  for (const [key, spec] of model.relationships ?? []) {
+    const name = str(key);
+    state.components.add(`n-${name}`.toLowerCase());
+    state.relationships.set(name.toLowerCase(), {
+      name, id: `n-${name}`, tables: relatedTables(spec), intersect: lower(get(spec, 'intersect', name)), searchable: truthy(get(spec, 'searchable', true)),
+    });
+  }
   for (const [key, spec] of model.choices) {
     const name = str(key);
     state.components.add(`c-${name}`.toLowerCase());

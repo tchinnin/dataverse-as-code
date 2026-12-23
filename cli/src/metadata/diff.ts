@@ -9,22 +9,22 @@ import type { Dict, Value } from '../core/python.ts';
 import { CASCADE_ACTIONS, cascadeLabel, expandCascade } from './cascade.ts';
 import { formulaOrder, normaliseFormula } from './formula.ts';
 import {
-  CUSTOM_OPTION_MIN, LABEL_FIELDS, baseText, columnKind, desiredColumn, isExisting, labelChange, localized, lookupTargets,
-  modelLcid, primaryColumn, stateCode, stateName, usedLanguages,
+  COMPONENT, CUSTOM_OPTION_MIN, LABEL_FIELDS, baseText, columnKind, desiredColumn, isExisting, labelChange, localized, lookupTargets,
+  modelLcid, prefixes, primaryColumn, relatedTables, stateCode, stateName, usedLanguages,
 } from './model.ts';
 import type { Model } from './model.ts';
-import { MAX_COUNT } from './removal.ts';
+import { MAX_COUNT, holdsRelationship } from './removal.ts';
 import type { Removal } from './removal.ts';
 import type { ServerState, ServerStatus, ServerTable } from './server.ts';
 
 /** Phase order of the actions of a plan. */
-const PHASES = ['choice', 'option', 'table', 'status', 'column', 'lookup', 'target', 'formula', 'key'] as const;
+const PHASES = ['choice', 'option', 'table', 'status', 'column', 'lookup', 'target', 'n:n', 'formula', 'key'] as const;
 export type Kind = (typeof PHASES)[number];
 /** What is part of another component: to create one changes that component. */
 const PART_OF: readonly Kind[] = ['option', 'status', 'target'];
 
 /** Order of the deletes, after every other action. The keys go first: they free their columns. */
-const DELETES: readonly Kind[] = ['target', 'option', 'status', 'column', 'table', 'choice'];
+const DELETES: readonly Kind[] = ['n:n', 'target', 'option', 'status', 'column', 'table', 'choice'];
 const phaseOf = ({ op, kind }: Pick<Action, 'op' | 'kind'>): number =>
   op !== 'delete' ? PHASES.indexOf(kind) : kind === 'key' ? -1 : PHASES.length + DELETES.indexOf(kind);
 
@@ -182,16 +182,16 @@ export function diff(model: Model, server: ServerState): Diff {
       out.unmanaged.push({ kind: 'column', name: `${key}.${name}`, detail: type });
     }
     diffKeys(out, key, table, have);
-    for (const { kind, name, detail } of have.outOfModel ?? []) {
-      if (!out.unmanaged.some((u) => u.kind === kind && u.name === name)) out.unmanaged.push({ kind, name, detail });
-    }
   }
   for (const name of server.scopeTables) if (!tableNames.has(name)) out.unmanaged.push({ kind: 'table', name });
+
+  diffRelationships(out, model, server, tableNames);
 
   // A component a managed solution installed changes in its source environment: here the change
   // would only add an unmanaged layer over it. Adding it to the solution, or a column to it, is fine.
   const existingTables = new Set(model.tables.filter(isExisting).map((t) => lower(item(t, 'key'))));
   const managed = (a: Action): boolean => {
+    if (a.kind === 'n:n') return server.relationships.get(a.name.toLowerCase())?.managed === true;
     if (a.kind === 'choice') return server.choices.get(a.name.toLowerCase())?.managed === true;
     if (a.kind === 'option' && a.choice !== undefined) return server.choices.get(a.choice.toLowerCase())?.managed === true;
     const table = server.tables.get((a.table ?? a.name).toLowerCase());
@@ -215,6 +215,47 @@ export function diff(model: Model, server: ServerState): Diff {
   // Stable: keeps the model order within a phase.
   out.actions.sort((a, b) => phaseOf(a) - phaseOf(b));
   return out;
+}
+
+/** Many-to-many relationships. */
+function diffRelationships(out: Diff, model: Model, server: ServerState, tables: ReadonlySet<string>): void {
+  const [prefix, scope] = prefixes(model.meta);
+  const declared = new Set<string>();
+  for (const [key, spec] of model.relationships ?? []) {
+    const name = str(key);
+    declared.add(name.toLowerCase());
+    const have = server.relationships.get(name.toLowerCase());
+    if (have === undefined) {
+      out.actions.push({ op: 'create', kind: 'n:n', name, detail: elements(item(spec, 'tables')).map(str).join(' ↔ ') });
+      continue;
+    }
+    const fixed: [field: string, server: string, model: string][] = [
+      ['tables', sortText(have.tables).join(', '), sortText(relatedTables(spec)).join(', ')],
+      ['intersect', have.intersect, has(spec, 'intersect') ? lower(get(spec, 'intersect')) : have.intersect],
+    ];
+    for (const [field, before, after] of fixed) {
+      if (before === after) continue;
+      out.blocked.push({
+        kind: 'n:n', name, field, server: before, model: after,
+        reason: `the ${field === 'tables' ? 'tables' : 'hidden table'} of a many-to-many relationship cannot be changed (needs a relationship with another name)`,
+      });
+    }
+    const searchable = get(spec, 'searchable');
+    if (searchable !== null && have.searchable !== null && searchable !== have.searchable) {
+      out.actions.push({ op: 'update', kind: 'n:n', name, changes: { searchable: [have.searchable, searchable] } });
+    }
+    if (!holdsRelationship(server, have)) {
+      out.actions.push({
+        op: 'update', kind: 'n:n', name, changes: { solution: ['absent', 'present'] }, solution_component: COMPONENT.relationship,
+      });
+    }
+  }
+  for (const [name, { name: shown, managed, tables: related }] of server.relationships) {
+    if (declared.has(name)) continue;
+    // Those another product installed are not the project's.
+    if (managed && !name.startsWith(`${prefix}_`)) continue;
+    if (name.startsWith(scope) || related.some((t) => tables.has(t))) out.unmanaged.push({ kind: 'n:n', name: shown, detail: related.join(' ↔ ') });
+  }
 }
 
 /** What holds a list of options: a global Choice, or the column of a local one. */
@@ -496,6 +537,7 @@ function deletion(a: Action, removals: readonly Removal[]): string {
   switch (a.kind) {
     case 'table': return `delete table ${name}, with ${counted} row(s), its forms and its views`;
     case 'column': return `delete column ${name}${rows === undefined ? '' : `, with the value of ${counted} row(s)`}`;
+    case 'n:n': return `delete many-to-many relationship ${name}, with ${counted} link(s) between rows`;
     case 'target': return `delete target ${name}: the rows that point to this table lose the link`;
     case 'option': case 'status': return `delete ${a.kind === 'status' ? 'status reason' : 'option'} ${name}: ${RELEASED}`;
     case 'key': return `delete key ${name}: nothing prevents duplicates any more, and what finds rows by this key fails`;

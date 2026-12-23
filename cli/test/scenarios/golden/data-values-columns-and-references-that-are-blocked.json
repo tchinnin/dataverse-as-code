@@ -156,7 +156,7 @@
     "      \"row\": \"prfx_code=\\\"D\\\"\",",
     "      \"body\": {",
     "        \"prfx_code\": \"D\",",
-    "        \"prfx_RegionId@odata.bind\": \"/prfx_regions(00000000-0000-0000-0000-000000000036)\"",
+    "        \"prfx_RegionId@odata.bind\": \"/prfx_regions(00000000-0000-0000-0000-000000000038)\"",
     "      },",
     "      \"links\": {},",
     "      \"display\": {",

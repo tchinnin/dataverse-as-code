@@ -4,14 +4,15 @@
  * managed solution, with the prefix of the publisher, of a type the format describes. Anything else is
  * kept, with the reason. A component that something else uses blocks the plan. */
 import type { Api } from '../core/api.ts';
+import { odataText } from '../core/api.ts';
 import { ApiError } from '../core/errors.ts';
 import { elements, equal, get, item, lower, sortText, str, truthy } from '../core/python.ts';
 import type { Dict, Value } from '../core/python.ts';
 import { COMPONENT, CUSTOM_OPTION_MIN, baseText, isExisting, modelLcid, prefixes, stateName } from './model.ts';
 import type { Model } from './model.ts';
-import type { ServerState, ServerTable } from './server.ts';
+import type { ServerRelationship, ServerState, ServerTable } from './server.ts';
 
-export type RemovalKind = 'key' | 'option' | 'status' | 'target' | 'column' | 'table' | 'choice';
+export type RemovalKind = 'n:n' | 'key' | 'option' | 'status' | 'target' | 'column' | 'table' | 'choice';
 
 /** A component the model doesn't declare. */
 export interface Removal {
@@ -46,6 +47,13 @@ const MANAGED = 'installed by a managed solution';
 /** The Web API counts up to this number. */
 export const MAX_COUNT = 5000;
 
+/** Whether the solution holds a relationship: itself, or with everything one of its tables holds. */
+export const holdsRelationship = (server: ServerState, { id, tables }: ServerRelationship): boolean =>
+  !id || server.components.has(id.toLowerCase()) || tables.some((name) => {
+    const table = server.tables.get(name) ?? server.otherTables?.get(name);
+    return !!table?.metadataId && server.wholeTables?.has(table.metadataId.toLowerCase()) === true;
+  });
+
 /** Everything the model could declare and doesn't, in the order of the deletes. */
 export function undeclared(model: Model, server: ServerState): Removal[] {
   const found: Removal[] = [];
@@ -66,6 +74,18 @@ export function undeclared(model: Model, server: ServerState): Removal[] {
       add({ kind: 'option', name: `${owner.name}:${str(value)}`, ...owner.fields, value, detail: baseText(text, base), id: null, kept });
     }
   };
+
+  const declaredRelationships = new Set([...model.relationships?.keys() ?? []].map(lower));
+  const keptRelationships: ServerRelationship[] = [];
+  for (const [name, relationship] of server.relationships) {
+    if (declaredRelationships.has(name)) continue;
+    const kept = reasonOf(
+      [!name.startsWith(`${prefix}_`), 'without the publisher prefix'], [relationship.managed, MANAGED],
+      [!holdsRelationship(server, relationship), NOT_IN_SOLUTION],
+    );
+    if (kept !== null) keptRelationships.push(relationship);
+    add({ kind: 'n:n', name: relationship.name, detail: relationship.tables.join(' ↔ '), id: relationship.id ?? null, kept });
+  }
 
   const modelTables = new Map(model.tables.map((t) => [lower(item(t, 'key')), t]));
   for (const [logical, table] of server.tables) {
@@ -133,7 +153,7 @@ export function undeclared(model: Model, server: ServerState): Removal[] {
     const table = server.otherTables?.get(logical);
     add({
       kind: 'table', name: logical, detail: '', id: table?.metadataId ?? null,
-      kept: table ? reasonOf([!has(table.metadataId), NOT_IN_SOLUTION], [table.managed, MANAGED]) ?? holdsUnknown(table) : 'not read',
+      kept: table ? reasonOf([!has(table.metadataId), NOT_IN_SOLUTION], [table.managed, MANAGED]) ?? holdsUnknown(table, keptRelationships.filter((r) => r.tables.includes(logical))) : 'not read',
     });
   }
 
@@ -150,11 +170,11 @@ export function undeclared(model: Model, server: ServerState): Removal[] {
 const textOf = (v: Value): string | null => (typeof v === 'string' ? v : null);
 
 /** What the format can't describe in a table: to delete the table would delete it too. */
-function holdsUnknown(table: ServerTable): string | null {
+function holdsUnknown(table: ServerTable, relationships: readonly ServerRelationship[]): string | null {
   if (!['standard', 'activity', 'elastic'].includes(table.table_type)) return `dvac can't describe a ${table.table_type} table`;
   const held = [
     ...table.unmanagedColumns.filter((c) => c.problem ?? c.managed).map((c) => `column ${c.name} (${c.problem ?? MANAGED})`),
-    ...(table.outOfModel ?? []).map((o) => `${o.kind} ${o.name} (${o.detail})`),
+    ...relationships.map((r) => `relationship ${r.name} (${r.tables.join(' ↔ ')})`),
   ];
   return held.length ? `it holds what dvac doesn't manage: ${held.join(', ')}` : null;
 }
@@ -163,7 +183,7 @@ function holdsUnknown(table: ServerTable): string | null {
 // What uses a component, and what is lost with it
 // ------------------------------------------------------------------------- //
 const TYPE_OF: Partial<Record<RemovalKind, number>> = {
-  key: COMPONENT.key, target: COMPONENT.relationship, column: COMPONENT.column, table: COMPONENT.table, choice: COMPONENT.choice,
+  'n:n': COMPONENT.relationship, key: COMPONENT.key, target: COMPONENT.relationship, column: COMPONENT.column, table: COMPONENT.table, choice: COMPONENT.choice,
 };
 /** `dependencytype` of what disappears with the component. */
 const INTERNAL = 1;
@@ -210,7 +230,7 @@ function modelFormulas(server: ServerState): Set<string> {
     .filter((c) => get(c, 'type') === 'formula').map((c) => str(get(c, 'metadata_id')).toLowerCase()));
 }
 
-async function count(api: RemovalApi, table: ServerTable, filter: string): Promise<number | null> {
+async function count(api: RemovalApi, table: Pick<ServerTable, 'set' | 'pk'>, filter: string): Promise<number | null> {
   try {
     const answer = await api.get(`${api.query(table.set ?? '', { select: table.pk ?? '', filter, top: '1' })}&$count=true`);
     const found = get(answer, '@odata.count');
@@ -219,6 +239,12 @@ async function count(api: RemovalApi, table: ServerTable, filter: string): Promi
     if (error instanceof ApiError) return null;
     throw error;
   }
+}
+
+/** Links of a many-to-many relationship: the rows of its hidden table. */
+async function countLinks(api: RemovalApi, intersect: string): Promise<number | null> {
+  const row = await api.getOrNull(`EntityDefinitions(LogicalName=${odataText(intersect)})?$select=EntitySetName,PrimaryIdAttribute`);
+  return row === null ? null : count(api, { set: str(get(row, 'EntitySetName')), pk: str(get(row, 'PrimaryIdAttribute')) }, '');
 }
 
 function columnFilter({ name, detail }: Removal): string {
@@ -256,6 +282,7 @@ export async function readRemovals(api: RemovalApi, model: Model, server: Server
       }
     }
     r.usedBy = sortText(used);
+    if (r.kind === 'n:n') r.rows = await countLinks(api, server.relationships.get(r.name.toLowerCase())?.intersect ?? '');
     const table = server.tables.get((r.table ?? '').toLowerCase()) ?? server.otherTables?.get(r.name);
     if (!table) continue;
     if (r.kind === 'table') r.rows = await count(api, table, '');

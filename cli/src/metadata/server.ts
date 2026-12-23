@@ -64,12 +64,24 @@ export interface ServerTable {
   pk?: string;
   /** Status reasons by value; absent when the table has none. */
   statuses?: Map<number, ServerStatus>;
-  /** What dvac never manages, to be reported: relationships between many rows. */
-  outOfModel?: { kind: string; name: string; detail: string }[];
   /** Installed by a managed solution: changed in its source environment, never here. */
   managed?: boolean;
   /** Logical names of the declared columns that a managed solution installed. */
   managedColumns?: Set<string>;
+}
+
+/** A many-to-many relationship. */
+export interface ServerRelationship {
+  /** Schema Name. */
+  name: string;
+  id?: string;
+  managed?: boolean;
+  /** Logical names of the two tables. */
+  tables: string[];
+  /** Hidden table that holds the links. */
+  intersect: string;
+  /** Null when it isn't known. */
+  searchable: boolean | null;
 }
 
 export interface ServerState {
@@ -79,6 +91,8 @@ export interface ServerState {
   wholeTables?: Set<string>;
   choices: Map<string, ServerChoice>;
   tables: Map<string, ServerTable>;
+  /** Many-to-many relationships, by lowercase name. */
+  relationships: Map<string, ServerRelationship>;
   scopeChoices: string[];
   scopeTables: string[];
   /** Tables of the scope that the model doesn't declare. Only read when the model deletes. */
@@ -88,6 +102,7 @@ export interface ServerState {
 }
 
 export const emptyState = (): ServerState => ({
+  relationships: new Map(),
   components: new Set(), wholeTables: new Set(), choices: new Map(), tables: new Map(), scopeChoices: [], scopeTables: [],
 });
 
@@ -287,6 +302,7 @@ export async function readServer(api: ServerApi, model: Model): Promise<ServerSt
         (await api.getOrNull(`EntityDefinitions(LogicalName=${odataText(logical)})?$select=MetadataId`)) !== null);
     if (exists) state.tables.set(logical, await readTable(api, logical, table, prefix, deletes));
   }
+  state.relationships = await readRelationships(api);
   if (deletes) {
     state.otherTables = new Map();
     const declared = new Set(model.tables.map((t) => lower(item(t, 'key'))));
@@ -296,6 +312,19 @@ export async function readServer(api: ServerApi, model: Model): Promise<ServerSt
     state.removals = await readRemovals(api, model, state);
   }
   return state;
+}
+
+/** The custom many-to-many relationships. */
+async function readRelationships(api: ServerApi): Promise<Map<string, ServerRelationship>> {
+  const rows = await api.getAll(
+    'RelationshipDefinitions/Microsoft.Dynamics.CRM.ManyToManyRelationshipMetadata?$select=SchemaName,MetadataId,IsCustomRelationship,' +
+      'IsManaged,IsValidForAdvancedFind,Entity1LogicalName,Entity2LogicalName,IntersectEntityName',
+  );
+  return new Map(rows.filter((r) => truthy(get(r, 'IsCustomRelationship'))).map((r) => [lower(item(r, 'SchemaName')), {
+    name: str(item(r, 'SchemaName')), id: str(item(r, 'MetadataId')), managed: truthy(get(r, 'IsManaged')),
+    tables: [item(r, 'Entity1LogicalName'), item(r, 'Entity2LogicalName')].map(lower),
+    intersect: lower(orElse(get(r, 'IntersectEntityName'), '')), searchable: truthy(get(r, 'IsValidForAdvancedFind')),
+  }]));
 }
 
 async function readTable(api: ServerApi, logical: string, model: Dict, prefix: string, deletes: boolean): Promise<ServerTable> {
@@ -319,7 +348,6 @@ async function readTable(api: ServerApi, logical: string, model: Dict, prefix: s
     keys: new Map(),
     managed: truthy(get(e, 'IsManaged')),
     managedColumns: new Set(),
-    outOfModel: [],
     keyInfo: new Map(),
     set: str(get(e, 'EntitySetName')),
     pk: lower(orElse(get(e, 'PrimaryIdAttribute'), '')),
@@ -403,11 +431,6 @@ async function readTable(api: ServerApi, logical: string, model: Dict, prefix: s
     table.keys.set(name, sortText(elements(get(k, 'KeyAttributes')).map(lower)));
   }
   table.statuses = present.has('statuscode') ? await readStatuses(api, base) : new Map<number, ServerStatus>();
-  for (const r of await api.getAll(`${base}/ManyToManyRelationships?$select=SchemaName,IsCustomRelationship,Entity1LogicalName,Entity2LogicalName`)) {
-    if (!truthy(get(r, 'IsCustomRelationship'))) continue;
-    const names = [get(r, 'Entity1LogicalName'), get(r, 'Entity2LogicalName')].map(str);
-    table.outOfModel?.push({ kind: 'relationship', name: str(get(r, 'SchemaName')), detail: `many-to-many ${names.join(' ↔ ')}` });
-  }
   return table;
 }
 

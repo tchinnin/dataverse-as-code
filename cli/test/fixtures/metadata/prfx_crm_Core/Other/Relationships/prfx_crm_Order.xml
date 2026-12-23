@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<EntityRelationships xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <EntityRelationship Name="prfx_crm_Order_Account">
+    <EntityRelationshipType>ManyToMany</EntityRelationshipType>
+    <IsCustomizable>1</IsCustomizable>
+    <IsValidForAdvancedFind>1</IsValidForAdvancedFind>
+    <FirstEntityName>prfx_crm_Order</FirstEntityName>
+    <SecondEntityName>Account</SecondEntityName>
+    <IntersectEntityName>prfx_crm_order_account</IntersectEntityName>
+  </EntityRelationship>
+  <EntityRelationship Name="prfx_crm_Customer_Partner">
+    <EntityRelationshipType>ManyToMany</EntityRelationshipType>
+    <IsCustomizable>1</IsCustomizable>
+    <IsValidForAdvancedFind>0</IsValidForAdvancedFind>
+    <FirstEntityName>prfx_crm_Customer</FirstEntityName>
+    <SecondEntityName>prfx_crm_Customer</SecondEntityName>
+    <IntersectEntityName>prfx_crm_partnership</IntersectEntityName>
+  </EntityRelationship>
+</EntityRelationships>

@@ -1,6 +1,6 @@
 ---
 name: dvac-metadata
-description: "Use when creating or changing Dataverse tables, columns, formulas, Choices, lookups or keys as code, writing .dv.metadata.yaml files, or previewing (plan), applying or checking schema changes."
+description: "Use when creating or changing Dataverse tables, columns, formulas, Choices, lookups, N:N relationships or keys as code, writing .dv.metadata.yaml files, or previewing (plan), applying or checking schema changes."
 license: MIT
 compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+, the Azure CLI.
 user-invocable: true
@@ -72,6 +72,7 @@ Apply the conventions already in your context (the project's instructions, loade
     └── metadata/                         # SOURCE OF TRUTH — metadata as code
         ├── _meta.dv.metadata.yaml        # publisher prefix, solution, locale
         ├── choices.dv.metadata.yaml      # every global Choice
+        ├── relationships.dv.metadata.yaml # optional — every many-to-many relationship
         └── tables/<key>.dv.metadata.yaml # one table per file; file name = key
 ```
 
@@ -106,6 +107,7 @@ deletion: none             # default — solution: delete what the model no long
 ```
 
 - `choices.dv.metadata.yaml` holds every global Choice.
+- `relationships.dv.metadata.yaml` holds every many-to-many relationship ([format](references/format.md#many-to-many-relationships)); one-to-many ones are lookup columns.
 - `tables/<key>.dv.metadata.yaml` holds one table per file, and the file name must equal `key`.
 - Labels are plain strings in the base language, or `{LCID: text}` maps when `languages` is set in `_meta` — see [`references/format.md`](references/format.md#localization).
 - A standard table, or the table of another product, is modeled with `existing: true`: only its custom columns, keys and status reasons are declared ([format](references/format.md#existing-tables)).
@@ -118,8 +120,8 @@ deletion: none             # default — solution: delete what the model no long
 - **Only where the solution is unmanaged, enforced by the tool.** Before any plan or apply, the server is asked for the model's solution: unmanaged → go; managed, unknown, or a built-in one (`Default`, `Active`) → refused. The tool never creates a solution. It also refuses an environment whose URL is declared by two `.env.<stage>` files. The stages `uat` and `prod` are refused, and so is the URL of `.env.uat` or `.env.prod` under any other name: `plan` included. There is no flag to override the guard. The environments where the solution is managed (UAT, prod) receive changes through the project's ALM pipeline.
 - **Managed components are left alone.** A change to a table, a column or a Choice that a managed solution installed is `! blocked`: it changes in its source environment. Adding a new column to such a table is allowed.
 - **Deletes nothing by default.** Server components that aren't in the model are `? unmanaged`: a warning, never touched. Changes that would need to recreate a column or a table are `! blocked`.
-- **Deletes only on opt-in**, with `deletion: solution` in `_meta`: the **tables, columns, Choices, options, status reasons, lookup targets and alternate keys** that the solution holds and the model no longer declares. Each one is a `- delete` line and a double confirmation that says what is lost. An alternate key whose columns change is deleted and created again.
-- **Never deleted, whatever the setting**, and listed with the reason (`kept: …`): what is outside the solution, without the publisher prefix, installed by a managed solution, or of a type the format can't describe; a table that holds any of these or a many-to-many relationship. A component still used by a form, a view, a flow or anything else blocks the plan: the user removes it there first. dvac never edits forms and views.
+- **Deletes only on opt-in**, with `deletion: solution` in `_meta`: the **tables, columns, Choices, options, status reasons, lookup targets, many-to-many relationships and alternate keys** that the solution holds and the model no longer declares. Each one is a `- delete` line and a double confirmation that says what is lost. An alternate key whose columns change is deleted and created again.
+- **Never deleted, whatever the setting**, and listed with the reason (`kept: …`): what is outside the solution, without the publisher prefix, installed by a managed solution, or of a type the format can't describe; a table that holds any of these, or is in such a many-to-many relationship. A component still used by a form, a view, a flow or anything else blocks the plan: the user removes it there first. dvac never edits forms and views.
 - **Import first.** Turn `deletion: solution` on only once the model describes the whole solution (`dvac-metadata-solution`), and read the first plan as a list of what the model forgot. Never turn it on without the user asking.
 
 ## Common issue: blocked changes
@@ -148,6 +150,6 @@ A change made directly in the environment shows up as `~ update` (the model woul
 - Model and unpacked solutions (import for adoption or realignment, compare for differences) → `dvac-metadata-solution`
 - Plug-in registrations as code → `dvac-plugins`
 - Schema design conventions and reviews → the project's best practices
-- Forms, views, many-to-many relationships, calculated and rollup columns, column security profiles → `dataverse:dv-metadata` (outside this model: never touched)
+- Forms, views, calculated and rollup columns, column security profiles → `dataverse:dv-metadata` (outside this model: never touched)
 - Solution creation, export, pull-to-repo → `dataverse:dv-solution`
 - Promotion to UAT/prod → the project's ALM pipeline

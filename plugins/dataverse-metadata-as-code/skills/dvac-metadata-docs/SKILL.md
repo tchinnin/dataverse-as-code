@@ -31,6 +31,7 @@ None. The tool reads only the model files: no environment, no `az login`, no `.e
     └── metadata/                  # input — the dvac-metadata model (read only)
         ├── _meta.dv.metadata.yaml
         ├── choices.dv.metadata.yaml
+        ├── relationships.dv.metadata.yaml
         └── tables/*.dv.metadata.yaml
 ```
 

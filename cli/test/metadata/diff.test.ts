@@ -29,7 +29,7 @@ describe('dvac-metadata TestDiff', () => {
     const plan = diff(model, empty);
     const kinds = plan.actions.map((a) => a.kind);
     assert.ok(plan.actions.every((a) => a.op === 'create'));
-    const phases = ['choice', 'option', 'table', 'status', 'column', 'lookup', 'target', 'formula', 'key'];
+    const phases = ['choice', 'option', 'table', 'status', 'column', 'lookup', 'target', 'n:n', 'formula', 'key'];
     assert.deepEqual(kinds, [...kinds].sort((a, b) => phases.indexOf(a) - phases.indexOf(b)));
     assert.equal(kinds.filter((k) => k === 'choice').length, 3);
     assert.equal(kinds.filter((k) => k === 'table').length, 2);

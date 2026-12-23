@@ -9,7 +9,7 @@ import { Applier } from './apply.ts';
 import { diff, doubleConfirmation, languageBlocks } from './diff.ts';
 import type { Action, Blocked, Unmanaged } from './diff.ts';
 import { renderErd } from './erd.ts';
-import { CHOICES_FILE, META_FILE, loadModel, solutionName, tableFiles, usedLanguages } from './model.ts';
+import { CHOICES_FILE, META_FILE, RELATIONSHIPS_FILE, loadModel, solutionName, tableFiles, usedLanguages } from './model.ts';
 import type { Model } from './model.ts';
 import { renderPlan, targetOf } from './plan.ts';
 import { provisionedLanguages, readServer } from './server.ts';
@@ -28,7 +28,7 @@ export const tool = folderTool<Model, State, Action, Blocked, Unmanaged>({
   debugVariable: 'DVAC_DEBUG',
   planVersion: 4,
   metaFile: META_FILE,
-  files: (dir) => [path.join(dir, META_FILE), path.join(dir, CHOICES_FILE), ...tableFiles(dir)],
+  files: (dir) => [path.join(dir, META_FILE), path.join(dir, CHOICES_FILE), path.join(dir, RELATIONSHIPS_FILE), ...tableFiles(dir)],
   validate: validateModel,
   load: loadModel,
   metaOf: (model) => model.meta,
@@ -66,7 +66,7 @@ const solutionTool = folderSolutionTool({
   validate: validateModel,
   build,
   compare,
-  filter: { flag: '--tables', help: 'comma-separated table schema names (default: all, and the Choices)' },
+  filter: { flag: '--tables', help: 'comma-separated table schema names (default: all, with the Choices and the many-to-many relationships)' },
   help: {
     import: 'align the model with one or more unpacked solutions',
     compare: 'compare the model with one or more unpacked solutions (writes nothing)',
@@ -78,7 +78,7 @@ const solutionTool = folderSolutionTool({
 });
 
 export const metadata: Domain = {
-  help: 'tables, columns, Choices, lookups and keys (*.dv.metadata.yaml)',
+  help: 'tables, columns, Choices, lookups, relationships and keys (*.dv.metadata.yaml)',
   commands: {
     ...reconcileCommands(tool, validatePath),
     doc: {

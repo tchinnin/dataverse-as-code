@@ -11,7 +11,7 @@
 | `OptionSets/*.xml` | Global Choices (`IsGlobal` = 1, `OptionSetType` = picklist) |
 | `Entities/<Table>/Entity.xml` | The table, its custom columns, status reasons and alternate keys; how many forms, views and charts it holds |
 | `Entities/<Table>/Formulas/*.yaml` | Power Fx definitions of formula columns (`<column>: =<formula>`) |
-| `Other/Relationships/*.xml` | Lookup targets and cascade behavior (one-to-many relationships); many-to-many relationships, to report them |
+| `Other/Relationships/*.xml` | Lookup targets and cascade behavior (one-to-many relationships); many-to-many relationships |
 
 Only components named with the publisher prefix (`{prefix}_…`) are imported. Everything else in the solution (forms, views, apps, roles…) is listed as a warning, never described.
 
@@ -64,14 +64,24 @@ The format manages `auditing`, `searchable`, `max_length`, `min`, `max`, `precis
 
 `Name` → key, `displaynames` → `label`, `Descriptions` → `description`, each `option`: `value`, `labels` → `label`, `Color` → `color`. An existing color is kept when the solution has none.
 
+## Many-to-many relationships
+
+| XML (`EntityRelationshipType` = `ManyToMany`) | Field |
+|---|---|
+| `Name` | key |
+| `FirstEntityName`, `SecondEntityName` | `tables` — the spelling and order of the model are kept |
+| `IntersectEntityName` | `intersect` — written when it differs from the name, or already declared |
+| `IsValidForAdvancedFind` | `searchable` — written when already declared, or `false` on a new relationship |
+
+The display of the relationship on the forms is not described.
+
 ## Skipped
 
 | Component | Reason |
 |---|---|
 | Table without `EntityInfo` | The solution carries only its forms or views — listed when it has the publisher prefix |
 | Table without the publisher prefix and without custom columns, status reasons or keys of the project | Nothing to describe |
-| Column, key or Choice without the publisher prefix | Not the project's |
-| Many-to-many relationship | Outside the model |
+| Column, key, Choice or many-to-many relationship without the publisher prefix | Not the project's |
 | Forms, views, charts and every other kind of component | Outside the model |
 | `nvarchar` with format `textarea` (or another format without a model type) | No such type in the format |
 | `int` with a format (`duration`, `timezone`, `language`…) | No such type in the format |
@@ -85,7 +95,7 @@ When a skipped column is read by a formula, or a lookup targets a custom table o
 
 - The same table in several solutions: columns are added; a column described differently is an error.
 - The same Choice or relationship described differently by two solutions is an error.
-- Only-in-the-model entries are kept: tables (file untouched), columns, keys, Choices and options.
+- Only-in-the-model entries are kept: tables (file untouched), columns, keys, Choices, options and many-to-many relationships.
 - Existing order is kept; new columns and keys come after, in solution order.
 
 ## Compare

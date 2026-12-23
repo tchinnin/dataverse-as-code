@@ -1,6 +1,6 @@
 ---
 name: dvac-metadata-planner
-description: "Use for a large change to Dataverse tables, columns, Choices, lookups or keys as code: writes the YAML and returns the dvac plan, never applies. Its prompt gives the dvac-metadata skill folder, request, conventions and environment."
+description: "Use for a large change to Dataverse tables, columns, Choices, relationships or keys as code: writes the YAML and returns the dvac plan, never applies. Its prompt gives the dvac-metadata skill folder, request, conventions and environment."
 tools: Read, Write, Edit, Bash, Grep
 model: sonnet
 ---

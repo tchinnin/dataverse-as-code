@@ -80,8 +80,8 @@ describe('dvac-metadata TestApiPerformance', () => {
       loadSamples(),
     );
     assert.equal(state.tables.size, 0);
-    // solution, components, choices list, tables list, and the one table that isn't the publisher's
-    assert.equal(requested.length, 5);
+    // solution, components, choices list, tables list, many-to-many relationships, and the one table that isn't the publisher's
+    assert.equal(requested.length, 6);
   });
 });
 

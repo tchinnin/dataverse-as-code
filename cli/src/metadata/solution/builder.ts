@@ -1,7 +1,7 @@
 /** Turns the content of solutions into model documents, keeping what the solutions lack. */
 import {
   compareText, dict, elements, entries, equal, findKey, get, has, hashKey, isDict, isNumber, item, lower, numericCompare, setItem,
-  str, strip, toInt, toNumber, truthy,
+  sortText, str, strip, toInt, toNumber, truthy,
 } from '../../core/python.ts';
 import type { Dict, Value } from '../../core/python.ts';
 import type { XmlElement } from '../../core/xml.ts';
@@ -67,6 +67,7 @@ export interface Existing {
   /** Raw YAML documents by lowercase name. */
   tables: ReadonlyMap<string, Dict>;
   choices: ReadonlyMap<string, Value>;
+  relationships?: ReadonlyMap<string, Value>;
 }
 
 export class Builder {
@@ -147,6 +148,25 @@ export class Builder {
       }))
       .filter((o) => this.complete || numericCompare(item(o, 'value') as number, CUSTOM_OPTION_MIN) >= 0 || declared.has(hashKey(item(o, 'value'))));
     return this.options(found, old, `table ${key}`, 'status reason');
+  }
+
+  // -- many-to-many relationships --------------------------------------------
+  relationship(name: string, found: Dict, modelKeys: ReadonlyMap<string, string>): Dict {
+    const known = this.existing.relationships?.get(name.toLowerCase()) ?? null;
+    const old = truthy(known) ? known : new Map();
+    const spelling = elements(get(old, 'tables')).map(str);
+    const names = elements(item(found, 'tables')).map(str);
+    const same = equal(sortText(spelling.map(lower)), sortText(names.map(lower)));
+    const doc: Dict = new Map([['tables', same ? spelling : names.map((t) => modelKeys.get(t.toLowerCase()) ?? t)]]);
+    const intersect = get(found, 'intersect');
+    if (truthy(intersect) && (this.complete || has(old, 'intersect') || lower(intersect) !== name.toLowerCase())) {
+      const before = get(old, 'intersect');
+      doc.set('intersect', truthy(before) && lower(before) === lower(intersect) ? before : intersect);
+    }
+    const searchable = get(found, 'searchable');
+    if (searchable !== null && (this.complete || has(old, 'searchable') || (!searchable && !truthy(old)))) doc.set('searchable', searchable);
+    else if (searchable === null && has(old, 'searchable')) doc.set('searchable', get(old, 'searchable'));
+    return doc;
   }
 
   // -- Tables ---------------------------------------------------------------
@@ -299,7 +319,9 @@ export class Builder {
     }
     if (type === 'choice' || type === 'multichoice') {
       const choice = attribute.findText('OptionSetName');
-      if (choice) col.set('choice', choice);
+      const before = get(old, 'choice');
+      // The solution holds the logical name: the spelling of the model stays.
+      if (choice) col.set('choice', truthy(before) && lower(before) === choice.toLowerCase() ? before : choice);
       else {
         const options = readOptions(attribute.find('optionset/options'));
         if (isFormula) return 'formula column with a local Choice';

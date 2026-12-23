@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/relationships.schema.json
+# Every many-to-many relationship of the model. One-to-many relationships are lookup columns.
+relationships:
+  prfx_crm_Order_Account:
+    tables: [prfx_crm_Order, Account]
+  prfx_crm_Customer_Partner:
+    tables: [prfx_crm_Customer, prfx_crm_Customer]
+    intersect: prfx_crm_partnership
+    searchable: false

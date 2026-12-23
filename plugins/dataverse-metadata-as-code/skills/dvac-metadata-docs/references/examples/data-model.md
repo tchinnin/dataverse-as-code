@@ -35,6 +35,8 @@ erDiagram
         file prfx_Attachment "Signed Order Form"
         lookup prfx_SourceId FK "Source"
     }
+    prfx_crm_Customer }o--o{ prfx_crm_Customer : "prfx_crm_Customer_Partner"
+    prfx_crm_Order }o--o{ Account : "prfx_crm_Order_Account"
     prfx_crm_Customer ||--o{ prfx_crm_Order : "prfx_CustomerId (restrict)"
     Account |o--o{ prfx_crm_Order : "prfx_SourceId (referential)"
     prfx_crm_Customer |o--o{ prfx_crm_Order : "prfx_SourceId (referential)"

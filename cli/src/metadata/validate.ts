@@ -2,6 +2,7 @@
 import * as path from 'node:path';
 import choicesSchema from '../../schemas/metadata/choices.schema.json' with { type: 'json' };
 import metaSchema from '../../schemas/metadata/meta.schema.json' with { type: 'json' };
+import relationshipsSchema from '../../schemas/metadata/relationships.schema.json' with { type: 'json' };
 import tableSchema from '../../schemas/metadata/table.schema.json' with { type: 'json' };
 import { isFile, listNames, isDir } from '../core/files.ts';
 import { findModelDir, loadYamlFile, schemaOf, structural as checkStructure, textKeys } from '../core/model.ts';
@@ -14,13 +15,14 @@ import { Report } from '../core/report.ts';
 import { CASCADE_ACTIONS, isParental } from './cascade.ts';
 import { formulaOrder, formulaRefs } from './formula.ts';
 import {
-  CHOICES_FILE, CHOICE_TYPES, CUSTOM_OPTION_MIN, EXT, META_FILE, NUMERIC_TYPES, STRING_TYPES, TABLES_DIR, baseText, effectiveType,
-  isExisting, localized, lookupTargets, modelLanguages, modelLcid, prefixes, tableFiles,
+  CHOICES_FILE, CHOICE_TYPES, CUSTOM_OPTION_MIN, EXT, META_FILE, NUMERIC_TYPES, RELATIONSHIPS_FILE, STRING_TYPES, TABLES_DIR, baseText,
+  effectiveType, isExisting, localized, lookupTargets, modelLanguages, modelLcid, prefixes, relatedTables, tableFiles,
 } from './model.ts';
 
 const SCHEMAS = {
   meta: schemaOf(metaSchema),
   choices: schemaOf(choicesSchema),
+  relationships: schemaOf(relationshipsSchema),
   table: schemaOf(tableSchema),
 };
 
@@ -127,8 +129,8 @@ function checkModel(modelDir: string, report: Report): void {
   };
 
   for (const name of listNames(modelDir, EXT)) {
-    if (name !== META_FILE && name !== CHOICES_FILE) {
-      report.warn(name, `unexpected file — only ${META_FILE}, ${CHOICES_FILE} and ${TABLES_DIR}/*${EXT} are read`);
+    if (![META_FILE, CHOICES_FILE, RELATIONSHIPS_FILE].includes(name)) {
+      report.warn(name, `unexpected file — only ${META_FILE}, ${CHOICES_FILE}, ${RELATIONSHIPS_FILE} and ${TABLES_DIR}/*${EXT} are read`);
     }
   }
 
@@ -200,6 +202,8 @@ function checkModel(modelDir: string, report: Report): void {
     }
     loaded.push([where, data]);
   }
+
+  checkRelationships(modelDir, report, prefix, seenTables);
 
   for (const [where, table] of loaded) {
     const columns = entries(get(table, 'columns')).map(([n, c]): [Value, Value] => [n, truthy(c) ? c : new Map()]);
@@ -387,6 +391,32 @@ function checkModel(modelDir: string, report: Report): void {
   }
 }
 
+/** Many-to-many relationships: names, and tables of the model. */
+function checkRelationships(modelDir: string, report: Report, prefix: string, tables: ReadonlySet<string>): void {
+  const file = path.join(modelDir, RELATIONSHIPS_FILE);
+  if (!isFile(file)) return;
+  const data = loadYamlFile(file);
+  if (!isDict(data)) {
+    report.error(RELATIONSHIPS_FILE, 'root must be a YAML mapping');
+    return;
+  }
+  structural(report, data, 'relationships', RELATIONSHIPS_FILE);
+  const seen = new Set<string>();
+  for (const [key, spec] of entries(get(data, 'relationships'))) {
+    const where = `${RELATIONSHIPS_FILE}:${str(key)}`;
+    if (seen.has(lower(key))) report.error(where, 'duplicate relationship (names are case-insensitive)');
+    seen.add(lower(key));
+    for (const name of [key, get(truthy(spec) ? spec : new Map(), 'intersect')]) {
+      if (truthy(name) && !lower(name).startsWith(`${prefix}_`)) {
+        report.error(where, `'${str(name)}' must start with the publisher prefix '${prefix}_'`);
+      }
+    }
+    for (const table of new Set(relatedTables(truthy(spec) ? spec : new Map()))) {
+      if (table.startsWith(`${prefix}_`) && !tables.has(table)) report.error(where, `'${table}' is not a table of the model`);
+    }
+  }
+}
+
 const includes = (names: readonly string[], v: Value): boolean => {
   hashKey(v);
   return typeof v === 'string' && names.includes(v);
@@ -418,9 +448,10 @@ export function validatePath(file: string): Report {
     return report;
   }
   if (has(data, 'choices')) structural(report, data, 'choices', name);
+  else if (has(data, 'relationships')) structural(report, data, 'relationships', name);
   else if (has(data, 'key')) structural(report, data, 'table', name);
   else if (has(data, 'publisher')) structural(report, data, 'meta', name);
-  else report.error(name, 'unrecognised file (not _meta, choices nor table)');
+  else report.error(name, 'unrecognised file (not _meta, choices, relationships nor table)');
   report.warn(name, `no ${META_FILE} found above this file — cross-file checks skipped`);
   return report;
 }

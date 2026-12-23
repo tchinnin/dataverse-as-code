@@ -47,6 +47,8 @@ export interface State {
   roles: Row[];
   /** Rows of the plug-in tables, by entity set. */
   rows: Record<string, Row[]>;
+  /** Many-to-many relationships. */
+  relationships: Row[];
   /** What uses a component, by its id: forms, views… */
   users?: Record<string, { type: number; id: string; name?: string; internal?: boolean }[]>;
   /** Rows of a table, or that hold a value, by `<entity set>` or `<entity set>.<column>`. */
@@ -84,7 +86,7 @@ const standardTable = (SchemaName: string, OwnershipType: string): Row => ({
 });
 
 const emptyState = (): State => ({
-  nextId: 1, managed: false, hasSolution: true, languages: [1033], components: [], choices: [], tables: [standardTable('Account', 'UserOwned')], roles: [], rows: initialRows(),
+  nextId: 1, managed: false, hasSolution: true, languages: [1033], components: [], choices: [], tables: [standardTable('Account', 'UserOwned')], relationships: [], roles: [], rows: initialRows(),
 });
 
 const BUSINESS_UNIT = 'bbbbbbbb-0000-0000-0000-000000000001';
@@ -232,6 +234,19 @@ export class FakeDataverse {
     return this.state.components.some((c) => c.objectid === table.MetadataId && c.rootcomponentbehavior === 0);
   }
 
+  /** A many-to-many relationship, with the hidden table of its links. */
+  relate(row: Row): void {
+    const { state } = this;
+    for (const name of [row.Entity1LogicalName, row.Entity2LogicalName]) this.table(name);
+    const name: string = row.IntersectEntityName;
+    if (state.tables.some((t) => t.LogicalName === name)) throw new Refused('0x80044363', `${name} already exists`);
+    state.relationships.push({ IsCustomRelationship: true, IsManaged: false, IsValidForAdvancedFind: true, ...row });
+    state.tables.push({
+      LogicalName: name, SchemaName: name, EntitySetName: `${name}set`, PrimaryIdAttribute: `${name}id`, IsIntersect: true, MetadataId: `of-${row.MetadataId}`,
+      Attributes: [], Keys: [], Relationships: [],
+    });
+  }
+
   /** What prevents the delete of a component, as Dataverse computes it. */
   private usersOf(id: string): Row[] {
     const { tables, users } = this.state;
@@ -267,6 +282,18 @@ export class FakeDataverse {
       if (at >= 0) list.splice(at, 1);
       return at >= 0;
     };
+    const link = state.relationships.find((r) => r.MetadataId === id);
+    if (link) {
+      drop(state.relationships);
+      state.tables = state.tables.filter((t) => t.LogicalName !== link.IntersectEntityName);
+      return;
+    }
+    if (own) {
+      // A table takes its many-to-many relationships with it.
+      const gone = state.relationships.filter((r) => [r.Entity1LogicalName, r.Entity2LogicalName].includes(own.LogicalName));
+      state.relationships = state.relationships.filter((r) => !gone.includes(r));
+      state.tables = state.tables.filter((t) => !gone.some((r) => r.IntersectEntityName === t.LogicalName));
+    }
     const relation = state.tables.flatMap((t) => t.Relationships.map((r: Row) => ({ t, r }))).find(({ r }) => r.MetadataId === id);
     if (relation) {
       const { t, r } = relation;
@@ -381,26 +408,26 @@ export class FakeDataverse {
     if (roleId) return one({ RolePrivileges: this.role(roleId).Privileges });
     const privilegesOf = (table: Row): Row => (/\$select=[^&]*\bPrivileges\b/.test(query) ? { Privileges: tablePrivileges(table) } : {});
     if (resource === 'GlobalOptionSetDefinitions') return many(state.choices);
-    if (resource === 'EntityDefinitions') return many(state.tables.filter((t) => !query.includes('IsCustomEntity eq true') || !t.IsManaged).map(({ Attributes: _a, Keys: _k, Relationships: _r, ManyToMany: _m, ...t }) => ({ ...t, ...privilegesOf(t) })));
+    if (resource === 'EntityDefinitions') return many(state.tables.filter((t) => !query.includes('IsCustomEntity eq true') || !t.IsManaged).map(({ Attributes: _a, Keys: _k, Relationships: _r, ...t }) => ({ ...t, ...privilegesOf(t) })));
     let m = /^GlobalOptionSetDefinitions\((?:Name='(.*)'|(.*))\)$/.exec(resource);
     if (m) return one(this.choice(m[1] ?? m[2] ?? ''));
+    if (resource.endsWith('.ManyToManyRelationshipMetadata') && !resource.includes('(')) return many(state.relationships);
     m = /^RelationshipDefinitions\(SchemaName='(.*)'\)/.exec(resource);
     if (m) {
-      const found = state.tables.flatMap((t) => t.Relationships).find((r: Row) => r.SchemaName === m?.[1]);
+      const found = [...state.relationships, ...state.tables.flatMap((t) => t.Relationships)].find((r: Row) => r.SchemaName === m?.[1]);
       if (!found) throw new Missing('relationship');
       return one(found);
     }
     m = /^EntityDefinitions\(LogicalName='(.*?)'\)(?:\/(\w+)(?:\(LogicalName='(.*?)'\))?(?:\/Microsoft\.Dynamics\.CRM\.(\w+))?)?$/.exec(resource);
     if (!m) throw new Missing(resource);
     const [, name = '', part, column, type] = m;
-    const { Attributes, Keys, Relationships, ManyToMany, ...table } = this.table(name);
+    const { Attributes, Keys, Relationships, ...table } = this.table(name);
     if (!part) return one({ ...table, ...privilegesOf(table) });
     if (part === 'Keys') return many(Keys);
     if (part === 'ManyToOneRelationships') {
       const of = /ReferencingAttribute eq '(.*?)'/.exec(query)?.[1];
       return many(Relationships.filter((r: Row) => !of || r.ReferencingAttribute === of));
     }
-    if (part === 'ManyToManyRelationships') return many(ManyToMany ?? []);
     if (column) {
       // Options are a navigation property: only returned when they are expanded.
       const { OptionSet: _o, GlobalOptionSet: _g, ...row } = this.column(name, column);
@@ -441,6 +468,11 @@ export class FakeDataverse {
       for (const a of Attributes) this.addColumn(row, a);
       state.tables.push(row);
       return add(1, row);
+    }
+    if (target === 'RelationshipDefinitions' && body.Entity1LogicalName) {
+      const row = { ...body, MetadataId: this.id(), IsCustomRelationship: true, IsManaged: false };
+      this.relate(row);
+      return add(10, row);
     }
     if (target === 'RelationshipDefinitions') {
       const table = this.table(body.ReferencingEntity);
@@ -539,8 +571,8 @@ export class FakeDataverse {
       return null;
     }
     const id = /\(([^()]*)\)$/.exec(target)?.[1];
-    const { tables, choices, roles } = this.state;
-    const all = [...choices, ...tables, ...tables.flatMap((t) => [...t.Attributes, ...t.Relationships])];
+    const { tables, choices, roles, relationships } = this.state;
+    const all = [...choices, ...relationships, ...tables, ...tables.flatMap((t) => [...t.Attributes, ...t.Relationships])];
     const row = all.find((r) => r.MetadataId === id) ?? roles.find((r) => r.roleid === id);
     if (!row) throw new Missing(target);
     update(row, body);

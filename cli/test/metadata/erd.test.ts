@@ -72,6 +72,7 @@ describe('dvac-metadata-docs TestErd', () => {
     assert.equal(
       await erd('--format', 'mermaid', '--tables', 'PRFX_CRM_ORDER', '--no-columns'),
       'erDiagram\n    prfx_crm_Order {\n    }\n' +
+        '    prfx_crm_Order }o--o{ Account : "prfx_crm_Order_Account"\n' +
         '    prfx_crm_Customer ||--o{ prfx_crm_Order : "prfx_CustomerId (restrict)"\n' +
         '    Account |o--o{ prfx_crm_Order : "prfx_SourceId (referential)"\n' +
         '    prfx_crm_Customer |o--o{ prfx_crm_Order : "prfx_SourceId (referential)"\n',

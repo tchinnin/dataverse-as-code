@@ -52,10 +52,10 @@ The options are the same. `doctor` has a new one, `--min-cli <version>`: it says
 
 Nothing to change in existing files. New, all optional:
 
-- **Metadata**: custom columns, keys and status reasons of tables the project doesn't own (`existing: true`), local Choices (`options:`), status reasons (`status_reasons:`), polymorphic lookups (a list in `target:`), colors of existing options.
+- **Metadata**: custom columns, keys and status reasons of tables the project doesn't own (`existing: true`), local Choices (`options:`), status reasons (`status_reasons:`), polymorphic lookups (a list in `target:`), colors of existing options, many-to-many relationships (`relationships.dv.metadata.yaml`).
 - **Metadata deletion**: `deletion: solution` in `_meta` deletes what the solution holds and the model no longer declares. The default, `none`, deletes nothing, as before.
 - **Data**: lookups in the key of a table.
-- **Warnings**: `metadata plan` and `compare` now list what the model can't describe (many-to-many relationships, forms, views, columns without the prefix…), `security plan` the privileges limited by a record filter, `plugins plan` the steps that run as a chosen user. `dvac` never touches them, and they don't count as drift. An `import` can propose local Choices, status reasons and existing tables it used to skip.
+- **Warnings**: `metadata plan` and `compare` now list what the model can't describe (rollup columns, forms, views, columns without the prefix…), `security plan` the privileges limited by a record filter, `plugins plan` the steps that run as a chosen user. `dvac` never touches them, and they don't count as drift. An `import` can propose local Choices, status reasons, many-to-many relationships and existing tables it used to skip.
 
 ## Environments
 

@@ -94,6 +94,7 @@ keys:
   - {schema_name: prfx_crm_wide_key, columns: [prfx_Number, prfx_Email]}
 `;
 
+const RELATIONSHIPS = 'relationships.dv.metadata.yaml';
 const DELETES: [string, string] = ['locale: en', 'deletion: solution\nlocale: en'];
 
 /** Drops what the samples put between two lines, the second one kept. */
@@ -265,10 +266,16 @@ keys:
           Attributes: [primary], Keys: [], Relationships: [], ...extra,
         });
       };
-      table('linked', { ManyToMany: [{ SchemaName: 'prfx_linked_order', IsCustomRelationship: true, Entity1LogicalName: 'prfx_crm_linked', Entity2LogicalName: 'prfx_crm_order' }] });
+      table('linked', {});
       table('elsewhere', {});
-      table('linked_order', { IsIntersect: true });
       table('gone', {});
+      const relate = (SchemaName: string, first: string, second: string, extra = {}): void => { server.relate({
+        SchemaName, IntersectEntityName: SchemaName, Entity1LogicalName: first, Entity2LogicalName: second, MetadataId: `n-${SchemaName}`, ...extra,
+      }); };
+      relate('other_linked_order', 'prfx_crm_linked', 'prfx_crm_order'); // without the prefix: it keeps its table
+      relate('prfx_managed', 'prfx_crm_order', 'account', { IsManaged: true });
+      relate('msdyn_managed', 'prfx_crm_order', 'account', { IsManaged: true });
+      relate('prfx_gone_order', 'prfx_crm_gone', 'prfx_crm_order');
       for (const name of ['linked', 'gone']) server.state.components.push({ objectid: `table-${name}`, componenttype: 1, rootcomponentbehavior: 0 });
       server.state.users = {
         [used.MetadataId]: [
@@ -284,6 +291,27 @@ keys:
       await w.run(PLAN);
       server.state.counts = { ...server.state.counts, prfx_crm_gones: 1 };
       await w.run(APPLY); // the table was empty when the plan was approved
+      await w.planAndApply();
+    },
+  },
+  {
+    name: 'many-to-many relationships',
+    run: async (w) => {
+      const { server } = w;
+      await w.planAndApply();
+      await w.run(PLAN);
+      w.edit(RELATIONSHIPS, '    searchable: false\n', '    searchable: true\n');
+      const link = server.state.relationships.find((r) => r.SchemaName === 'prfx_crm_Order_Account');
+      server.state.components = server.state.components.map((c) => (c.componenttype === 1 ? { ...c, rootcomponentbehavior: 1 } : c))
+        .filter((c) => c.objectid !== link?.MetadataId);
+      await w.planAndApply();
+      w.edit(RELATIONSHIPS, 'intersect: prfx_crm_partnership', 'intersect: prfx_crm_partners');
+      w.edit(RELATIONSHIPS, '[prfx_crm_Order, Account]', '[Account, prfx_crm_Customer]');
+      await w.run(PLAN); // fixed at creation
+      w.write(RELATIONSHIPS, 'relationships: {}\n');
+      server.state.counts = { prfx_crm_partnershipset: 4 };
+      await w.run(PLAN);
+      w.edit(META, ...DELETES);
       await w.planAndApply();
     },
   },
@@ -317,7 +345,7 @@ keys:
       server.choice('prfx_crm_choice_industry').Options.push({ Value: 7, Label: { LocalizedLabels: [{ Label: 'Seven', LanguageCode: 1033 }] } });
       server.state.tables.push({ ...structuredClone(order), LogicalName: 'prfx_crm_old' });
       server.state.choices.push({ ...server.choice('prfx_crm_choice_industry'), Name: 'prfx_crm_choice_old' });
-      order.ManyToMany = [{ SchemaName: 'prfx_order_account', IsCustomRelationship: true, Entity1LogicalName: 'prfx_crm_order', Entity2LogicalName: 'account' }];
+      server.relate({ SchemaName: 'prfx_order_account', IntersectEntityName: 'prfx_order_account', MetadataId: 'n-1', Entity1LogicalName: 'prfx_crm_order', Entity2LogicalName: 'account' });
       server.options({ EntityLogicalName: 'prfx_crm_order', AttributeLogicalName: 'statuscode' }).push({ Value: 100000009, State: 1, Label: { LocalizedLabels: [{ Label: 'Lost', LanguageCode: 1033 }] } });
       server.state.components = server.state.components.slice(1, 4);
       await w.planAndApply();
