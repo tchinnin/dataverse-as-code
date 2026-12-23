@@ -140,8 +140,8 @@ const TYPED_SELECT: Record<string, string> = {
 };
 const TYPED_EXPAND: Record<string, string> = {
   BooleanAttributeMetadata: 'OptionSet',
-  PicklistAttributeMetadata: 'OptionSet,GlobalOptionSet($select=Name)',
-  MultiSelectPicklistAttributeMetadata: 'OptionSet,GlobalOptionSet($select=Name)',
+  PicklistAttributeMetadata: 'OptionSet,GlobalOptionSet($select=Name,IsGlobal)',
+  MultiSelectPicklistAttributeMetadata: 'OptionSet,GlobalOptionSet($select=Name,IsGlobal)',
 };
 
 const lookup = (names: Record<string, string>, v: Value): string | undefined =>
@@ -227,7 +227,8 @@ export function normaliseColumn(attribute: Value, typedRow: Value | undefined): 
     col.set('false_label', labelsOf(nested(options, 'FalseOption', 'Label')));
   }
   if (CHOICE_TYPES.includes(type)) {
-    const name = nested(t, 'GlobalOptionSet', 'Name');
+    // A local Choice is returned there too, under the name Dataverse gave it.
+    const name = nested(t, 'GlobalOptionSet', 'IsGlobal') === false ? null : nested(t, 'GlobalOptionSet', 'Name');
     col.set('choice', truthy(name) ? lower(name) : LOCAL_CHOICE);
     if (!truthy(name)) {
       const { options, colors } = optionsOf(nested(t, 'OptionSet', 'Options'));
@@ -327,6 +328,14 @@ async function readRelationships(api: ServerApi): Promise<Map<string, ServerRela
   }]));
 }
 
+/** A column Dataverse adds by itself to another one and leaves out of `AttributeOf`: the amount of a money
+ * column in the base currency, the id of an image. It is created and deleted with that column. */
+function isHelper(name: string, present: ReadonlyMap<string, Value>): boolean {
+  const typeOf = (column: string): Value => typeNameOf(present.get(column) ?? null);
+  return (name.endsWith('_base') && typeOf(name.slice(0, -5)) === 'MoneyType') ||
+    (name.endsWith('id') && typeOf(name) === 'UniqueidentifierType' && typeOf(name.slice(0, -2)) === 'ImageType');
+}
+
 async function readTable(api: ServerApi, logical: string, model: Dict, prefix: string, deletes: boolean): Promise<ServerTable> {
   const base = `EntityDefinitions(LogicalName=${odataText(logical)})`;
   const e = await api.get(
@@ -366,7 +375,7 @@ async function readTable(api: ServerApi, logical: string, model: Dict, prefix: s
   /** Custom columns that the model doesn't declare. */
   const others = [...present].filter(([name, a]) => !modelColumns.has(name) && truthy(get(a, 'IsCustomAttribute')) &&
     // The columns another product installed are not the project's.
-    !truthy(get(a, 'AttributeOf')) && (name.startsWith(`${prefix}_`) || !truthy(get(a, 'IsManaged'))) && !own.includes(name));
+    !truthy(get(a, 'AttributeOf')) && !isHelper(name, present) && (name.startsWith(`${prefix}_`) || !truthy(get(a, 'IsManaged'))) && !own.includes(name));
   for (const name of [...modelColumns, ...(deletes ? others.map(([n]) => n) : [])]) {
     const attribute = present.get(name);
     if (attribute === undefined) continue;

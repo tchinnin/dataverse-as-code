@@ -319,9 +319,19 @@ export class FakeDataverse {
     };
     if (row.IsPrimaryImage) row.IsPrimaryImage = false; // ignored on create
     const bound = /\((.*)\)/.exec(row['GlobalOptionSet@odata.bind'] ?? '')?.[1];
-    if (bound) row.GlobalOptionSet = { Name: this.choice(bound).Name };
+    if (bound) row.GlobalOptionSet = { Name: this.choice(bound).Name, IsGlobal: true };
+    // A local Choice has a name too, and is returned the same way.
+    else if (/Picklist/.test(type)) row.GlobalOptionSet = { Name: `${table.LogicalName}_${row.LogicalName}`, IsGlobal: false };
     delete row['GlobalOptionSet@odata.bind'];
     table.Attributes.push(row);
+    const helper = { Money: ['_base', 'Money'], Image: ['id', 'Uniqueidentifier'] }[row.AttributeType as string];
+    if (helper) {
+      const [suffix = '', kind = ''] = helper;
+      table.Attributes.push({
+        LogicalName: `${row.LogicalName}${suffix}`, MetadataId: this.id(), AttributeType: kind, AttributeTypeName: { Value: `${kind}Type` },
+        IsCustomAttribute: true, AttributeOf: null, SourceType: 0, DisplayName: { LocalizedLabels: [] },
+      });
+    }
     return row;
   }
 
@@ -489,6 +499,8 @@ export class FakeDataverse {
       return row.MetadataId;
     }
     if (target === 'CreatePolymorphicLookupAttribute') {
+      const typed = body.OneToManyRelationships.find((r: Row) => /\.OneToManyRelationshipMetadata$/.test(r['@odata.type'] ?? ''));
+      if (typed) throw new Refused('0x80048d19', "The type 'Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata' was found to be of kind 'Entity' instead of the expected kind 'Complex'.");
       const [first] = body.OneToManyRelationships;
       const table = this.table(first.ReferencingEntity);
       const column = this.addColumn(table, { ...body.Lookup, Targets: body.OneToManyRelationships.map((r: Row) => this.table(r.ReferencedEntity).LogicalName) });
