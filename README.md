@@ -272,7 +272,24 @@ A pipeline that compares the model with an environment also needs an `az` sessio
 
 ### The plugins
 
-Claude Code:
+Once the command is in the project, it installs the four plugins with your agent's own command line:
+
+```sh
+npx --no-install dvac agent-plugin install
+```
+
+| Option | Effect |
+|---|---|
+| `--scope project` (default) | For everyone who works in this repository. Commit the settings file the agent changes (`.claude/settings.json`); each collaborator runs the command once in their clone. |
+| `--scope user` | For you, in every project. |
+| `--scope local` | For you, in this repository only. |
+| `--agent claude` or `copilot` | One agent. By default, each one found on `PATH`. |
+| `--plugin metadata`, `plugins`, `data` or `security` | One plugin. By default, the four. |
+| `--print` | Shows the commands without running them. |
+
+It never runs by itself, and `npm install` doesn't trigger it. GitHub Copilot CLI installs plugins for the user only: use `--scope user` with it.
+
+By hand, the same thing. Claude Code:
 
 ```sh
 /plugin marketplace add tchinnin/dataverse-as-code

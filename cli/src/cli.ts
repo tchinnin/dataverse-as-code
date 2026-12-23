@@ -1,5 +1,6 @@
 /** `dvac <domain> <command>`: finds the command, runs it, turns a failure into an exit code. */
 import pkg from '../package.json' with { type: 'json' };
+import { agentPlugin } from './agent-plugin.ts';
 import { UsageExit, parseArgs, printHelp, usageError } from './core/args.ts';
 import type { Command, Domain } from './core/command.ts';
 import { ExitError } from './core/errors.ts';
@@ -21,7 +22,7 @@ const HOOK: Domain = {
   },
 };
 
-const DOMAINS: Record<string, Domain> = { metadata, security, plugins, data, hook: HOOK };
+const DOMAINS: Record<string, Domain> = { metadata, security, plugins, data, hook: HOOK, 'agent-plugin': agentPlugin };
 
 /** Reads the name of a sub-command; help and errors list the known ones. */
 function choose<T extends { help: string }>(name: string, description: string, known: Record<string, T>, arg: string | undefined): T {
