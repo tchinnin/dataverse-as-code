@@ -1,6 +1,6 @@
 # Plan / apply semantics
 
-`dvac plugins` works like Terraform. `plan` compares the model with the environment and saves the result in `<repo-root>/.dv-plugin/plan.json`, which is gitignored. `apply` runs exactly that result.
+`dvac plugins` works like Terraform. `plan` compares the model with the environment and saves the result in `<repo-root>/.dvac/plugins/plan.json`, which is gitignored. `apply` runs exactly that result.
 
 ## Subcommands
 
@@ -44,9 +44,9 @@ Every `plan` and `apply` ends with a fixed footer, in plain text, for agents to 
 
 ```
 STATUS: changes-pending        # no-changes | blocked | error | applied | stale-plan
-PLAN FILE: /repo/.dv-plugin/plan.json
+PLAN FILE: /repo/.dvac/plugins/plan.json
 DOUBLE CONFIRMATION: none      # or one "  - <item>" line per item to confirm twice
-NEXT (only after the user confirms): npx --no-install dvac plugins apply /repo/dataverse/plugins/Contoso.Crm.Plugins --plan-file /repo/.dv-plugin/plan.json
+NEXT (only after the user confirms): npx --no-install dvac plugins apply /repo/dataverse/plugins/Contoso.Crm.Plugins --plan-file /repo/.dvac/plugins/plan.json
 ```
 
 - `NEXT` is the exact command to run after the user confirms, with paths relative to the folder where `plan` ran (the repo root) and the environment flags of the `plan` run.
@@ -84,7 +84,7 @@ Every kind can also have an `~ update … solution: absent → <solution>` actio
    - assembly unit: assembly → Custom APIs → parameters → properties → steps → images
 8. Post-apply check: `plan` runs again with `Consistency: Strong` and must be empty. Because the read bypasses the cache, a remaining difference is real: investigate it rather than retrying.
 
-Updates use `PATCH` with `If-Match: *`, so an update never creates a record by accident. Transient errors are retried as in `dvac metadata`: lock contention, the metadata cache, and HTTP 429. Set `DV_PLUGIN_DEBUG=1` to print every Web API call with its duration.
+Updates use `PATCH` with `If-Match: *`, so an update never creates a record by accident. Transient errors are retried as in `dvac metadata`: lock contention, the metadata cache, and HTTP 429. Set `DVAC_DEBUG=1` to print every Web API call with its duration.
 
 ## Solution membership
 

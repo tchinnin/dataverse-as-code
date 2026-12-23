@@ -4,12 +4,11 @@ description: "Use when adopting the tables of an existing Dataverse solution as 
 license: MIT
 compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+.
 user-invocable: true
-model: sonnet
 allowed-tools: Read, Write, Edit, Grep
 argument-hint: "import|compare <unpacked solution folder>... [--write]"
 metadata:
   author: dataverse-as-code
-  version: "3.0.0"
+  version: "1.0.0"
 ---
 
 ## Run
@@ -22,7 +21,7 @@ Every step is one command.
 - otherwise → add `node_modules/` to `.gitignore`, then run this from the repo root and commit `package.json` and `package-lock.json`, even when the project has no JavaScript:
 
   ```sh
-  npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+  npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
   ```
 
 - **Compare**: `npx --no-install dvac metadata compare <unpacked-dir>... [--model dataverse/metadata] [--tables a,b]`. It writes nothing.

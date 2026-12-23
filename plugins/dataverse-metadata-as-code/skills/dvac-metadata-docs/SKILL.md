@@ -4,12 +4,11 @@ description: "Use when the user wants an ERD or diagram of the Dataverse schema,
 license: MIT
 compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+.
 user-invocable: true
-model: sonnet
 allowed-tools: Read, Write, Grep
 argument-hint: "[model dir] [--out <file>]"
 metadata:
   author: dataverse-as-code
-  version: "2.0.0"
+  version: "1.0.0"
 ---
 
 ## Official skill
@@ -45,17 +44,17 @@ When the project has no documentation location of its own, store the diagram as 
 <repo-root>/
 └── docs/
     └── dataverse/
-        └── dvac-erd.md    # npx --no-install dvac metadata erd dataverse/metadata --out docs/dataverse/dvac-erd.md
+        └── dvac-erd.md    # npx --no-install dvac metadata doc dataverse/metadata --out docs/dataverse/dvac-erd.md
 ```
 
 GitHub, Azure DevOps and VS Code render its `mermaid` block; [`references/examples/data-model.md`](references/examples/data-model.md) shows the result. Use `--format mermaid` only for a bare `.mmd` file. It is a suggestion, not a requirement: the project's own location wins.
 
 ## What this skill adds
 
-The workflow of one command, `dvac metadata erd`:
+The workflow of one command, `dvac metadata doc`:
 
 ```sh
-npx --no-install dvac metadata erd <model-dir> [--out <file>] [--check]
+npx --no-install dvac metadata doc <model-dir> [--out <file>] [--check]
         [--format markdown|mermaid] [--tables <a,b>] [--no-columns] [--lang <LCID>]
 ```
 
@@ -65,7 +64,7 @@ npx --no-install dvac metadata erd <model-dir> [--out <file>] [--check]
 - otherwise → add `node_modules/` to `.gitignore`, then run this from the repo root and commit `package.json` and `package-lock.json`, even when the project has no JavaScript:
 
   ```sh
-  npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+  npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
   ```
 
 | Option | Effect |
@@ -81,7 +80,7 @@ It validates the model first. An invalid model is refused. What each element of 
 
 ## Workflow: generate → review
 
-1. Run `validate` (dvac-metadata) if the model was just edited, then `erd`.
+1. Run `validate` (dvac-metadata) if the model was just edited, then `doc`.
 2. Write the result where the project keeps its documentation, or show it to the user.
 3. When the project commits the diagram, regenerate it in the same change as the model, and suggest `erd --out <file> --check` in CI.
 

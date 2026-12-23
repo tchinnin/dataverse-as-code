@@ -14,9 +14,9 @@
    "Summary: 0 to create, 1 to update, 0 to activate, 0 to deactivate, 0 to delete, 0 blocked.",
    "",
    "STATUS: changes-pending",
-   "PLAN FILE: <root>/.dv-data/dev/plan.json",
+   "PLAN FILE: <root>/.dvac/data/dev/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): npx --no-install dvac data apply dataverse/data --stage dev --plan-file .dv-data/dev/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac data apply dataverse/data --stage dev --plan-file .dvac/data/dev/plan.json",
    ""
   ],
   "err": [
@@ -38,12 +38,12 @@
    "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
   ],
   "files": {
-   ".dv-data/.gitignore": [
+   ".dvac/.gitignore": [
     "# Plan files of dvac: local, never committed.",
     "*",
     ""
    ],
-   ".dv-data/dev/plan.json": [
+   ".dvac/data/dev/plan.json": [
     "{",
     "  \"plan_version\": 2,",
     "  \"created\": \"\",",
@@ -185,9 +185,9 @@
    "Summary: 0 to create, 1 to update, 0 to activate, 0 to deactivate, 0 to delete, 0 blocked.",
    "",
    "STATUS: changes-pending",
-   "PLAN FILE: <root>/.dv-data/dev/plan.json",
+   "PLAN FILE: <root>/.dvac/data/dev/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): npx --no-install dvac data apply dataverse/data --stage dev --plan-file .dv-data/dev/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac data apply dataverse/data --stage dev --plan-file .dvac/data/dev/plan.json",
    ""
   ],
   "err": [
@@ -209,7 +209,7 @@
    "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
   ],
   "files": {
-   ".dv-data/dev/plan.json": [
+   ".dvac/data/dev/plan.json": [
     "{",
     "  \"plan_version\": 2,",
     "  \"created\": \"\",",
@@ -295,9 +295,9 @@
    "Summary: 0 to create, 1 to update, 0 to activate, 0 to deactivate, 0 to delete, 0 blocked.",
    "",
    "STATUS: changes-pending",
-   "PLAN FILE: <root>/.dv-data/dev/plan.json",
+   "PLAN FILE: <root>/.dvac/data/dev/plan.json",
    "DOUBLE CONFIRMATION: none",
-   "NEXT (only after the user confirms): npx --no-install dvac data apply dataverse/data --stage dev --plan-file .dv-data/dev/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac data apply dataverse/data --stage dev --plan-file .dvac/data/dev/plan.json",
    ""
   ],
   "err": [
@@ -319,7 +319,7 @@
    "GET | /api/data/v9.2/systemusers(user-1)/Microsoft.Dynamics.CRM.RetrieveUserPrivilegeByPrivilegeName(PrivilegeName='prvBypassCustomBusinessLogic') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data"
   ],
   "files": {
-   ".dv-data/dev/plan.json": [
+   ".dvac/data/dev/plan.json": [
     "{",
     "  \"plan_version\": 2,",
     "  \"created\": \"\",",
@@ -433,7 +433,7 @@
   "waits": [],
   "requests": [],
   "files": {
-   ".dv-data/dev/plan.json": [
+   ".dvac/data/dev/plan.json": [
     "{\"plan_version\": 0}"
    ]
   }
@@ -444,7 +444,7 @@
   "out": [
    "",
    "STATUS: error",
-   "REASON: <root>/.dv-data/dev/plan.json is not a plan file",
+   "REASON: <root>/.dvac/data/dev/plan.json is not a plan file",
    "FIX: run plan again",
    ""
   ],
@@ -454,7 +454,7 @@
   "waits": [],
   "requests": [],
   "files": {
-   ".dv-data/dev/plan.json": [
+   ".dvac/data/dev/plan.json": [
     "{"
    ]
   }
@@ -465,7 +465,7 @@
   "out": [
    "",
    "STATUS: error",
-   "REASON: <root>/.dv-data/dev/plan.json is not a plan file",
+   "REASON: <root>/.dvac/data/dev/plan.json is not a plan file",
    "FIX: run plan again",
    ""
   ],
@@ -475,7 +475,7 @@
   "waits": [],
   "requests": [],
   "files": {
-   ".dv-data/dev/plan.json": [
+   ".dvac/data/dev/plan.json": [
     "[]"
    ]
   }
@@ -486,7 +486,7 @@
   "out": [
    "",
    "STATUS: error",
-   "REASON: no plan file at <root>/.dv-data/dev/plan.json",
+   "REASON: no plan file at <root>/.dvac/data/dev/plan.json",
    "FIX: run plan first",
    ""
   ],
@@ -496,8 +496,7 @@
   "waits": [],
   "requests": [],
   "files": {
-   ".dv-data/.gitignore": null,
-   ".dv-data/dev/plan.json": null
+   ".dvac/data/dev/plan.json": null
   }
  }
 ]

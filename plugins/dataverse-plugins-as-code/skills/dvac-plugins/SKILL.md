@@ -4,12 +4,11 @@ description: "Use when registering or changing Dataverse plug-in packages, steps
 license: MIT
 compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+, the Azure CLI and the PAC CLI.
 user-invocable: true
-model: sonnet
 allowed-tools: Read, Write, Edit, Grep, WebSearch
 argument-hint: "<registration change request>"
 metadata:
   author: dataverse-as-code
-  version: "4.0.0"
+  version: "1.0.0"
 ---
 
 ## Run
@@ -22,7 +21,7 @@ Every step is one command; your only job is the YAML.
 - otherwise → add `node_modules/` to `.gitignore`, then run this from the repo root and commit `package.json` and `package-lock.json`, even when the project has no JavaScript:
 
   ```sh
-  npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+  npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
   ```
 
 1. Edit `<project>/<PluginName>.dv.plugin.yaml` next to the plug-in's `.csproj` ([format](references/format.md)). When the plug-in code changed, build it with the project's build command first.
@@ -74,7 +73,7 @@ Apply the conventions already in your context (the project's instructions, loade
 <repo-root>/
 ├── .env.<stage>                          # optional — URL and tenant of each environment
 ├── solutions.yaml                        # optional — the project's solutions, for agents and pipelines
-├── .dv-plugin/                           # plan files (gitignored)
+├── .dvac/plugins/                           # plan files (gitignored)
 └── …/<PluginName>/                       # the plug-in project, anywhere in the repo
         ├── <PluginName>.csproj
         └── <PluginName>.dv.plugin.yaml   # REGISTRATIONS AS CODE — package, steps, images, Custom APIs
@@ -142,7 +141,7 @@ The phase order and the exact payloads are in [`references/plan-apply.md`](refer
 
 ## Safety model
 
-- **Only where the solution is unmanaged, enforced by the tool.** Before any plan or apply, the server is asked for every target solution: unmanaged → go; managed, unknown, or a built-in one (`Default`, `Active`) → refused. The tool never creates a solution. It also refuses an environment whose URL is declared by two `.env.<stage>` files. There is no flag to override the guard. The environments where the solution is managed (UAT, prod) receive changes through the project's ALM pipeline.
+- **Only where the solution is unmanaged, enforced by the tool.** Before any plan or apply, the server is asked for every target solution: unmanaged → go; managed, unknown, or a built-in one (`Default`, `Active`) → refused. The tool never creates a solution. It also refuses an environment whose URL is declared by two `.env.<stage>` files. The stages `uat` and `prod` are refused, and so is the URL of `.env.uat` or `.env.prod` under any other name: `plan` included. There is no flag to override the guard. The environments where the solution is managed (UAT, prod) receive changes through the project's ALM pipeline.
 - **A managed package or assembly is refused.** Its registrations change in the environment where it is unmanaged.
 - **Two sessions.** The Web API uses the developer's `az login` token, and `pac plugin push` uses the active PAC CLI profile. `doctor` shows both. Setup is in [`references/prerequisites.md`](references/prerequisites.md).
 - **Limited deletes.** Only steps and step images are ever deleted, after double confirmation. Packages, assemblies, Custom APIs, request parameters and response properties are never deleted; they are reported as `? unmanaged`.

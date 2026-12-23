@@ -209,7 +209,7 @@
   "files": {}
  },
  {
-  "command": "security adopt <model> x",
+  "command": "security export <model> x",
   "code": 1,
   "out": [
    "",
@@ -406,7 +406,7 @@
    "No changes — the environment matches the model.",
    "",
    "STATUS: no-changes",
-   "PLAN FILE: <root>/.dv-security/plan.json",
+   "PLAN FILE: <root>/.dvac/security/plan.json",
    "DOUBLE CONFIRMATION: none",
    ""
   ],
@@ -421,12 +421,12 @@
    "GET | /api/data/v9.2/solutioncomponents?$select=objectid&$filter=_solutionid_value%20eq%20sol-1%20and%20componenttype%20eq%2020 | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-security"
   ],
   "files": {
-   ".dv-security/.gitignore": [
+   ".dvac/.gitignore": [
     "# Plan files of dvac: local, never committed.",
     "*",
     ""
    ],
-   ".dv-security/plan.json": [
+   ".dvac/security/plan.json": [
     "{",
     "  \"plan_version\": 2,",
     "  \"created\": \"\",",

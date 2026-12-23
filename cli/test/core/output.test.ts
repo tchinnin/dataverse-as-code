@@ -18,13 +18,13 @@ const windows = process.platform === 'win32';
 describe('dvac-metadata TestRuntime', () => {
   test('test_footer_lists_status_plan_file_confirmations_and_next', async () => {
     const { out } = await capture(() => { printStatus('changes-pending', {
-        planFile: '/r/.dv-metadata/plan.json', confirmations: ['create organization-owned table X'],
+        planFile: '/r/.dvac/metadata/plan.json', confirmations: ['create organization-owned table X'],
         next: 'npx --no-install dvac metadata apply',
       }); },
     );
     assert.equal(
       out,
-      '\nSTATUS: changes-pending\nPLAN FILE: /r/.dv-metadata/plan.json\nDOUBLE CONFIRMATION:\n' +
+      '\nSTATUS: changes-pending\nPLAN FILE: /r/.dvac/metadata/plan.json\nDOUBLE CONFIRMATION:\n' +
         '  - create organization-owned table X\nNEXT (only after the user confirms): npx --no-install dvac metadata apply\n',
     );
   });

@@ -35,8 +35,8 @@ describe('agent plugins', () => {
     for (const file of files.filter((f) => f.endsWith('SKILL.md'))) {
       const [, needed = ''] = /dvac CLI (\S+) or later/.exec(frontOf(file).compatibility ?? '') ?? [];
       assert.equal(versionGap(needed), null, short(file));
-      const [, tag = '', version = ''] = /releases\/download\/v([^/]+)\/tchinnin-dataverse-as-code-(\S+)\.tgz/.exec(read(file)) ?? [];
-      assert.equal(tag, version, short(file));
+      const [, version = ''] = /npm install [^\n]*@tchinnin\/dataverse-as-code@(\d[\w.-]*)/.exec(read(file)) ?? [];
+      assert.notEqual(version, '', short(file));
       assert.equal(versionGap(needed, version), null, short(file));
       for (const [, min] of read(file).matchAll(/--min-cli (\d\S*?)`/g)) assert.equal(min, needed, short(file));
     }
@@ -83,6 +83,13 @@ describe('agent plugins', () => {
   test('the hook is the same file in every plugin', () => {
     const [first, ...others] = plugins.map((plugin) => read(path.join(plugin, 'hooks', 'validate.mjs')));
     for (const other of others) assert.equal(other, first);
+  });
+
+  test('the command, the plugins, the skills and the marketplace carry one version', () => {
+    const versions = new Map<string, string>([['marketplace', (/"version": "([^"]+)"/.exec(read(path.join(CLI, '..', '.claude-plugin', 'marketplace.json'))) ?? [])[1] ?? '']]);
+    for (const file of files.filter((f) => f.endsWith('SKILL.md'))) versions.set(short(file), (/^ {2}version: "([^"]+)"$/m.exec(read(file)) ?? [])[1] ?? '');
+    for (const file of files.filter((f) => path.basename(f) === 'plugin.json')) versions.set(short(file), (JSON.parse(read(file)) as { version: string }).version);
+    assert.deepEqual([...versions].filter(([, version]) => version !== pkg.version), []);
   });
 
   test('the version of the lock file follows the package', () => {

@@ -1,22 +1,24 @@
 # Migrating to dvac 1.0
 
-The Python scripts of the plugins are replaced by one command, `dvac`. The model files, their folders and their schemas don't change; neither do the plan folders, the exit codes and the `STATUS` / `NEXT` footer. What does change is how the tool is installed and called, and which environments it accepts.
+The Python scripts of the plugins are replaced by one command, `dvac`. The model files, their folders and their schemas don't change; neither do the exit codes and the `STATUS` / `NEXT` footer. What does change is how the tool is installed and called, and which environments it accepts.
 
-It applies to the plugins `dataverse-metadata-as-code` 5.0.0, `dataverse-plugins-as-code` 5.0.0, `dataverse-data-as-code` 3.0.0 and `dataverse-security-as-code` 2.0.0. There is no compatibility mode.
+It applies to the plugins published before 1.0.0 whatever number they carried (up to 5.0.0 for `dataverse-metadata-as-code` and `dataverse-plugins-as-code`, 3.0.0 for `dataverse-data-as-code`, 2.0.0 for `dataverse-security-as-code`). There is no compatibility mode.
+
+From 1.0.0 on, the command, the four plugins, their skills and the marketplace carry the same version number. It is lower than the numbers the plugins had: an agent that compares versions may not see 1.0.0 as an update. Uninstall the four plugins and install them again once (Claude Code: `/plugin uninstall <plugin>@dataverse-as-code`, `/plugin marketplace update dataverse-as-code`, `/plugin install <plugin>@dataverse-as-code`).
 
 ## To do once in each project
 
 1. **Install the command** at the root of the repo, with `node_modules/` in `.gitignore`, and commit `package.json` and `package-lock.json`. The other ways are in the [README](../README.md#installation).
 
    ```sh
-   npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+   npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
    ```
 
 2. **Update the plugins** in your agent.
 3. **Regenerate the committed documents.** Their first line now names `dvac`, so `--check` fails until you do. Use your own paths and options:
 
    ```sh
-   npx --no-install dvac metadata erd dataverse/metadata --out docs/dataverse/data-model.md
+   npx --no-install dvac metadata doc dataverse/metadata --out docs/dataverse/data-model.md
    npx --no-install dvac security doc dataverse/security --out docs/dataverse/security-roles.md
    npx --no-install dvac plugins doc . --out docs/dataverse/plugins.md
    ```
@@ -33,7 +35,7 @@ Python and the cached environment in `~/.cache/dataverse-as-code` (`%LOCALAPPDAT
 | Before | Now |
 |---|---|
 | `python3 …/dv_metadata.py <command>` | `npx --no-install dvac metadata <command>` |
-| `python3 …/dv_metadata_docs.py erd` | `npx --no-install dvac metadata erd` |
+| `python3 …/dv_metadata_docs.py erd` | `npx --no-install dvac metadata doc` |
 | `python3 …/dv_metadata_solution.py import`, `compare` | `npx --no-install dvac metadata import`, `compare` |
 | `python3 …/dv_security.py <command>` | `npx --no-install dvac security <command>` |
 | `python3 …/dv_security_docs.py doc` | `npx --no-install dvac security doc` |
@@ -51,6 +53,9 @@ The options are the same. `doctor` has a new one, `--min-cli <version>`: it says
 - **Metadata, security and plug-ins no longer ask for the stage `dev`.** They ask the server for the solution of the model: unmanaged → go, managed or unknown → refused. The solutions that exist everywhere (`Default`, `Active`) are refused too.
 - `--stage <stage>` now chooses the file `.env.<stage>`; the default is `.env.dev`. `--env-url` works without `--stage`.
 - An environment whose URL is also in another `.env.<stage>` file is refused as soon as the target declares a stage, whatever the stages. Only `.env.uat` and `.env.prod` were checked before.
+- Metadata, security and plug-ins refuse the stages `uat` and `prod`, and the URL of `.env.uat` or `.env.prod` under any other name.
+- For data, dev is the URL of `.env.dev`: any other target asks for the typed URL.
+- Renamed: `security adopt` → `security export`, `metadata erd` → `metadata doc`, `--root` → `--model` (plug-ins `import` and `compare`), plan files → `.dvac/<domain>/plan.json`, debug variable → `DVAC_DEBUG`.
 - **Data doesn't change**: the stage is always asked for, and the URL is typed outside dev.
 - `.env.<stage>` may hold an `ENVIRONMENT_ID`, and the repo a `solutions.yaml`. Both are for agents and pipelines; the command reads neither. See the [README](../README.md#environments-and-solutions).
 

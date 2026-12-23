@@ -197,7 +197,7 @@ export const PLUGIN_SCENARIOS: readonly Omit<Scenario, 'domain'>[] = [
       await w.run(PLAN);
       row(w, 'sdkmessageprocessingsteps', 'stage', 20).rank = 7;
       await w.run(APPLY);
-      fs.rmSync(path.join(w.root, '.dv-plugin'), { recursive: true });
+      fs.rmSync(path.join(w.root, '.dvac/plugins'), { recursive: true });
       await w.run(APPLY);
     },
   },
@@ -344,7 +344,7 @@ export const PLUGIN_SCENARIOS: readonly Omit<Scenario, 'domain'>[] = [
       await w.run('plugins import solutions/prfx_crm_Core --write');
       await w.run('plugins validate <model>');
       fs.rmSync(path.join(w.model, LEGACY));
-      await w.run('plugins import solutions/prfx_crm_Core --root src --write');
+      await w.run('plugins import solutions/prfx_crm_Core --model src --write');
       fs.rmSync(w.model, { recursive: true });
       await w.run('plugins import solutions/prfx_crm_Core');
       await w.run('plugins import solutions/prfx_crm_Core --projects-dir solutions/prfx_crm_Core/new --write');

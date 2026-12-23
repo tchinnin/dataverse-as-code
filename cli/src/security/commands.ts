@@ -1,11 +1,11 @@
-/** `dvac security`: doctor, validate, plan, apply, adopt, doc, import, compare. */
+/** `dvac security`: doctor, validate, plan, apply, export, doc, import, compare. */
 import * as path from 'node:path';
 import type { Domain } from '../core/command.ts';
 import { ENV_OPTIONS } from '../core/command.ts';
 import { writeOrCheck } from '../core/doc.ts';
 import { connect, folderTool, reconcileCommands } from '../core/reconcile.ts';
 import { folderSolutionTool, solutionCommands, splitNames } from '../core/solution.ts';
-import { adoptCommand } from './adopt.ts';
+import { exportCommand } from './export.ts';
 import { Applier, batches } from './apply.ts';
 import { diff, doubleConfirmation } from './diff.ts';
 import type { Action, Blocked, Unmanaged } from './diff.ts';
@@ -20,7 +20,7 @@ import { validateModel, validatePath } from './validate.ts';
 
 export const tool = folderTool<Model, ServerState, Action, Blocked, Unmanaged>({
   domain: 'security',
-  debugVariable: 'DV_SECURITY_DEBUG',
+  debugVariable: 'DVAC_DEBUG',
   planVersion: 2,
   metaFile: META_FILE,
   files: (dir) => [path.join(dir, META_FILE), ...roleFiles(dir)],
@@ -45,11 +45,11 @@ export const security: Domain = {
   help: 'security roles and their privileges (*.dv.security.yaml)',
   commands: {
     ...reconcileCommands(tool, validatePath),
-    adopt: {
+    export: {
       spec: {
         help: 'write the role file of an existing role (read-only on the server)',
         positionals: [
-          { name: 'model', count: 'one', help: `model dir (holding ${META_FILE})` },
+          { name: 'path', count: 'one', help: `model dir (holding ${META_FILE})` },
           { name: 'name', count: 'one', help: 'role name in the root business unit' },
         ],
         options: [
@@ -57,7 +57,7 @@ export const security: Domain = {
           ...ENV_OPTIONS,
         ],
       },
-      run: (args) => adoptCommand(args, connect(tool)),
+      run: (args) => exportCommand(args, connect(tool)),
       footer: true,
     },
     doc: {

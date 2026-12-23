@@ -4,12 +4,11 @@ description: "Use when seeding, aligning or promoting Dataverse configuration or
 license: MIT
 compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+, the Azure CLI.
 user-invocable: true
-model: sonnet
 allowed-tools: Read, Write, Edit, Grep, WebSearch
 argument-hint: "<data change request>"
 metadata:
   author: dataverse-as-code
-  version: "3.0.0"
+  version: "1.0.0"
 ---
 
 ## Run
@@ -22,7 +21,7 @@ Every step is one command; your only job is the YAML.
 - otherwise → add `node_modules/` to `.gitignore`, then run this from the repo root and commit `package.json` and `package-lock.json`, even when the project has no JavaScript:
 
   ```sh
-  npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+  npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
   ```
 
 1. Edit the YAML under `dataverse/data/` ([format](references/format.md)).
@@ -66,7 +65,7 @@ Apply the conventions already in your context (the project's instructions, loade
 ```
 <repo-root>/
 ├── .env.dev / .env.uat / .env.prod      # optional — one way to describe each stage
-├── .dv-data/<stage>/plan.json           # plan files (gitignored)
+├── .dvac/data/<stage>/plan.json           # plan files (gitignored)
 └── dataverse/
     └── data/                            # SOURCE OF TRUTH — data as code
         ├── <table>.dv.data.yaml         # base: rows for every stage

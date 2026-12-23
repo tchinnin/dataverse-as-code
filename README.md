@@ -7,7 +7,7 @@ Dataverse **as code**: declarative YAML models, committed with the project, reco
 - **`dvac`**, a Node.js command: `validate`, `plan`, `apply`, `doctor`, documentation, import from unpacked solutions. Each run ends with a fixed `STATUS` / `NEXT` footer. It works the same for you, a pipeline or an agent.
 - **Four plugins** for coding agents. Your agent only writes the YAML: planning and applying are commands it runs as printed, after your confirmation. The skills follow the open `SKILL.md` format and need neither hooks nor sub-agents. Claude Code and GitHub Copilot are tested; other agents should work, without guarantee.
 
-Customizations (metadata, plug-ins, security roles) only change where their solution is **unmanaged**: `dvac` asks the server and refuses a managed or unknown solution. A component that a managed solution installed is never changed either: the change is blocked, or refused for a plug-in package. The other environments receive them through the managed solution and your ALM pipeline. Data is not part of a solution, so the data commands target a named stage — dev, UAT or prod — and, outside dev, apply only after the user has typed the environment URL.
+Customizations (metadata, plug-ins, security roles) only change where their solution is **unmanaged**: `dvac` asks the server and refuses a managed or unknown solution. They never go to UAT or production with `dvac`: the stages `uat` and `prod`, and the URLs of `.env.uat` and `.env.prod`, are refused. A component that a managed solution installed is never changed either: the change is blocked, or refused for a plug-in package. The other environments receive them through the managed solution and your ALM pipeline. Data is not part of a solution, so the data commands target a named stage — dev, UAT or prod — and, outside dev, apply only after the user has typed the environment URL.
 
 ## Your conventions, not ours
 
@@ -125,7 +125,7 @@ steps:
 
 ### 3. Plan
 
-The metadata plan is a read-only diff against the environment, saved to `.dv-metadata/plan.json`:
+The metadata plan is a read-only diff against the environment, saved to `.dvac/metadata/plan.json`:
 
 ```
 $ npx --no-install dvac metadata plan dataverse/metadata
@@ -143,14 +143,14 @@ Dataverse metadata plan
 Summary: 5 to create, 0 to update, 0 blocked, 0 unmanaged.
 
 STATUS: changes-pending
-PLAN FILE: /repo/.dv-metadata/plan.json
+PLAN FILE: /repo/.dvac/metadata/plan.json
 DOUBLE CONFIRMATION: none
-NEXT (only after the user confirms): npx --no-install dvac metadata apply /repo/dataverse/metadata --plan-file /repo/.dv-metadata/plan.json
+NEXT (only after the user confirms): npx --no-install dvac metadata apply /repo/dataverse/metadata --plan-file /repo/.dvac/metadata/plan.json
 ```
 
 Every `plan` ends with this footer. The agent shows the output to you as is, asks for your confirmation (twice for each `DOUBLE CONFIRMATION` line) and then runs the `NEXT` line — no interpretation, no rebuilt command.
 
-The plug-in plan compares the build output and the registrations, saved to `.dv-plugin/plan.json`:
+The plug-in plan compares the build output and the registrations, saved to `.dvac/plugins/plan.json`:
 
 ```
 $ npx --no-install dvac plugins plan dataverse/plugins/Contoso.Crm.Plugins
@@ -168,10 +168,10 @@ Dataverse plug-in plan
 Summary: 4 to create, 0 to update, 0 to push, 0 to delete, 0 blocked, 0 unmanaged.
 
 STATUS: changes-pending
-PLAN FILE: /repo/.dv-plugin/plan.json
+PLAN FILE: /repo/.dvac/plugins/plan.json
 DOUBLE CONFIRMATION:
   - create package prfx_Contoso.Crm.Plugins
-NEXT (only after the user confirms): npx --no-install dvac plugins apply /repo/dataverse/plugins/Contoso.Crm.Plugins --plan-file /repo/.dv-plugin/plan.json
+NEXT (only after the user confirms): npx --no-install dvac plugins apply /repo/dataverse/plugins/Contoso.Crm.Plugins --plan-file /repo/.dvac/plugins/plan.json
 ```
 
 A plan can also show `~ update` (changed in place), `↑ push` (new package content), `- delete` (a step or image removed from the model — asks for a second confirmation), `!` blocked changes that Dataverse cannot make in place, and `?` unmanaged components that are reported but never deleted. See each skill's `references/plan-apply.md`.
@@ -181,7 +181,7 @@ A plan can also show `~ update` (changed in place), `↑ push` (new package cont
 Once you have confirmed the plan, `apply` runs exactly that plan — it aborts if the model or the server changed since — then plans again and expects no difference:
 
 ```
-$ npx --no-install dvac metadata apply dataverse/metadata --plan-file .dv-metadata/plan.json
+$ npx --no-install dvac metadata apply dataverse/metadata --plan-file .dvac/metadata/plan.json
 Applying 5 change(s) to https://contoso-dev.crm4.dynamics.com (prfx_crm_Core)
   ✓ create choice  prfx_crm_choice_OrderStatus
   ✓ create table   prfx_crm_Order
@@ -197,7 +197,7 @@ STATUS: applied
 ```
 
 ```
-$ npx --no-install dvac plugins apply dataverse/plugins/Contoso.Crm.Plugins --plan-file .dv-plugin/plan.json
+$ npx --no-install dvac plugins apply dataverse/plugins/Contoso.Crm.Plugins --plan-file .dvac/plugins/plan.json
 Applying 4 change(s) to https://contoso-dev.crm4.dynamics.com
   ✓ create package    prfx_Contoso.Crm.Plugins
   ✓ create step       Contoso.Crm.Plugins.OrderPreCreate: Create of prfx_crm_order
@@ -220,30 +220,18 @@ Two things to install: the `dvac` command in the project, and the plugins in you
 
 The project pins one version in a `package.json` at its root, **even when it has no JavaScript**: you, your agent and your pipelines then run the same one. Commit `package.json` and `package-lock.json`, and add `node_modules/` to `.gitignore`. Then, everywhere: `npm ci`, and `npx --no-install dvac …` from the root of the repo. `--no-install` makes sure that npm never downloads another version.
 
-There are three ways to get it. They give the same program.
+There are two ways to get it. They give the same program.
 
-**1. The package of a release, by URL** — no account, no token. Recommended:
+**1. The npm package**, from npmjs.org — no account, no token. Recommended:
 
 ```sh
-npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
 npx --no-install dvac --version
 ```
 
-It creates `package.json` when there is none. `package-lock.json` records the hash of the file, which `npm ci` checks.
+It creates `package.json` when there is none. `package-lock.json` records the hash of the package, which `npm ci` checks. Each version is published by the release workflow of this repository, with a provenance statement: `npm audit signatures` verifies it. The same `.tgz` is attached to the GitHub release.
 
-**2. GitHub Packages** — updates with the usual npm commands. GitHub asks for a token even for a public package: a classic personal access token with the `read:packages` scope only. The registry goes in the repo, the token never does:
-
-```ini
-# <repo-root>/.npmrc — committed
-@tchinnin:registry=https://npm.pkg.github.com
-```
-
-```sh
-npm config set --location=user //npm.pkg.github.com/:_authToken <token>   # in your own ~/.npmrc
-npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
-```
-
-**3. A single file**, `dvac.mjs`, run with Node.js — for a pipeline or a machine without npm. The skills don't use it, and the `NEXT` lines it prints assume the npm package:
+**2. A single file**, `dvac.mjs`, run with Node.js — for a pipeline or a machine without npm. The skills don't use it, and the `NEXT` lines it prints assume the npm package:
 
 ```sh
 curl -fsSLO https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/dvac.mjs
@@ -254,7 +242,7 @@ node dvac.mjs metadata validate dataverse/metadata
 
 ### In a pipeline
 
-GitHub Actions, with the package installed by URL (the versions come from `package-lock.json`):
+GitHub Actions (the versions come from `package-lock.json`):
 
 ```yaml
 steps:
@@ -264,23 +252,10 @@ steps:
       node-version: 22
   - run: npm ci
   - run: npx --no-install dvac metadata validate dataverse/metadata
-  - run: npx --no-install dvac metadata erd dataverse/metadata --out docs/dataverse/dvac-erd.md --check
+  - run: npx --no-install dvac metadata doc dataverse/metadata --out docs/dataverse/dvac-erd.md --check
 ```
 
-With GitHub Packages, the job needs `permissions: {contents: read, packages: read}`, and the token of the workflow is enough for a public package:
-
-```yaml
-  - uses: actions/setup-node@v7
-    with:
-      node-version: 22
-      registry-url: https://npm.pkg.github.com
-      scope: '@tchinnin'
-  - run: npm ci
-    env:
-      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-```
-
-Azure Pipelines, by URL:
+Azure Pipelines:
 
 ```yaml
 steps:
@@ -289,16 +264,6 @@ steps:
       version: 22.x
   - script: npm ci
   - script: npx --no-install dvac metadata validate dataverse/metadata
-```
-
-With GitHub Packages, put the token in a secret variable (here `GitHubPackagesToken`) and replace the `npm ci` step:
-
-```yaml
-  - bash: |
-      npm config set --location=user //npm.pkg.github.com/:_authToken "$TOKEN"
-      npm ci
-    env:
-      TOKEN: $(GitHubPackagesToken)
 ```
 
 With the single file, in either: the four commands above in place of `npm ci`, then `node dvac.mjs …`.

@@ -4,12 +4,11 @@ description: "Use when documenting, explaining or comparing Dataverse security r
 license: MIT
 compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+.
 user-invocable: true
-model: sonnet
 allowed-tools: Read, Write, Grep
 argument-hint: "[model dir] [--out <file>]"
 metadata:
   author: dataverse-as-code
-  version: "2.0.0"
+  version: "1.0.0"
 ---
 
 ## Official skill
@@ -65,7 +64,7 @@ npx --no-install dvac security doc dataverse/security [--out <file>] [--check] [
 - otherwise → add `node_modules/` to `.gitignore`, then run this from the repo root and commit `package.json` and `package-lock.json`, even when the project has no JavaScript:
 
   ```sh
-  npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+  npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
   ```
 
 | Option | Effect |

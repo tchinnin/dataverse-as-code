@@ -4,12 +4,11 @@ description: "Use when creating or changing Dataverse security roles or their pr
 license: MIT
 compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+, the Azure CLI.
 user-invocable: true
-model: sonnet
 allowed-tools: Read, Write, Edit, Grep, WebSearch
 argument-hint: "<security role change request>"
 metadata:
   author: dataverse-as-code
-  version: "2.0.0"
+  version: "1.0.0"
 ---
 
 ## Run
@@ -22,10 +21,10 @@ Every step is one command; your only job is the YAML.
 - otherwise → add `node_modules/` to `.gitignore`, then run this from the repo root and commit `package.json` and `package-lock.json`, even when the project has no JavaScript:
 
   ```sh
-  npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+  npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
   ```
 
-1. Edit the role files under `dataverse/security/roles/` ([format](references/format.md)). To bring an existing role into the model, run `npx --no-install dvac security adopt dataverse/security "<role name>"` first — it writes the role's complete privilege set. Never write an existing role from memory.
+1. Edit the role files under `dataverse/security/roles/` ([format](references/format.md)). To bring an existing role into the model, run `npx --no-install dvac security export dataverse/security "<role name>"` first — it writes the role's complete privilege set. Never write an existing role from memory.
 2. Run `npx --no-install dvac security plan dataverse/security`, adding `--stage <stage>` for another environment than `.env.dev`, or `--env-url <url> [--tenant <id>]` when the user gave a URL.
 3. Show the output to the user **unchanged**, then act on its `STATUS:` line:
 
@@ -66,7 +65,7 @@ Apply the conventions already in your context (the project's instructions, loade
 <repo-root>/
 ├── .env.<stage>                           # optional — URL and tenant of each environment
 ├── solutions.yaml                         # optional — the project's solutions, for agents and pipelines
-├── .dv-security/                          # plan files (gitignored)
+├── .dvac/security/                          # plan files (gitignored)
 └── dataverse/
     └── security/                          # SOURCE OF TRUTH — security roles as code
         ├── _meta.dv.security.yaml         # format version, solution
@@ -103,7 +102,7 @@ privileges:                       # other privileges, by name
 
 ## Safety model
 
-- **Only where the solution is unmanaged, enforced by the tool.** The server is asked for the model's solution: unmanaged → go; managed, unknown, or a built-in one (`Default`, `Active`) → refused. The tool never creates a solution. It also refuses an environment whose URL is declared by two `.env.<stage>` files. There is no flag to override the guard. Roles reach UAT and prod only inside the managed solution.
+- **Only where the solution is unmanaged, enforced by the tool.** The server is asked for the model's solution: unmanaged → go; managed, unknown, or a built-in one (`Default`, `Active`) → refused. The tool never creates a solution. It also refuses an environment whose URL is declared by two `.env.<stage>` files. The stages `uat` and `prod` are refused, and so is the URL of `.env.uat` or `.env.prod` under any other name: `plan` included. There is no flag to override the guard. Roles reach UAT and prod only inside the managed solution.
 - **Revokes need double confirmation.** `- revoke` is the only reducing change the tool can make. The plan lists each one under `double_confirmation`.
 - **Never deletes a role.** Roles of the solution that the model doesn't describe are `? unmanaged`, reported only. Managed or non-customizable roles are `! blocked`: the tool only manages roles that are unmanaged in the environment.
 
@@ -125,7 +124,7 @@ A role holding only the project's table privileges is often not enough to open a
 |---|---|
 | Editing roles in the maker portal, or with ad-hoc scripts | Describe the role in `dataverse/security/roles/` and run plan → apply |
 | Running `apply` without showing the plan, or reusing an old plan | Plan, show it, get confirmation (twice for revokes), then apply that plan file |
-| Listing only the privileges to add to an existing role, or writing it from memory | Run `adopt` first: it writes the complete set, so the plan starts empty |
+| Listing only the privileges to add to an existing role, or writing it from memory | Run `export` first: it writes the complete set, so the plan starts empty |
 | Pointing the tool at UAT/prod | Their solution is managed, so the tool refuses; promote through the ALM pipeline |
 | Deleting roles reported as unmanaged | Add them to the model, or remove them manually after a deliberate decision |
 | Editing the CLI in `node_modules/`, or running another version of it | Edit only the model files; update the version pinned in `package.json`; propose tooling changes upstream |

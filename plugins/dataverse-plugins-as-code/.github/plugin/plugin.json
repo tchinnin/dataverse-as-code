@@ -1,6 +1,6 @@
 {
   "name": "dataverse-plugins-as-code",
-  "version": "5.0.0",
+  "version": "1.0.0",
   "description": "Dataverse plug-ins as code: packages, steps, images and Custom APIs in .dv.plugin.yaml, plan → confirm → apply where the solution is unmanaged, pipeline documentation, import and compare with unpacked solutions.",
   "author": {
     "name": "Théophile Chin-nin",

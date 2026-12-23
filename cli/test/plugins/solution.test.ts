@@ -41,9 +41,9 @@ const withSamples = (): void => {
   copySample(PACKAGE_FILE, CONTOSO);
   copySample(ASSEMBLY_FILE, LEGACY);
 };
-const importFrom = (from: string, ...options: string[]): Promise<Output> => dvac('plugins', 'import', from, '--root', repo, ...options);
+const importFrom = (from: string, ...options: string[]): Promise<Output> => dvac('plugins', 'import', from, '--model', repo, ...options);
 const imported = (...options: string[]): Promise<Output> => importFrom(solution, ...options);
-const compare = (...options: string[]): Promise<Output> => dvac('plugins', 'compare', solution, '--root', repo, ...options);
+const compare = (...options: string[]): Promise<Output> => dvac('plugins', 'compare', solution, '--model', repo, ...options);
 const both = async (): Promise<Output[]> => [await imported(), await compare()];
 const load = (file: string): Value => loadYamlFile(path.join(repo, file));
 const models = (): string[][] =>

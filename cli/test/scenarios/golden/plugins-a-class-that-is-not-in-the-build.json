@@ -31,12 +31,12 @@
    "Summary: 11 to create, 0 to update, 0 to push, 0 to delete, 0 blocked, 0 unmanaged.",
    "",
    "STATUS: changes-pending",
-   "PLAN FILE: <root>/.dv-plugin/plan.json",
+   "PLAN FILE: <root>/.dvac/plugins/plan.json",
    "DOUBLE CONFIRMATION:",
    "  - create package prfx_Contoso.Crm.Plugins",
    "  - create assembly Legacy.Plugins",
    "  - create customapi prfx_crm_RecalculateOrder",
-   "NEXT (only after the user confirms): npx --no-install dvac plugins apply src --plan-file .dv-plugin/plan.json",
+   "NEXT (only after the user confirms): npx --no-install dvac plugins apply src --plan-file .dvac/plugins/plan.json",
    ""
   ],
   "err": [
@@ -52,12 +52,12 @@
    "GET | /api/data/v9.2/pluginassemblies?$select=pluginassemblyid,name,version,ismanaged&$filter=name%20eq%20'Legacy.Plugins' | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins"
   ],
   "files": {
-   ".dv-plugin/.gitignore": [
+   ".dvac/.gitignore": [
     "# Plan files of dvac: local, never committed.",
     "*",
     ""
    ],
-   ".dv-plugin/plan.json": [
+   ".dvac/plugins/plan.json": [
     "{",
     "  \"plan_version\": 3,",
     "  \"created\": \"\",",
@@ -483,7 +483,7 @@
    "",
    "STATUS: blocked",
    "FIX: change the model so nothing is blocked, then re-run plan",
-   "PLAN FILE: <root>/.dv-plugin/plan.json",
+   "PLAN FILE: <root>/.dvac/plugins/plan.json",
    "DOUBLE CONFIRMATION:",
    "  - create customapi prfx_crm_RecalculateOrder",
    ""
@@ -511,7 +511,7 @@
    "GET | /api/data/v9.2/customapis?$select=customapiid,uniquename&$filter=(_plugintypeid_value%20eq%2000000000-0000-0000-0000-000000000033) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-plugins"
   ],
   "files": {
-   ".dv-plugin/plan.json": [
+   ".dvac/plugins/plan.json": [
     "{",
     "  \"plan_version\": 3,",
     "  \"created\": \"\",",

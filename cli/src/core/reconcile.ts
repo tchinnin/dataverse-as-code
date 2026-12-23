@@ -7,7 +7,7 @@ import { ENV_OPTIONS, MIN_CLI, envFlags, repeatedEnvFlags } from './command.ts';
 import type { Command } from './command.ts';
 import { checkAccess, startDoctor } from './doctor.ts';
 import type { CheckLine } from './doctor.ts';
-import { targetEnvironment, findRepoRoot } from './env.ts';
+import { customizationEnvironment, findRepoRoot } from './env.ts';
 import type { EnvFlags, Environment } from './env.ts';
 import { ApiError, GuardError, NetworkError, OperationError } from './errors.ts';
 import { plainPath, resolvePath } from './files.ts';
@@ -17,7 +17,7 @@ import { findModelDir, hashFiles, loadYamlFile, validatedModel } from './model.t
 import type { ModelFormat } from './model.ts';
 import { bold, commandLine, green, print, printStatus, red, yellow } from './output.ts';
 import { yamlNotes } from './yaml/load.ts';
-import { canonical, planExitCode, planStatus, readPlan, writePlan } from './plan.ts';
+import { PLAN_ROOT, canonical, planExitCode, planStatus, readPlan, writePlan } from './plan.ts';
 import type { Plan, PlanDiff, PlanHeader } from './plan.ts';
 import { PyError, equal, get, str } from './python.ts';
 import type { Value } from './python.ts';
@@ -131,9 +131,9 @@ export function folderTool<M, S, A extends Json, B extends Json, U extends Json>
   const { domain, metaFile } = format;
   return {
     ...format,
-    planFolder: `.dv-${domain}`,
+    planFolder: `${PLAN_ROOT}/${domain}`,
     argument: {
-      name: 'model', help: `model dir (holds ${metaFile}) or a path below it`, doctorHelp: 'model dir (enables the solution check)',
+      name: 'path', help: `model dir (holds ${metaFile}) or a path below it`, doctorHelp: 'model dir (enables the solution check)',
       validateHelp: `model dir or a *.dv.${domain}.yaml file`,
     },
     doctorHelp: 'check tooling, az session, environment and solution',
@@ -197,7 +197,7 @@ export async function computePlan<M, S, P extends AnyPlan>(
   tool: Tool<M, S, P>, input: PlanInput,
 ): Promise<PlanResult<M, S, P>> {
   const opened = tool.open(input.model);
-  const env = targetEnvironment(findRepoRoot(opened.folder), input.flags);
+  const env = customizationEnvironment(findRepoRoot(opened.folder), input.flags);
   const api = input.api(env);
   api.strong = input.strong ?? false;
   const state = await tool.read(api, opened.model);
@@ -230,10 +230,11 @@ export async function planCommand<M, S, P extends AnyPlan>(
 ): Promise<number> {
   const flags = envFlags(args);
   const { folder, path: target, plan } = await computePlan(tool, { model: args.need(tool.argument.name), flags, api: open });
-  const planFolder = path.join(findRepoRoot(folder), tool.planFolder);
+  const repoRoot = findRepoRoot(folder);
+  const planFolder = path.join(repoRoot, tool.planFolder);
   const chosen = args.text('out');
   const out = chosen ? plainPath(chosen) : path.join(planFolder, 'plan.json');
-  writePlan(out, dumps(plan, { indent: 2, defaultStr: true }), chosen ? null : planFolder);
+  writePlan(out, dumps(plan, { indent: 2, defaultStr: true }), chosen ? null : path.join(repoRoot, PLAN_ROOT));
   if (args.flag('json')) {
     print(dumps({ ...plan, plan_file: out }, { indent: 2, defaultStr: true }));
   } else {
@@ -353,7 +354,7 @@ export async function doctorCommand<M, S, P extends AnyPlan>(
   checks.tools?.(line);
   let env: Environment;
   try {
-    env = targetEnvironment(findRepoRoot(checks.folder ?? process.cwd()), envFlags(args));
+    env = customizationEnvironment(findRepoRoot(checks.folder ?? process.cwd()), envFlags(args));
     line(true, `environment: ${env.stage === null ? '' : `${env.stage} — `}${env.source} → ${env.url}`);
   } catch (error) {
     if (!(error instanceof GuardError)) throw error;

@@ -342,7 +342,7 @@
   "files": {}
  },
  {
-  "command": "metadata erd <model>",
+  "command": "metadata doc <model>",
   "code": 1,
   "out": [
    ""
@@ -392,7 +392,7 @@
   "files": {}
  },
  {
-  "command": "metadata erd .",
+  "command": "metadata doc .",
   "code": 1,
   "out": [
    ""

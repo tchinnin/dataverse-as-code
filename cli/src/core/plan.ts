@@ -50,6 +50,9 @@ export function canonical(plan: Dict | { [field: string]: Json }, target = 'solu
   return dumps(loads(dumps(compared, { defaultStr: true })), { sortKeys: true });
 }
 
+/** The folder of the plans, at the repo root: one folder per domain inside. */
+export const PLAN_ROOT = '.dvac';
+
 /** Saves a plan. In the folder of the tool, the plan stays out of git: it names the account and the
  * environment. */
 export function writePlan(file: string, text: string, ownFolder: string | null): void {

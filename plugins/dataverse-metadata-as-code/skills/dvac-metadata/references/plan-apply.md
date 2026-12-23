@@ -46,9 +46,9 @@ Every `plan` and `apply` ends with a fixed footer, in plain text, for agents to 
 
 ```
 STATUS: changes-pending        # no-changes | blocked | error | applied | stale-plan
-PLAN FILE: /repo/.dv-metadata/plan.json
+PLAN FILE: /repo/.dvac/metadata/plan.json
 DOUBLE CONFIRMATION: none      # or one "  - <item>" line per item to confirm twice
-NEXT (only after the user confirms): npx --no-install dvac metadata apply /repo/dataverse/metadata --plan-file /repo/.dv-metadata/plan.json
+NEXT (only after the user confirms): npx --no-install dvac metadata apply /repo/dataverse/metadata --plan-file /repo/.dvac/metadata/plan.json
 ```
 
 - `NEXT` is the exact command to run after the user confirms, with paths relative to the folder where `plan` ran (the repo root) and the environment flags of the `plan` run.
@@ -106,7 +106,7 @@ The tool only reports these, so the decision stays a human one. Either add the i
 - Runs the actions in phase order: Choices → options → tables → columns → lookups → formula columns → keys. A formula column that reads another one comes after it.
 - Dataverse validates a formula after the write returns. After creating or updating a formula column, `apply` re-reads it (up to about a minute) and fails explicitly if `SourceType` isn't 3 or the stored `FormulaDefinition` differs from the model. Fix the formula, re-plan, and apply again.
 - Stops at the **first failure**, then publishes whatever succeeded. Fix the cause, re-plan, and apply again. Because the plan is a diff, the next plan contains only what's left to do.
-- Retries transient errors automatically: lock contention `0x80072560`, metadata cache `0x80040216` / `0x80060891`, and HTTP 429. A 404 is never retried: "not found" is an answer. Set `DV_METADATA_DEBUG=1` to print every Web API call with its duration.
+- Retries transient errors automatically: lock contention `0x80072560`, metadata cache `0x80040216` / `0x80060891`, and HTTP 429. A 404 is never retried: "not found" is an answer. Set `DVAC_DEBUG=1` to print every Web API call with its duration.
 - Every request made during `apply`, and the post-apply check, sends `Consistency: Strong`, so reads see the changes just written rather than the metadata cache.
 - After a successful run it computes the plan again and expects it to be empty. Because that check bypasses the cache, a non-empty result is a **real** difference, not a delay. Investigate it; don't wait and retry.
 - Components are associated with the solution through the `MSCRM.SolutionUniqueName` header, the documented name. Dataverse silently ignores an unknown header such as `MSCRM.SolutionName`, so a component created with it lands **outside** the solution. This also applies to global Choices: with the correct header they are in the solution as soon as they're created, so no `AddSolutionComponent` call is needed. `AddSolutionComponent` is used only for an existing component that is missing from the solution.

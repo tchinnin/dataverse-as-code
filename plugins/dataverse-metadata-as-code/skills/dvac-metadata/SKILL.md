@@ -4,12 +4,11 @@ description: "Use when creating or changing Dataverse tables, columns, formulas,
 license: MIT
 compatibility: Requires the dvac CLI 1.0.0 or later (npm package @tchinnin/dataverse-as-code) in the project, Node.js 22+, the Azure CLI.
 user-invocable: true
-model: sonnet
 allowed-tools: Read, Write, Edit, Grep, WebSearch
 argument-hint: "<schema change request>"
 metadata:
   author: dataverse-as-code
-  version: "4.0.0"
+  version: "1.0.0"
 ---
 
 ## Run
@@ -22,7 +21,7 @@ Every step is one command; your only job is the YAML.
 - otherwise → add `node_modules/` to `.gitignore`, then run this from the repo root and commit `package.json` and `package-lock.json`, even when the project has no JavaScript:
 
   ```sh
-  npm install --prefix . --save-dev --save-exact https://github.com/tchinnin/dataverse-as-code/releases/download/v1.0.0/tchinnin-dataverse-as-code-1.0.0.tgz
+  npm install --prefix . --save-dev --save-exact @tchinnin/dataverse-as-code@1.0.0
   ```
 
 1. Edit the YAML under `dataverse/metadata/` ([format](references/format.md)).
@@ -68,7 +67,7 @@ Apply the conventions already in your context (the project's instructions, loade
 <repo-root>/
 ├── .env.<stage>                          # optional — URL and tenant of each environment
 ├── solutions.yaml                        # optional — the project's solutions, for agents and pipelines
-├── .dv-metadata/                         # plan files (gitignored)
+├── .dvac/metadata/                         # plan files (gitignored)
 └── dataverse/
     └── metadata/                         # SOURCE OF TRUTH — metadata as code
         ├── _meta.dv.metadata.yaml        # publisher prefix, solution, locale
@@ -113,7 +112,7 @@ locale: en
 
 ## Safety model
 
-- **Only where the solution is unmanaged, enforced by the tool.** Before any plan or apply, the server is asked for the model's solution: unmanaged → go; managed, unknown, or a built-in one (`Default`, `Active`) → refused. The tool never creates a solution. It also refuses an environment whose URL is declared by two `.env.<stage>` files. There is no flag to override the guard. The environments where the solution is managed (UAT, prod) receive changes through the project's ALM pipeline.
+- **Only where the solution is unmanaged, enforced by the tool.** Before any plan or apply, the server is asked for the model's solution: unmanaged → go; managed, unknown, or a built-in one (`Default`, `Active`) → refused. The tool never creates a solution. It also refuses an environment whose URL is declared by two `.env.<stage>` files. The stages `uat` and `prod` are refused, and so is the URL of `.env.uat` or `.env.prod` under any other name: `plan` included. There is no flag to override the guard. The environments where the solution is managed (UAT, prod) receive changes through the project's ALM pipeline.
 - **Managed components are left alone.** A change to a table, a column or a Choice that a managed solution installed is `! blocked`: it changes in its source environment. Adding a new column to such a table is allowed.
 - **Never destructive.** Changes that would need a delete or recreate are `! blocked`. Server components that aren't in the model are `? unmanaged`, reported only. Removing anything is a manual, deliberate act outside this tool.
 
