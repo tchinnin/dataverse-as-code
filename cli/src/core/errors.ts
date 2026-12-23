@@ -3,6 +3,9 @@
 /** A guard refuses to run. */
 export class GuardError extends Error {}
 
+/** A command line tool is not installed: no other attempt can work. */
+export class MissingToolError extends GuardError {}
+
 /** The command stops on a message (`ERROR: …`). */
 export class ExitError extends Error {}
 

@@ -1,7 +1,7 @@
 import * as assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { azAnswer, azToken, refusedAccount } from '../../src/core/az.ts';
-import { GuardError } from '../../src/core/errors.ts';
+import { GuardError, MissingToolError } from '../../src/core/errors.ts';
 import { get } from '../../src/core/python.ts';
 import type { Value } from '../../src/core/python.ts';
 import { json } from '../support.ts';
@@ -63,6 +63,11 @@ describe('az sessions', () => {
       () => azAnswer('{"accessToken": "secret', ['account', 'show']),
       (e) => e instanceof GuardError && /did not answer in JSON/.test(e.message) && !e.message.includes('secret'),
     );
+  });
+
+  test('without az, a sign-in is not the advice', () => {
+    const absent = (): never => { throw new MissingToolError('az not found'); };
+    assert.throws(() => azToken('https://a-dev.crm4.dynamics.com', TENANT, absent), (e) => e instanceof MissingToolError);
   });
 
   test('the other users of the tenant are listed once', () => {

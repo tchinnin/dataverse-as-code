@@ -1,5 +1,5 @@
 /** Azure CLI session: access tokens for the environment, without a new login when one exists. */
-import { GuardError } from './errors.ts';
+import { GuardError, MissingToolError } from './errors.ts';
 import { run, which } from './exec.ts';
 import { loads } from './json.ts';
 import { PyError, elements, get, lower, str, strip, truthy } from './python.ts';
@@ -14,7 +14,7 @@ export const azPath = (): string | null => which('az');
 
 export const azJson: AzJson = (args) => {
   const exe = azPath();
-  if (!exe) throw new GuardError('Azure CLI (az) not found — install it, then run: az login');
+  if (!exe) throw new MissingToolError('Azure CLI (az) not found → install it, then run: az login');
   const { code, stdout, stderr } = run(exe, [...args, '-o', 'json'], AZ_LIMIT);
   if (code !== 0) {
     throw new GuardError(
@@ -71,7 +71,7 @@ export function azToken(resource: string, tenant: string | null, az: AzJson = az
   try {
     accounts = elements(az(['account', 'list', '--all']));
   } catch (error) {
-    if (!(error instanceof GuardError)) throw error;
+    if (!(error instanceof GuardError) || error instanceof MissingToolError) throw error;
   }
   const isDefault = (a: Value): boolean => truthy(get(a, 'isDefault'));
   const rank = (a: Value): number => (isDefault(a) ? 0 : 2) + (get(a, 'state', 'Enabled') === 'Enabled' ? 0 : 1);
