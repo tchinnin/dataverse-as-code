@@ -97,6 +97,9 @@ export interface Tool<M, S, P extends AnyPlan> {
   /** Where the changes are made, shown by apply. */
   destination: (plan: P) => string;
   executor: (api: Api, model: M, state: S) => Executor<ActionOf<P>>;
+  /** Checks what the changes need besides the Web API, before the first one: a GuardError or an
+   * OperationError when it is missing. */
+  ready?: (plan: P) => void;
   /** Other failures that stop an apply, besides the errors of the Web API and of the tool. */
   stops?: (error: Error) => boolean;
   /** One line per action, shown by apply. */
@@ -240,6 +243,14 @@ export async function planCommand<M, S, P extends AnyPlan>(
   } else {
     tool.render(plan);
     const status = planStatus(plan);
+    if (status === 'changes-pending') {
+      try {
+        tool.ready?.(plan);
+      } catch (error) {
+        if (!(error instanceof GuardError || error instanceof OperationError)) throw error;
+        print(yellow(`\n⚠ apply will refuse to start: ${error.message}`));
+      }
+    }
     const planFile = resolvePath(out);
     printStatus(status, {
       planFile,
@@ -269,7 +280,10 @@ export async function applyCommand<M, S, P extends AnyPlan>(
     return 1;
   }
   const input = { model: args.need(tool.argument.name), flags: envFlags(args) };
-  const { model, api, state, plan } = await computePlan(tool, { ...input, api: open });
+  const { model, api, state, plan } = await computePlan(tool, { ...input, api: open }).catch((error: unknown) => {
+    print('Nothing was applied: the environment could not be compared with the plan.');
+    throw error;
+  });
   if (canonical(plan, tool.target) !== canonical(saved, tool.target)) {
     printStatus('stale-plan', { reason: `${tool.sources} changed since the plan was computed`, fix: REPLAN });
     return 1;
@@ -285,6 +299,8 @@ export async function applyCommand<M, S, P extends AnyPlan>(
     printStatus('no-changes');
     return 0;
   }
+
+  tool.ready?.(plan);
 
   // Every read from here on follows our own writes: bypass the metadata cache.
   api.strong = true;

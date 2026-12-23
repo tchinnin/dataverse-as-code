@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
 import * as path from 'node:path';
 import { isFile } from './files.ts';
-import { GuardError } from './errors.ts';
+import { GuardError, OperationError } from './errors.ts';
 
 export interface Result {
   code: number;
@@ -65,15 +65,27 @@ export function prepare(file: string, args: readonly string[], platform = proces
   return { file: shell, args: ['/d', '/v:off', '/s', '/c', `"${quoted.join(' ')}"`], verbatim: true };
 }
 
-export function run(file: string, args: readonly string[]): Result {
+/**
+ * Starts a tool and waits for its answer. With a limit in seconds, the tool can't read the terminal, and
+ * one that never answers (a sign-in window, a prompt nobody sees) is stopped instead of blocking the command.
+ */
+export function run(file: string, args: readonly string[], limit?: number): Result {
   const command = prepare(file, args);
   const result = spawnSync(command.file, command.args, {
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
-    stdio: ['inherit', 'pipe', 'pipe'],
+    stdio: [limit === undefined ? 'inherit' : 'ignore', 'pipe', 'pipe'],
+    timeout: limit === undefined ? undefined : limit * 1000,
     windowsHide: true,
     windowsVerbatimArguments: command.verbatim,
   });
-  if (result.error) throw result.error;
+  if (result.error) {
+    if (limit === undefined || (result.error as NodeJS.ErrnoException).code !== 'ETIMEDOUT') throw result.error;
+    const tool = path.basename(file).replace(/\.\w+$/, '');
+    throw new OperationError(
+      `${tool} gave no answer in ${limit} s and was stopped: it may be waiting for a sign-in or a prompt ` +
+        `→ run '${[tool, ...args].join(' ')}' in a terminal, answer what it asks, then try again`,
+    );
+  }
   return { code: result.status ?? 1, stdout: result.stdout, stderr: result.stderr };
 }

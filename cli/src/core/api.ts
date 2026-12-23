@@ -1,9 +1,9 @@
 /** Dataverse Web API client: token, headers, retries, paging. */
-import { azToken, tokenAccount } from './az.ts';
+import { azToken, refusedAccount, tokenAccount } from './az.ts';
 import type { Environment } from './env.ts';
 import { ApiError, GuardError, NetworkError } from './errors.ts';
 import { send } from './http.ts';
-import type { HttpSend } from './http.ts';
+import type { HttpRequest, HttpResponse, HttpSend } from './http.ts';
 import { dumps, loads } from './json.ts';
 import type { Json } from './json.ts';
 import { grey, print, printError } from './output.ts';
@@ -17,8 +17,13 @@ export const API_VERSION = 'v9.2';
  * lands outside the solution. */
 export const SOLUTION_HEADER = 'MSCRM.SolutionUniqueName';
 
-/** Error codes of a lock or a service limit: the same request succeeds later. */
-const TRANSIENT_CODES = ['0x80072560', '0x80040216', '0x80060891'];
+/** Error codes of the metadata cache: the same request succeeds later. A lock is known by its message. */
+const TRANSIENT_CODES = ['0x80040216', '0x80060891'];
+/** SQL Server cancelled the request to end a deadlock: nothing was written. The code of the error,
+ * 0x80044150, also covers lasting ones. */
+const DEADLOCK = /\bSql Number: 1205\b/i;
+/** "The user is not a member of the organization." */
+const NOT_A_MEMBER = '0x80072560';
 const ATTEMPTS = 6;
 
 export interface ApiOptions {
@@ -28,7 +33,7 @@ export interface ApiOptions {
   debugVariable: string;
   send?: HttpSend;
   sleep?: (seconds: number) => Promise<void>;
-  getToken?: typeof azToken;
+  getToken?: (resource: string, tenant: string | null) => [Value, string, string[]?];
 }
 
 export interface RequestOptions {
@@ -70,6 +75,7 @@ export class Api {
   private readonly sendRequest: HttpSend;
   readonly sleep: (seconds: number) => Promise<void>;
   private accessToken: string | null = null;
+  private otherSessions: readonly string[] = [];
   private expires = 0;
 
   constructor(env: Pick<Environment, 'url' | 'tenant'>, options: ApiOptions) {
@@ -84,8 +90,9 @@ export class Api {
   token(): string {
     const now = Date.now() / 1000;
     if (this.accessToken && now < this.expires - 120) return this.accessToken;
-    const [data, session] = (this.options.getToken ?? azToken)(this.url, this.tenant);
+    const [data, session, others = []] = (this.options.getToken ?? azToken)(this.url, this.tenant);
     this.azSession = session;
+    this.otherSessions = others;
     this.accessToken = str(item(data, 'accessToken'));
     const expires = get(data, 'expires_on');
     this.expires = truthy(expires) ? toFloat(expires).value : now + 1800;
@@ -130,12 +137,32 @@ export class Api {
     };
   }
 
+  /** The error of an answer; when the account is refused, it says which one and what to do. */
+  private failure({ status, headers }: Pick<HttpResponse, 'status' | 'headers'>, code: string | null, message: string, path: string): ApiError {
+    if (status !== 401 && code?.toLowerCase() !== NOT_A_MEMBER) return new ApiError(status, code, message, path);
+    const hint = refusedAccount({
+      token: this.token(), unknownUser: status !== 401, challenge: headers['www-authenticate'], tenant: this.tenant, others: this.otherSessions,
+    });
+    return new ApiError(status, code, [strip(message), hint].filter(Boolean).join(' — '), path);
+  }
+
+  /** Sends a request; a read whose connection is lost is sent once more. */
+  private async sendOrRepeat(request: HttpRequest): Promise<HttpResponse> {
+    try {
+      return await this.sendRequest(request);
+    } catch (error) {
+      if (request.method !== 'GET' || !(error instanceof NetworkError) || !error.lost) throw error;
+      print(grey('    … connection lost during a read, trying once more'));
+      return this.sendRequest(request);
+    }
+  }
+
   private async call(method: string, path: string, body?: Json, options: RequestOptions = {}): Promise<{ body: string; entity: string }> {
     const data = body === undefined ? null : dumps(body);
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const headers = this.headers(options.headers);
       const started = performance.now();
-      const response = await this.sendRequest({ method, url: this.address(path), headers, body: data });
+      const response = await this.sendOrRepeat({ method, url: this.address(path), headers, body: data });
       if (process.env[this.options.debugVariable]) {
         const ms = (performance.now() - started).toFixed(0).padStart(7);
         printError(`    [${ms} ms] ${response.status} ${method} ${path.slice(0, 160)}`);
@@ -151,9 +178,12 @@ export class Api {
         response.status !== 404 &&
         !(options.fatal ?? []).includes((code ?? '').toLowerCase()) &&
         (response.status === 429 ||
+          // Unavailable for a moment. A write is not sent again: it may have been done.
+          (response.status === 503 && method === 'GET') ||
           TRANSIENT_CODES.includes(code ?? '') ||
+          DEADLOCK.test(message) ||
           (text.includes('another') && (text.includes('customization') || text.includes('running'))));
-      if (!transient || attempt === ATTEMPTS - 1) throw new ApiError(response.status, code, message, path);
+      if (!transient || attempt === ATTEMPTS - 1) throw this.failure(response, code, message, path);
       const wait = retryAfter(response.headers['retry-after']) || 10 * (attempt + 1);
       print(grey(`    … transient error ${code ?? response.status}, retrying in ${wait}s`));
       await this.sleep(wait);
@@ -163,7 +193,16 @@ export class Api {
 
   async request(method: string, path: string, body?: Json, options?: RequestOptions): Promise<Value> {
     const response = await this.call(method, path, body, options);
-    return response.body ? loads(response.body) : new Map();
+    if (!response.body) return new Map();
+    try {
+      return loads(response.body);
+    } catch (error) {
+      if (!(error instanceof PyError && error.kind === 'ValueError')) throw error;
+      throw new NetworkError(
+        `${this.url} answered ${pageOf(response.body) ?? 'something that is not JSON'} instead of the Web API ` +
+          '→ check the environment URL with the user, and whether a proxy or a sign-in page stands in between',
+      );
+    }
   }
 
   /** Sends a request and returns the id of the OData-EntityId header: no read after the write. */
@@ -201,11 +240,19 @@ export class Api {
   /** The content of a file column, or null when there is none to read. */
   async download(path: string): Promise<Uint8Array | null> {
     const headers = this.headers({ Accept: '*/*' });
-    const { status, bytes, body } = await this.sendRequest({ method: 'GET', url: this.address(path), headers, body: null });
+    const response = await this.sendOrRepeat({ method: 'GET', url: this.address(path), headers, body: null });
+    const { status, bytes, body } = response;
     if (status >= 200 && status < 300) return bytes;
     if (status === 400 || status === 404) return null;
-    throw new ApiError(status, null, body, path);
+    throw this.failure(response, null, pageOf(body) ?? body, path);
   }
+}
+
+/** What a web page is, in a few words, or null when the text is not one. */
+function pageOf(text: string): string | null {
+  if (!/^\s*<(?:!doctype|html|head|body)\b/i.test(text)) return null;
+  const title = strip(/<title[^>]*>([^<]*)/i.exec(text)?.[1] ?? '').replace(/\s+/g, ' ').slice(0, 100);
+  return `a web page${title ? ` (${title})` : ''}`;
 }
 
 function errorOf(raw: string): [string | null, string] {
@@ -213,7 +260,7 @@ function errorOf(raw: string): [string | null, string] {
   try {
     parsed = loads(raw);
   } catch (error) {
-    if (error instanceof PyError && error.kind === 'ValueError') return [null, raw];
+    if (error instanceof PyError && error.kind === 'ValueError') return [null, pageOf(raw) ?? raw];
     throw error;
   }
   const error = get(parsed, 'error', new Map());

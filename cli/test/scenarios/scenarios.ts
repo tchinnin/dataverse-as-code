@@ -29,7 +29,7 @@ export interface World {
   fail: (...faults: Fault[]) => void;
   az: (setup: { accounts: unknown[]; fail?: string[] }) => void;
   /** Makes the fake `pac` fail. */
-  pac: (fail: 'signed-out' | 'exit' | 'message') => void;
+  pac: (fail: 'signed-out' | 'other-tenant' | 'exit' | 'message') => void;
 }
 
 export interface Scenario {
@@ -409,7 +409,7 @@ keys:
     run: async (w) => {
       w.fail(
         { path: 'solutions', status: 429, times: 2, headers: { 'Retry-After': '3' }, code: '0x80072322' },
-        { path: 'GlobalOptionSetDefinitions', times: 1, code: '0x80072560' },
+        { path: 'GlobalOptionSetDefinitions', times: 1, code: '0x80040216' },
         { path: 'RetrieveProvisionedLanguages', times: 1, body: '{"error": {"message": "Cannot start another customization"}}' },
       );
       await w.run(PLAN);
@@ -470,6 +470,22 @@ keys:
       await w.run(PLAN);
       w.fail({ path: 'solutions', status: 404, code: '0x80060888' });
       await w.run(PLAN);
+      w.fail({ path: 'solutions', status: 200, body: '<!DOCTYPE html><html><head><title>Sign in to your account</title></head></html>' });
+      await w.run(PLAN);
+      w.fail({ path: 'solutions', status: 503, body: '<html><title>Service unavailable</title></html>' });
+      await w.run(PLAN);
+    },
+  },
+  {
+    name: 'an account the environment refuses',
+    run: async (w) => {
+      const elsewhere = 'Bearer authorization_uri=https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/oauth2/authorize';
+      w.fail({ path: 'solutions', status: 401, headers: { 'WWW-Authenticate': elsewhere }, body: '' });
+      await w.run(PLAN);
+      w.fail({ path: 'solutions', status: 403, code: '0x80072560' });
+      await w.run(PLAN);
+      w.fail({ path: 'WhoAmI', status: 401, body: '' });
+      await w.run('metadata doctor <model>');
     },
   },
   {

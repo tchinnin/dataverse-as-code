@@ -117,4 +117,5 @@ These complement the official skill `dataverse:dv-security`.
 | `REFUSED: … MANAGED` | The solution was imported as managed there | Target the environment where the solution is developed; never change a managed solution |
 | `REFUSED: solution … not found` | The solution hasn't been created yet | Create it with `dataverse:dv-solution` |
 | `az … failed` / `no usable az session` | No `az` session in the target tenant | First `az account list --all --query "[?tenantId=='<TENANT_ID>']" -o table`: a row → re-run with `--tenant <TENANT_ID>`; none → the user runs `az login --tenant <TENANT_ID>` |
+| `the environment refuses the account …` (401, `0x80072560`) | The token is from another tenant, or the user isn't in the environment | Follow the `FIX:` line: `TENANT_ID`, another `az` session, or access given by an administrator |
 | Post-apply check lists a `~ depth` | The level of a held privilege was not changed in place | Report it upstream; meanwhile revoke then grant in two plans |

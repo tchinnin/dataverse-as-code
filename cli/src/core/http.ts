@@ -120,7 +120,9 @@ export const send: HttpSend = async (request) => {
       response = await sendOnce(current);
     } catch (error) {
       const cause = error instanceof AggregateError ? (error.errors[0] as unknown) : error;
-      throw new NetworkError(`<urlopen error ${cause instanceof Error ? cause.message : String(cause)}>`);
+      const message = cause instanceof Error ? cause.message : String(cause);
+      const lost = message === 'timed out' || (cause as NodeJS.ErrnoException).code === 'ECONNRESET';
+      throw new NetworkError(`<urlopen error ${message}>`, lost);
     }
     const location = response.headers.location;
     if (current.method !== 'GET' || ![301, 302, 303, 307, 308].includes(response.status) || !location) return response;

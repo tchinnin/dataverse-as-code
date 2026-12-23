@@ -12,7 +12,7 @@
    "      Type:   User",
    "      Cloud:  Public",
    "      User:   dev",
-   "      pac plugin push always receives --environment <url>",
+   "  ✓ pac access to <url>",
    "  ✓ az session: dev@contoso.com (tenant tenant-1)",
    "  ✓ access token for the dev environment",
    "  ✓ WhoAmI: user user-1",

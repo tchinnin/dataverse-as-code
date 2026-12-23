@@ -5,7 +5,7 @@
   "out": [
    "    … transient error 0x80072322, retrying in 3s",
    "    … transient error 0x80072322, retrying in 3s",
-   "    … transient error 0x80072560, retrying in 10s",
+   "    … transient error 0x80040216, retrying in 10s",
    "    … transient error 400, retrying in 10s",
    "Dataverse metadata plan",
    "  env      : <url> (dev, <root>/.env.dev)",

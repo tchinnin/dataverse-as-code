@@ -858,6 +858,7 @@
   "command": "metadata apply <model> --plan-file <plan>",
   "code": 1,
   "out": [
+   "Nothing was applied: the environment could not be compared with the plan.",
    "",
    "STATUS: error",
    "REASON: the model is invalid (1 error(s)) — run validate and fix it first",

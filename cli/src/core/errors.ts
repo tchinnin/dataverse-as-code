@@ -3,6 +3,9 @@
 /** A guard refuses to run. */
 export class GuardError extends Error {}
 
+/** A command line tool is not installed: no other attempt can work. */
+export class MissingToolError extends GuardError {}
+
 /** The command stops on a message (`ERROR: …`). */
 export class ExitError extends Error {}
 
@@ -10,7 +13,14 @@ export class ExitError extends Error {}
 export class OperationError extends Error {}
 
 /** The environment could not be reached: name, network, proxy or TLS. */
-export class NetworkError extends Error {}
+export class NetworkError extends Error {
+  /** The connection was opened, then lost or silent (sleep, unstable network): a read can be sent again. */
+  readonly lost: boolean;
+  constructor(message: string, lost = false) {
+    super(message);
+    this.lost = lost;
+  }
+}
 
 /** The Web API answered with an error. */
 export class ApiError extends Error {
