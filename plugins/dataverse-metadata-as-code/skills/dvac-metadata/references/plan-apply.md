@@ -99,7 +99,7 @@ A blocked change is never run. The plan exits with code 1, and `apply` refuses a
 Scope is the components whose names start with `publisher.scope` (default `{prefix}_`):
 
 - global Choices and custom tables in that scope
-- `{prefix}_` custom columns on modeled tables, excluding helper columns such as `…name` and `…_base`. Formula, calculated and rollup columns show their source (e.g. `formula DecimalType`).
+- `{prefix}_` custom columns on modeled tables, excluding the columns Dataverse adds by itself (`…name`, the `…_base` of a money column, the `…id` of an image). Formula, calculated and rollup columns show their source (e.g. `formula DecimalType`).
 - alternate keys on modeled tables
 - options of modeled Choices, local or global, and status reasons of modeled tables
 - targets of modeled lookups
