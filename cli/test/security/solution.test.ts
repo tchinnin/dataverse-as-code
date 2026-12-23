@@ -205,8 +205,11 @@ describe('dvac-security-solution TestCompare', () => {
     editFile(solution, CLERK_XML, 'name="prvReadAccount"', 'name="prvReadUser"');
     const { out } = await compare();
     includes(out, "! role Order Clerk: systemuser.read — the privilege name of 'systemuser' is not known");
-    includes(out, '! role Order Clerk: prvReadUser: organization — may be one of the table privileges above');
+    includes(out, '! role Order Clerk: prvReadUser: organization — may be one of the table privileges the role file lists');
     includes(out, 'STATUS: in-sync');
+    const imported = (await importInto()).out; // written under `privileges:`, plan would find it granted twice
+    includes(imported, 'prvReadUser: organization — may be one of the table privileges the role file lists');
+    includes(imported, 'STATUS: no-changes');
   });
 
   test('test_no_model', async () => {

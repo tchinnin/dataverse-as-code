@@ -113,7 +113,7 @@ Both take several solutions; a role described differently by two of them is an e
 
 ## Common issue: table privilege names
 
-A table privilege is named `prv<Verb><table>`, but some system tables use another name (for example `prvReadUser` for `systemuser`). Offline, the tool puts a privilege under `tables:` only when the table is already in the role file or in the solution's `Entities/`; otherwise under `privileges:` by name, which the format accepts. `compare` lists a table privilege it cannot match by name under `!`, and `plan` compares it with the environment. See [`references/solution-mapping.md`](references/solution-mapping.md#table-privileges).
+A table privilege is named `prv<Verb><table>`, but some system tables use another name (for example `prvReadUser` for `systemuser`). Offline, the tool puts a privilege under `tables:` only when the table is already in the role file or in the solution's `Entities/`; otherwise under `privileges:` by name, which the format accepts. When the role file already lists a table privilege that the solution doesn't show under its expected name, `import` reports the unknown name instead of writing it twice. `compare` lists a table privilege it cannot match by name under `!`, and `plan` compares it with the environment. See [`references/solution-mapping.md`](references/solution-mapping.md#table-privileges).
 
 ## Anti-patterns (DO NOT DO)
 

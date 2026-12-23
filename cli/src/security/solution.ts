@@ -108,6 +108,9 @@ function mergeSolutions(solutions: readonly Solution[]): SolutionContent {
 
 const privilegeName = (table: Value, verb: Value): string => `prv${typeOf(verb)}${str(table)}`;
 
+const verbOf = (name: string): string | undefined => PREFIXES.find(({ prefix }) => name.toLowerCase().startsWith(prefix))?.verb;
+const MAYBE_DECLARED = 'may be one of the table privileges the role file lists';
+
 /** `prv<Verb><table>` → table and verb when it is a known table, else null. */
 function splitPrivilege(name: string, tables: ReadonlySet<string>): { table: string; verb: string } | null {
   const low = name.toLowerCase();
@@ -156,7 +159,7 @@ function mapping(v: Value): Dict {
 type Place = { table: Value; verb: Value } | { name: Value };
 
 /** The role file of a solution role, keeping what the existing file decides. */
-function roleDocument(role: SolutionRole, old: Dict, solutionTables: ReadonlySet<string>, kept: [string, string][]): Dict {
+function roleDocument(role: SolutionRole, old: Dict, solutionTables: ReadonlySet<string>, namedTables: ReadonlySet<string>, { kept, skipped }: Built): Dict {
   const doc: Dict = new Map([['name', get(old, 'name', role.name)]]);
   if (role.description) doc.set('description', role.description);
   else if (has(old, 'description')) doc.set('description', get(old, 'description'));
@@ -171,17 +174,26 @@ function roleDocument(role: SolutionRole, old: Dict, solutionTables: ReadonlySet
     for (const verb of verbs.keys()) places.set(privilegeName(table, verb).toLowerCase(), { table, verb });
   }
   for (const name of oldNamed.keys()) places.set(lower(name), { name });
-  const known = new Set([...solutionTables, ...[...oldTables.keys()].map(lower)]);
+  const held = new Set([...role.privileges.keys()].map(lower));
+  const known = new Set([...solutionTables, ...namedTables, ...[...oldTables.keys()].map(lower)]);
 
   const tables = new Map<Value, Dict>([...oldTables.keys()].map((t) => [t, new Map()]));
   const named: Dict = new Map();
   const setVerb = (table: Value, verb: Value, level: Value): void => {
     tables.set(table, (tables.get(table) ?? new Map<Value, Value>()).set(verb, level));
   };
+  // Some table privileges carry another name than their table (prvReadUser on systemuser), unknown offline.
+  const unresolved = new Set(declaredPrivileges(old).flatMap(({ on }) => (
+    'table' in on && !solutionTables.has(on.table) && !held.has(privilegeName(on.table, on.verb).toLowerCase()) ? [on.verb] : [])));
   const seen = new Set<string>();
   for (const [name, level] of sortBy(role.privileges, ([n]) => n.toLowerCase())) {
     seen.add(name.toLowerCase());
     const place: Place = places.get(name.toLowerCase()) ?? splitPrivilege(name, known) ?? { name };
+    const verb = 'name' in place && !places.has(name.toLowerCase()) ? verbOf(name) : undefined;
+    if (verb && unresolved.has(verb)) {
+      skipped.push([`role ${str(get(doc, 'name'))}`, `${name}: ${level} — ${MAYBE_DECLARED}`]);
+      continue;
+    }
     if ('table' in place) setVerb(place.table, place.verb, level);
     else named.set(place.name, level);
   }
@@ -222,8 +234,7 @@ export function build(options: SolutionOptions, modelDir: string): Built {
   const merged = mergeSolutions(solutions);
   const existing = existingRoles(modelDir);
   const isWanted = wantedRoles(options.only);
-  const known = new Set(merged.tables);
-  for (const { doc } of existing.values()) for (const table of elements(get(doc, 'tables'))) known.add(lower(table));
+  const named = new Set([...existing.values()].flatMap(({ doc }) => elements(get(doc, 'tables')).map(lower)));
 
   const built: Built = { changes: [], kept: [], skipped: merged.skipped };
   const metaFile = path.join(modelDir, META_FILE);
@@ -236,7 +247,7 @@ export function build(options: SolutionOptions, modelDir: string): Built {
   for (const [key, role] of sortBy(merged.roles, ([k]) => k)) {
     if (!isWanted(key)) continue;
     const old = existing.get(key);
-    const doc = roleDocument(role, old?.doc ?? new Map(), known, built.kept);
+    const doc = roleDocument(role, old?.doc ?? new Map(), merged.tables, named, built);
     if (old) {
       const { file, text } = old;
       built.changes.push({ file, before: text, after: equal(loadYaml(text), doc) ? text : headerOf(text) + dumpYaml(doc) });
@@ -304,8 +315,8 @@ function compareRole(c: Comparison, role: SolutionRole, spec: Dict, solutionTabl
     } else c.onlyModel.push(`${where}: ${source}: ${level}`);
   }
   for (const [low, { name, level }] of sortBy(held, ([k]) => k)) {
-    const verb = PREFIXES.find(({ prefix }) => low.startsWith(prefix))?.verb;
-    if (verb && unresolved.has(verb)) c.skipped.push(`${where}: ${name}: ${level} — may be one of the table privileges above`);
+    const verb = verbOf(low);
+    if (verb && unresolved.has(verb)) c.skipped.push(`${where}: ${name}: ${level} — ${MAYBE_DECLARED}`);
     else c.onlySolution.push(`${where}: ${name}: ${level}`);
   }
 }
