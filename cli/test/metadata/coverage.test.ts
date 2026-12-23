@@ -73,6 +73,41 @@ describe('validation of what the format describes', () => {
   });
 });
 
+describe('a cascade per target', () => {
+  /** The example of format.md, as a user copies it. */
+  const example = (): string => {
+    const text = fs.readFileSync(path.join(SAMPLES, '..', 'format.md'), 'utf8');
+    const [found] = /^prfx_OriginId:\n(?: .*\n)+/m.exec(text) ?? [];
+    assert.ok(found);
+    return found;
+  };
+
+  test('the column then needs none; it does as soon as a target has none', (t) => {
+    const model = new SampleModel(t);
+    const errors = (): string => validateModel(model.dir).errors.join('\n');
+    model.edit(ORDER, '  prfx_SourceId:\n', `${example().replace(/^/gm, '  ').trimEnd()}\n  prfx_SourceId:\n`);
+    assert.equal(errors(), '');
+    model.edit(ORDER, '{table: Account, cascade: restrict}', 'Account');
+    includes(errors(), "'cascade' is a required property");
+  });
+
+  test('import leaves it as the model writes it, until the solution differs', async (t) => {
+    const model = new SampleModel(t);
+    model.edit(ORDER, 'target: [Account, prfx_crm_Customer]', 'target: [{table: Account, cascade: referential}, {table: prfx_crm_Customer, cascade: referential}]');
+    const file = path.join(model.dir, ORDER);
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('    cascade: referential\n    description: Account or', '    description: Account or'));
+    assert.equal(validateModel(model.dir).errors.join('\n'), '');
+    const solution = path.join(model.root, 'solution');
+    copyDir(SOLUTION_FIXTURE, solution);
+    const run = async (command: string) => (await dvac('metadata', command, solution, '--model', model.dir)).out;
+    includes(await run('compare'), 'STATUS: in-sync');
+    includes(await run('import'), 'STATUS: no-changes');
+    editFile(solution, 'Other/Relationships/Account.xml', '<CascadeDelete>RemoveLink', '<CascadeDelete>Restrict');
+    includes(await run('compare'), 'cascade.delete');
+    includes(await run('import'), 'STATUS: changes-pending');
+  });
+});
+
 describe('plan of what the format describes', () => {
   let model: Model;
   let server: ServerState;

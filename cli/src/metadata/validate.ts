@@ -16,7 +16,7 @@ import { CASCADE_ACTIONS, isParental } from './cascade.ts';
 import { formulaOrder, formulaRefs } from './formula.ts';
 import {
   CHOICES_FILE, CHOICE_TYPES, CUSTOM_OPTION_MIN, EXT, META_FILE, NUMERIC_TYPES, RELATIONSHIPS_FILE, STRING_TYPES, TABLES_DIR, baseText,
-  effectiveType, isExisting, localized, lookupTargets, modelLanguages, modelLcid, prefixes, relatedTables, tableFiles,
+  effectiveType, isExisting, localized, modelLanguages, modelLcid, prefixes, relatedTables, tableFiles, tryTargets,
 } from './model.ts';
 
 const SCHEMAS = {
@@ -421,16 +421,6 @@ const includes = (names: readonly string[], v: Value): boolean => {
   hashKey(v);
   return typeof v === 'string' && names.includes(v);
 };
-
-function tryTargets(col: Value): Map<string, Dict> {
-  try {
-    return lookupTargets(col);
-  } catch (error) {
-    // Structural validation reports it.
-    if (isPyError(error, 'AttributeError', 'KeyError', 'TypeError', 'ValueError')) return new Map();
-    throw error;
-  }
-}
 
 /** Validates the model a path belongs to, or the file alone when it has no _meta file above it. */
 export function validatePath(file: string): Report {
