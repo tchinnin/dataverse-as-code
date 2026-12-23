@@ -28,7 +28,7 @@ export const PARAM_TABLES: Record<Section, { entitySet: string; idField: string 
 
 const STEP_QUERY =
   '$select=sdkmessageprocessingstepid,name,description,stage,mode,rank,filteringattributes,' +
-  'configuration,asyncautodelete,statecode,_eventhandler_value' +
+  'configuration,asyncautodelete,statecode,_eventhandler_value,_impersonatinguserid_value' +
   '&$expand=sdkmessageid($select=name),sdkmessagefilterid($select=primaryobjecttypecode)';
 const IMAGE_SELECT =
   '$select=sdkmessageprocessingstepimageid,name,entityalias,imagetype,attributes,messagepropertyname,_sdkmessageprocessingstepid_value';
@@ -55,6 +55,8 @@ export type ServerStep = Required<Omit<Step, 'images'>> & {
   id: string;
   images: Map<string, ServerImage>;
   duplicate_images: string[];
+  /** Runs as a chosen user: the format can't describe it. */
+  impersonates: boolean;
 };
 export type ServerParam = Param & { id: string };
 export type ServerCustomApi = Required<Omit<CustomApi, Section>> & { id: string } & Record<Section, Map<string, ServerParam>>;
@@ -170,7 +172,7 @@ function stepOf(row: Value, types: TypeNames): ServerStep {
     rank: get(row, 'rank'), filtering_attributes: columnsOf(get(row, 'filteringattributes')),
     configuration: text(get(row, 'configuration')), description: text(get(row, 'description')),
     async_auto_delete: truthy(get(row, 'asyncautodelete')), enabled: get(row, 'statecode') === 0,
-    images: new Map(), duplicate_images: [],
+    images: new Map(), duplicate_images: [], impersonates: truthy(get(row, '_impersonatinguserid_value')),
   };
 }
 

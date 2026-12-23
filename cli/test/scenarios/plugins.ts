@@ -110,6 +110,7 @@ export const PLUGIN_SCENARIOS: readonly Omit<Scenario, 'domain'>[] = [
     run: async (w) => {
       const { registrations, state } = w.server;
       const step = row(w, 'sdkmessageprocessingsteps', 'stage', 40);
+      step._impersonatinguserid_value = 'user-1';
       const image = registrations.rows('sdkmessageprocessingstepimages')[0];
       registrations.rows('sdkmessageprocessingsteps').push(
         { ...step, sdkmessageprocessingstepid: 'twin', name: step.name.toUpperCase() },

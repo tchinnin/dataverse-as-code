@@ -83,7 +83,10 @@ A blocked change is never run. The plan exits with code 1, and `apply` refuses a
 
 ## Unmanaged
 
-Roles that are components of the solution but that no role file describes. The tool only reports them. Add them to the model, or remove them manually after a deliberate decision.
+Warnings: the tool never touches these.
+
+- Roles that are components of the solution but that no role file describes. Add them to the model, or remove them manually after a deliberate decision.
+- Privileges of a modeled role that are limited by a record filter: the format can't describe them. `security export` leaves them out of the file it writes, and the next `plan` lists them.
 
 ## Stale plan
 

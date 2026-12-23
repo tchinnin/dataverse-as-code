@@ -652,7 +652,7 @@ const SECURITY: readonly Omit<Scenario, 'domain'>[] = [
       first.Depth = 0;
       second.Depth = 3;
       third.Depth = 'RecordFilter';
-      role.Privileges.push({ ...second, PrivilegeId: 'x', RecordFilterId: '11111111-1111-1111-1111-111111111111' });
+      role.Privileges.push({ ...second, PrivilegeId: 'x', RecordFilterId: '11111111-1111-1111-1111-111111111111', PrivilegeName: 'prvReadLimited' });
       role.description = null;
       for (let i = 0; i < 9; i++) {
         server.state.roles.push({ ...role, roleid: `u${i}`, name: `Unmanaged ${i}` });

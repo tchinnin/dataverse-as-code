@@ -12,17 +12,17 @@ Each line is `<type> <Schema Name> [keys] "<comment>"`:
 
 | Line | Meaning |
 |---|---|
-| `guid <logicalname>id PK` | The table's primary key, created by Dataverse. Its comment is the table label. |
+| `guid <logicalname>id PK` | The table's primary key, created by Dataverse. Its comment is the table label, or `existing table (partial)` when the model only holds what the project adds to it. |
 | `<type> <column>` | A column of the model, in model order; the primary (name) column comes first. `<type>` is the model `type`. |
 | `fx_<result_type>` | A Power Fx formula column and the type of the value it returns. |
 | `FK` | A lookup column. |
 | `UK` | A column of an alternate key. |
 
-The comment holds the column label, then `primary name`, `required` and `choice <global Choice>` when they apply. Double quotes in labels become single quotes (Mermaid cannot escape them).
+The comment holds the column label, then `primary name`, `required` and `choice <global Choice>` or `local choice, <n> options` when they apply. Double quotes in labels become single quotes (Mermaid cannot escape them).
 
 ## Relationships
 
-One relationship per lookup column: `<target> <parent>--o{ <table> : "<column> (<cascade>)"`.
+One relationship per target of a lookup column: `<target> <parent>--o{ <table> : "<column> (<cascade>)"`.
 
 - `||` — the lookup is required: every row has exactly one parent.
 - `|o` — the lookup is optional: zero or one parent.

@@ -80,7 +80,7 @@ The workflow of two commands, `dvac metadata compare` and `dvac metadata import`
 | `-` | only in the model | yes |
 | `~` | differs: `<where>.<field>: model=… solution=…` | yes |
 | `·` | a value the solution holds that the model doesn't declare (`max_length`, `min`…) — the format leaves it unmanaged | no |
-| `!` | a component the format cannot describe | no |
+| `!` | a warning: what the format cannot describe (many-to-many relationships, forms, views, other components…) | no |
 
 It ends with `STATUS: in-sync` or `STATUS: drift` (+ `REASON`, `FIX`, `NEXT`), exits 0 (`--detailed-exitcode`: 2 on drift). It needs a valid model (`_meta` present).
 
@@ -110,14 +110,14 @@ How each XML element maps to the format, and every skip reason, are in [`referen
 
 - **The unpacked solution is read only.** No subcommand writes, moves or reformats a file in it. A `--model` folder or a written file inside an unpacked solution is refused (`STATUS: refused`). A difference is fixed in the model, or in the environment followed by a new export — never in the XML.
 - **Offline and local.** The tool never contacts Dataverse. `compare` writes nothing; `import` writes only the model files of `--model`, and only with `--write`.
-- **Never reduces the model.** Tables, columns, keys, Choices and options that are only in the model are kept and listed. Removing them is a deliberate, manual act.
+- **Never reduces the model.** Tables, columns, keys, Choices and options that are only in the model are kept and listed. Removing them is a deliberate act: with `deletion: solution`, the next `apply` deletes them from the environment.
 - **Keeps what the solution does not decide.** `_meta` is never rewritten. A column already in the model keeps its choice of optional fields (`max_length`, `min`, `auditing`…): the format does not manage what the file leaves out, so the import does not start managing it — `compare` shows those values under `·`.
 - **Minimal rewrites.** A file whose data does not change is not rewritten, so its comments survive. A rewritten file keeps its header comment but loses inline comments — the diff shows it.
 - **No silent loss.** Every solution component the format cannot hold is listed with its reason.
 
 ## Common issue: skipped components
 
-Local choices, text columns with a format the model has no type for (such as `textarea`), calculated and rollup columns, polymorphic lookups and columns of standard tables are skipped (`!` in `compare`). A formula that reads a skipped column, or a lookup to a table of another solution, makes the import invalid: import the other solution too, or narrow the run with `--tables`. See [`references/solution-mapping.md`](references/solution-mapping.md#skipped).
+Text columns with a format the model has no type for (such as `textarea`), calculated and rollup columns, many-to-many relationships, components without the publisher prefix, forms, views and charts are skipped (`!` in `compare`): the model doesn't manage them, and `dvac` never touches them. A formula that reads a skipped column, or a lookup to a table of another solution, makes the import invalid: import the other solution too, or narrow the run with `--tables`. See [`references/solution-mapping.md`](references/solution-mapping.md#skipped).
 
 ## Anti-patterns (DO NOT DO)
 

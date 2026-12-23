@@ -76,6 +76,7 @@ const optional = (spec: Dict, field: string): string | null => {
 export function diff(model: Model, server: ServerState): PlanDiff<Action, Blocked, Unmanaged> {
   const actions: Action[] = [];
   const blocked: Blocked[] = [];
+  const unmanaged: Unmanaged[] = [];
   const modeled = new Set<string>();
   for (const { spec } of model.roles) {
     const name = str(item(spec, 'name'));
@@ -113,6 +114,7 @@ export function diff(model: Model, server: ServerState): PlanDiff<Action, Blocke
     if (!server.solutionRoles.has(have.id)) changes.solution = ['absent', solutionName(model.meta)];
     if (Object.keys(changes).length) actions.push({ op: 'update', kind: 'role', name, role_id: have.id, changes });
 
+    for (const privilege of have.filtered) unmanaged.push({ kind: 'privilege', name: `${name}: ${privilege} (limited by a record filter)` });
     const current = have.privileges ?? new Map<string, Held>();
     const on = { kind: 'privilege', role: name, role_id: have.id } as const;
     for (const [id, { name: privilege, depth, source }] of desired) {
@@ -126,7 +128,6 @@ export function diff(model: Model, server: ServerState): PlanDiff<Action, Blocke
     }
   }
   const byId = new Map([...server.roles.values()].flat().map((r) => [r.id, r]));
-  const unmanaged: Unmanaged[] = [];
   for (const id of sortText(server.solutionRoles)) {
     const role = byId.get(id);
     if (role && !modeled.has(roleKey(role.name))) unmanaged.push({ kind: 'role', name: str(role.name) });

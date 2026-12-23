@@ -127,11 +127,12 @@ A blocked change is never run. The plan exits with code 1, and `apply` refuses a
 ## Deletes and unmanaged
 
 - **Deletes.** Steps of the package/assembly that are absent from the model are deleted, and so are images absent from a modeled step. Deleting a step also removes its images. Every delete needs double confirmation.
-- **Unmanaged** (reported only, never deleted):
+- **Unmanaged** (warning only, never touched):
   - other Custom APIs implemented by the package's classes
   - request parameters and response properties of a modeled Custom API that are absent from the model
 
   Removing one of these breaks callers, so the decision stays a human one.
+  - the user a modeled step runs as, when it isn't the calling user: the format doesn't describe it, and an update of the step leaves it as it is
 - **Custom API implementation step — ignored.** When a Custom API has a plug-in type, Dataverse registers a step named `CustomApi '<uniquename>' implementation` on that type, at stage 30 (main operation), sync. Dataverse owns it: `custom_apis.<name>.plugin` drives it, and removing it breaks the API. The tool never reads, plans or exports a stage-30 step, so it never appears as `- delete` or `? unmanaged`, and the plan after creating a Custom API is empty. Steps of other stages on the same type are handled as usual.
 - **Adopting an existing project.** Run `export` first. Otherwise every live step is planned as a delete.
 

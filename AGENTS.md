@@ -123,6 +123,7 @@ Implementation pitfalls use the two-level pattern: a short `## Common issue: <to
 - **Customizations change only where their solution is unmanaged** (metadata, security, plugins). The server decides: unmanaged → go; managed, unknown or built into every environment (`Default`, `Active`) → refused. The command never creates a solution. The stage only names the environment (default: `dev`).
 - **Data targets a named stage**: rows are not solution-aware, so the command runs against dev, UAT or prod. `--stage` is always required and never defaults; the source must declare that stage; the organization id is pinned in the plan and checked at apply. Outside `dev`, `apply` refuses unless the user — never the agent — typed the environment URL (`--confirm-url`) and, when the plan deletes rows, their count (`--confirm-deletes`).
 - There is never a flag to override a guard.
+- **What a model manages is managed end to end**: created, changed and deleted, so that a pipeline can trust it. **What it doesn't manage is never touched, and always shown as a warning** by `plan` and `compare`, never dropped in silence.
 - Never destructive by default. Any delete a command can perform must be listed in the skill's safety model and require double confirmation.
 - Commands never write GUIDs into model files unless the format has no other identity. Data rows are identified by alternate key and the model is never written.
 - `solutions.yaml` and `ENVIRONMENT_ID` are for agents and pipelines: skills mention them, the command never reads them.

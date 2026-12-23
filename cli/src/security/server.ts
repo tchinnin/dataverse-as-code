@@ -30,6 +30,8 @@ export interface ServerRole {
   customizable: boolean;
   /** By privilege id; null for a role the model doesn't describe. */
   privileges: Map<string, Held> | null;
+  /** Privileges limited to some rows by a record filter: the format can't describe them. */
+  filtered: string[];
 }
 
 /** A privilege that exists in the environment, with the access levels it accepts. */
@@ -65,12 +67,18 @@ export async function rootBusinessUnit(api: Pick<Api, 'getAll'>): Promise<string
   return str(item(row, 'businessunitid'));
 }
 
-/** Privileges held by a role, by id. Record-filter privileges are left out. */
-export async function rolePrivileges(api: Pick<Api, 'get' | 'getOrNull'>, roleId: string): Promise<Map<string, Held>> {
+/** Privileges held by a role, by id; those limited by a record filter apart. */
+export async function rolePrivileges(
+  api: Pick<Api, 'get' | 'getOrNull'>, roleId: string,
+): Promise<{ held: Map<string, Held>; filtered: string[] }> {
+  const filtered: string[] = [];
   const held = new Map<string, { name: Value; depth: string }>();
   for (const p of elements(get(await api.get(`RetrieveRolePrivilegesRole(RoleId=${roleId})`), 'RolePrivileges'))) {
     const filter = get(p, 'RecordFilterId');
-    if (truthy(filter) && filter !== EMPTY_GUID) continue;
+    if (truthy(filter) && filter !== EMPTY_GUID) {
+      filtered.push(str(truthy(get(p, 'PrivilegeName')) ? get(p, 'PrivilegeName') : item(p, 'PrivilegeId')));
+      continue;
+    }
     held.set(lower(item(p, 'PrivilegeId')), { name: get(p, 'PrivilegeName'), depth: levelFromApi(get(p, 'Depth')) });
   }
   const out = new Map<string, Held>();
@@ -79,7 +87,7 @@ export async function rolePrivileges(api: Pick<Api, 'get' | 'getOrNull'>, roleId
     if (!truthy(known)) known = get((await api.getOrNull(`privileges(${id})?$select=name`)) ?? new Map(), 'name');
     out.set(id, { name: truthy(known) ? str(known) : id, depth });
   }
-  return out;
+  return { held: out, filtered: sortText(new Set(filtered)) };
 }
 
 const text = (v: Value): string => (truthy(v) ? str(v) : '');
@@ -94,6 +102,7 @@ function roleOf(row: Value): ServerRole {
     managed: truthy(get(row, 'ismanaged')),
     customizable: truthy(customizable) ? truthy(get(customizable, 'Value', true)) : true,
     privileges: null,
+    filtered: [],
   };
 }
 
@@ -118,7 +127,10 @@ export async function readServer(api: ServerApi, model: Model): Promise<ServerSt
   const privilegeNames = new Set<string>();
   for (const { spec } of model.roles) {
     const [role, ...twins] = roles.get(roleKey(get(spec, 'name'))) ?? [];
-    if (role && !twins.length) role.privileges = await rolePrivileges(api, role.id);
+    if (role && !twins.length) {
+      const { held, filtered } = await rolePrivileges(api, role.id);
+      Object.assign(role, { privileges: held, filtered });
+    }
     for (const { on } of declaredPrivileges(spec)) {
       if ('table' in on) tableNames.add(on.table);
       else privilegeNames.add(on.privilege.toLowerCase());

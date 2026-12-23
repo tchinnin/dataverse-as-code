@@ -124,7 +124,7 @@ export function build(options: SolutionOptions, modelDir: string): Built {
   }
 
   // Tables.
-    for (const [key] of byName(new Map(merged.noMetadata.map((n) => [n, null])))) {
+  for (const [key] of byName(new Map(merged.noMetadata.map((n) => [n, null])))) {
     if (isWanted(key)) {
       builder.skipped.push([`table ${key}`, NO_METADATA]);
     }

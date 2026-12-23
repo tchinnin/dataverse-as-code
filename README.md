@@ -21,7 +21,7 @@ We suggest pairing these plugins with [`powerplatform-bestpractices`](https://gi
 
 | Plugin | Skill / agent | Model |
 |---|---|---|
-| `dataverse-metadata-as-code` | `dvac-metadata` / `dvac-metadata-planner`, `dvac-metadata-docs`, `dvac-metadata-solution` | `dataverse/metadata/**/*.dv.metadata.yaml` — global Choices, tables, columns, lookups, alternate keys. Never deletes. `dvac-metadata-docs` generates a Mermaid ERD of the model; `dvac-metadata-solution` imports the model from an unpacked solution or compares the two. |
+| `dataverse-metadata-as-code` | `dvac-metadata` / `dvac-metadata-planner`, `dvac-metadata-docs`, `dvac-metadata-solution` | `dataverse/metadata/**/*.dv.metadata.yaml` — tables, columns (on standard tables too), global and local Choices, status reasons, lookups (polymorphic too), alternate keys. Deletes only on opt-in (`deletion: solution`), within the solution. `dvac-metadata-docs` generates a Mermaid ERD of the model; `dvac-metadata-solution` imports the model from an unpacked solution or compares the two. |
 | `dataverse-plugins-as-code` | `dvac-plugins` / `dvac-plugins-planner`, `dvac-plugins-docs`, `dvac-plugins-solution` | `<PluginName>.dv.plugin.yaml`, in the same folder as the plug-in's `.csproj` — plug-in package or assembly, steps, images, Custom APIs. First upload via the Web API, then `pac plugin push`. `dvac-plugins-docs` documents the execution pipeline and the Custom APIs with Mermaid diagrams; `dvac-plugins-solution` imports the files from an unpacked solution or compares the two. |
 | `dataverse-data-as-code` | `dvac-data` / `dvac-data-planner` | `dataverse/data/<table>.dv.data.yaml` + `dataverse/data/<stage>/` overlays — configuration and reference rows, identified by alternate key, for dev, UAT or prod. Deactivates or deletes only on opt-in, within a `delete_filter`. |
 | `dataverse-security-as-code` | `dvac-security` / `dvac-security-planner`, `dvac-security-docs`, `dvac-security-solution` | `dataverse/security/roles/*.dv.security.yaml` — security roles of the root business unit, each with its complete privilege set (table privileges per access level, miscellaneous privileges). Grants, changes levels and revokes (double confirmation); never deletes a role. `dvac-security-docs` documents the roles functionally: a tables × roles access matrix and a Mermaid diagram per role. `dvac-security-solution` imports the roles from an unpacked solution or compares the two. |
@@ -140,7 +140,7 @@ Dataverse metadata plan
   + create  column  prfx_crm_Order.prfx_Amount  decimal
   + create  lookup  prfx_crm_Order.prfx_CustomerId  → prfx_crm_Customer (cascade restrict)
 
-Summary: 5 to create, 0 to update, 0 blocked, 0 unmanaged.
+Summary: 5 to create, 0 to update, 0 to delete, 0 blocked, 0 unmanaged.
 
 STATUS: changes-pending
 PLAN FILE: /repo/.dvac/metadata/plan.json
@@ -174,7 +174,7 @@ DOUBLE CONFIRMATION:
 NEXT (only after the user confirms): npx --no-install dvac plugins apply /repo/dataverse/plugins/Contoso.Crm.Plugins --plan-file /repo/.dvac/plugins/plan.json
 ```
 
-A plan can also show `~ update` (changed in place), `↑ push` (new package content), `- delete` (a step or image removed from the model — asks for a second confirmation), `!` blocked changes that Dataverse cannot make in place, and `?` unmanaged components that are reported but never deleted. See each skill's `references/plan-apply.md`.
+A plan can also show `~ update` (changed in place), `↑ push` (new package content), `- delete` (a step or image removed from the model, or a table, column… with `deletion: solution` — asks for a second confirmation), `!` blocked changes that Dataverse cannot make in place, and `?` unmanaged components: a warning, never touched. See each skill's `references/plan-apply.md`.
 
 ### 4. Apply
 
