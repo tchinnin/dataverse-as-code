@@ -152,7 +152,7 @@ Type-specific attributes:
 | `datetime` | `behavior`: `userlocal` \| `timezoneindependent`; `display`: `datetime` (default) \| `date` | `display` is the form format only, independent of storage. `userlocal` → another behavior is allowed once; anything else is **blocked** |
 | `choice` | `choice` or `options` (one of them), `default` | `default` must be an option value |
 | `multichoice` | `choice` or `options` (one of them) | Dataverse doesn't support a default value |
-| `lookup` | `target` (required), `cascade` (required) — see [Lookup targets](#lookup-targets) and [Relationship behavior](#relationship-behavior) | creates the N:1 relationship `{table}_{ColumnName}` |
+| `lookup` | `target` (required), `cascade` (required, unless every target gives its own) — see [Lookup targets](#lookup-targets) and [Relationship behavior](#relationship-behavior) | creates the N:1 relationship `{table}_{ColumnName}` |
 | `file` | `max_size_kb` (default 32768) | size can't be changed later |
 | `image` | `max_size_kb`, `primary_image: true` | at most one primary image per table; it can be moved to another column but never unset |
 | `formula` | `formula` (required), `result_type` (required), then the attributes of the result type | Power Fx formula column — see [Formula columns](#formula-columns) |
@@ -192,7 +192,7 @@ prfx_OriginId:
     - {table: prfx_crm_Customer, cascade: referential}
 ```
 
-- Each target is a relationship with its own `cascade`: the one of the target, else the one of the column.
+- Each target is a relationship with its own `cascade`: the one of the target, else the one of the column. The column needs none when every target has one.
 - A target can be added to a polymorphic lookup, and removed with `deletion: solution` (the rows that point to that table lose the link).
 - A lookup created with **one** target can't get a second one (**blocked**): Dataverse makes it a different kind of lookup.
 - To replace every target is **blocked**: it is another column.

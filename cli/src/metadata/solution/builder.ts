@@ -8,6 +8,7 @@ import type { XmlElement } from '../../core/xml.ts';
 import { presetOf } from '../cascade.ts';
 import {
   BOOL_LABELS, CUSTOM_OPTION_MIN, SOURCE_NAMES, STRING_TYPES, baseText, modelLanguages, modelLcid, prefixes, stateName,
+  tryTargets,
 } from '../model.ts';
 import { integerOf, numberOf, readOptions, relationshipKey, texts } from './read.ts';
 import type { SolutionContent, SolutionTable } from './read.ts';
@@ -43,6 +44,10 @@ const firstText = (values: Dict): Value => values.values().next().value ?? null;
 function plusS(label: Value): Value {
   return isDict(label) ? new Map([...label].map(([k, v]) => [k, `${str(v)}s`])) : `${str(label)}s`;
 }
+
+/** Whether a column of the model already describes these relationships. */
+const sameTargets = (old: Value, targets: readonly [string, Dict][]): boolean =>
+  truthy(old) && get(old, 'type') === 'lookup' && equal(tryTargets(old), new Map(targets.map(([name, cascade]) => [name.toLowerCase(), cascade])));
 
 /** Expanded cascade → preset name, else the shortest mapping (as written by hand). */
 const cascadeValue = (cascade: Dict): Value =>
@@ -333,9 +338,14 @@ export class Builder {
       const targets = this.targets(source);
       const [first] = targets;
       if (first === undefined) return 'lookup with no relationship';
-      col.set('target', targets.length === 1 ? first[0] : targets.map(([table, cascade]) =>
-        (equal(cascade, first[1]) ? table : dict({ table, cascade: cascadeValue(cascade) }))));
-      col.set('cascade', cascadeValue(first[1]));
+      if (sameTargets(old, targets)) {
+        // The way the model writes them stays.
+        for (const field of ['target', 'cascade']) if (has(old, field)) col.set(field, get(old, field));
+      } else {
+        col.set('target', targets.length === 1 ? first[0] : targets.map(([table, cascade]) =>
+          (equal(cascade, first[1]) ? table : dict({ table, cascade: cascadeValue(cascade) }))));
+        col.set('cascade', cascadeValue(first[1]));
+      }
     }
     if (!isFormula) {
       const level = lookup(REQUIRED, (attribute.findText('RequiredLevel') || 'none').toLowerCase()) ?? 'none';

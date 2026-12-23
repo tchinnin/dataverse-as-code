@@ -213,7 +213,7 @@
             { "type": "array", "minItems": 2, "items": { "$ref": "#/definitions/target" } }
           ]
         },
-        "cascade": { "$ref": "#/definitions/cascade" },
+        "cascade": { "$ref": "#/definitions/cascade", "description": "Relationship behavior of the lookup (required unless every target gives its own)." },
         "behavior": {
           "type": "string",
           "enum": ["userlocal", "dateonly", "timezoneindependent"],
@@ -238,7 +238,14 @@
       "allOf": [
         {
           "if": { "properties": { "type": { "const": "lookup" } } },
-          "then": { "required": ["target", "cascade"] }
+          "then": { "required": ["target"] }
+        },
+        {
+          "if": { "properties": {
+            "type": { "const": "lookup" },
+            "target": { "not": { "type": "array", "items": { "type": "object" } } }
+          } },
+          "then": { "required": ["cascade"] }
         },
         {
           "if": { "properties": { "type": { "const": "autonumber" } } },

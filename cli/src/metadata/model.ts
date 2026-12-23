@@ -187,6 +187,16 @@ export function lookupTargets(col: Value): Map<string, Dict> {
     : [lower(t), expandCascade(item(col, 'cascade'))])));
 }
 
+/** The same, empty when the column isn't valid. */
+export function tryTargets(col: Value): Map<string, Dict> {
+  try {
+    return lookupTargets(col);
+  } catch (error) {
+    if (error instanceof PyError) return new Map();
+    throw error;
+  }
+}
+
 /** `statecode` of a status reason. */
 export const stateCode = (state: Value): Value => (state === 'active' ? 0 : state === 'inactive' ? 1 : state);
 export const stateName = (code: Value): Value => (code === 0 ? 'active' : code === 1 ? 'inactive' : code);
