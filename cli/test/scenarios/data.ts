@@ -208,7 +208,7 @@ export const DATA_SCENARIOS: readonly Omit<Scenario, 'domain'>[] = [
       await w.run(PLAN);
       w.fail({ method: 'DELETE', path: '$ref', drop: true });
       await w.run(APPLY);
-      w.fail({ path: 'prfx_regions', drop: true });
+      w.fail({ path: 'prfx_regions', drop: true, times: 2 });
       await w.run(PLAN);
     },
   },

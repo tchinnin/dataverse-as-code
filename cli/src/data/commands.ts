@@ -130,7 +130,10 @@ async function applyCommand(args: Args): Promise<number> {
     return 1;
   }
   const flags = envFlags(args);
-  const { api, plan } = await computePlan(given, flags, open);
+  const { api, plan } = await computePlan(given, flags, open).catch((error: unknown) => {
+    print('Nothing was applied: the environment could not be compared with the plan.');
+    throw error;
+  });
   if (canonical(plan) !== canonical(saved)) {
     printStatus('stale-plan', { reason: 'the model or the environment changed since the plan was computed', fix: REPLAN });
     return 1;

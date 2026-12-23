@@ -679,6 +679,7 @@
   "command": "data plan <model> --stage dev",
   "code": 1,
   "out": [
+   "    … connection lost during a read, trying once more",
    "",
    "STATUS: error",
    "REASON: no connection",
@@ -694,6 +695,7 @@
    "GET | /api/data/v9.2/organizations(org-1)?$select=name | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_parameter')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
    "GET | /api/data/v9.2/EntityDefinitions(LogicalName='prfx_region')?$select=LogicalName,EntitySetName,PrimaryIdAttribute&$expand=Attributes($select=LogicalName,AttributeTypeName,IsValidForCreate,IsValidForUpdate),Keys($select=LogicalName,KeyAttributes,EntityKeyIndexStatus),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName) | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | user-agent=dvac-data",
+   "GET | /api/data/v9.2/prfx_regions?$select=prfx_regionid,prfx_code,prfx_name,_prfx_parentid_value&$filter=(prfx_code%20eq%20'R00')%20or%20(prfx_code%20eq%20'R01')%20or%20(prfx_code%20eq%20'R02') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data",
    "GET | /api/data/v9.2/prfx_regions?$select=prfx_regionid,prfx_code,prfx_name,_prfx_parentid_value&$filter=(prfx_code%20eq%20'R00')%20or%20(prfx_code%20eq%20'R01')%20or%20(prfx_code%20eq%20'R02') | authorization=Bearer header.eyJ1cG4iOiJkZXZAY29udG9zby5jb20iLCJ0aWQiOiJ0ZW5hbnQtMSJ9.--resource-httpslocalhost<port> | prefer=odata.include-annotations=\"*\" | user-agent=dvac-data"
   ],
   "files": {}

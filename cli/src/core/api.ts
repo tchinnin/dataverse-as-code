@@ -3,7 +3,7 @@ import { azToken, refusedAccount, tokenAccount } from './az.ts';
 import type { Environment } from './env.ts';
 import { ApiError, GuardError, NetworkError } from './errors.ts';
 import { send } from './http.ts';
-import type { HttpResponse, HttpSend } from './http.ts';
+import type { HttpRequest, HttpResponse, HttpSend } from './http.ts';
 import { dumps, loads } from './json.ts';
 import type { Json } from './json.ts';
 import { grey, print, printError } from './output.ts';
@@ -19,6 +19,9 @@ export const SOLUTION_HEADER = 'MSCRM.SolutionUniqueName';
 
 /** Error codes of the metadata cache: the same request succeeds later. A lock is known by its message. */
 const TRANSIENT_CODES = ['0x80040216', '0x80060891'];
+/** SQL Server cancelled the request to end a deadlock: nothing was written. The code of the error,
+ * 0x80044150, also covers lasting ones. */
+const DEADLOCK = /\bSql Number: 1205\b/i;
 /** "The user is not a member of the organization." */
 const NOT_A_MEMBER = '0x80072560';
 const ATTEMPTS = 6;
@@ -143,12 +146,23 @@ export class Api {
     return new ApiError(status, code, [strip(message), hint].filter(Boolean).join(' — '), path);
   }
 
+  /** Sends a request; a read whose connection is lost is sent once more. */
+  private async sendOrRepeat(request: HttpRequest): Promise<HttpResponse> {
+    try {
+      return await this.sendRequest(request);
+    } catch (error) {
+      if (request.method !== 'GET' || !(error instanceof NetworkError) || !error.lost) throw error;
+      print(grey('    … connection lost during a read, trying once more'));
+      return this.sendRequest(request);
+    }
+  }
+
   private async call(method: string, path: string, body?: Json, options: RequestOptions = {}): Promise<{ body: string; entity: string }> {
     const data = body === undefined ? null : dumps(body);
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const headers = this.headers(options.headers);
       const started = performance.now();
-      const response = await this.sendRequest({ method, url: this.address(path), headers, body: data });
+      const response = await this.sendOrRepeat({ method, url: this.address(path), headers, body: data });
       if (process.env[this.options.debugVariable]) {
         const ms = (performance.now() - started).toFixed(0).padStart(7);
         printError(`    [${ms} ms] ${response.status} ${method} ${path.slice(0, 160)}`);
@@ -167,6 +181,7 @@ export class Api {
           // Unavailable for a moment. A write is not sent again: it may have been done.
           (response.status === 503 && method === 'GET') ||
           TRANSIENT_CODES.includes(code ?? '') ||
+          DEADLOCK.test(message) ||
           (text.includes('another') && (text.includes('customization') || text.includes('running'))));
       if (!transient || attempt === ATTEMPTS - 1) throw this.failure(response, code, message, path);
       const wait = retryAfter(response.headers['retry-after']) || 10 * (attempt + 1);
@@ -225,7 +240,7 @@ export class Api {
   /** The content of a file column, or null when there is none to read. */
   async download(path: string): Promise<Uint8Array | null> {
     const headers = this.headers({ Accept: '*/*' });
-    const response = await this.sendRequest({ method: 'GET', url: this.address(path), headers, body: null });
+    const response = await this.sendOrRepeat({ method: 'GET', url: this.address(path), headers, body: null });
     const { status, bytes, body } = response;
     if (status >= 200 && status < 300) return bytes;
     if (status === 400 || status === 404) return null;

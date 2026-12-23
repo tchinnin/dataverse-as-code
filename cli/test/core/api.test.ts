@@ -101,6 +101,35 @@ describe('core Web API client', () => {
     assert.equal(waits.length, 5);
   });
 
+  test('a read whose connection is lost is sent once more, a write is not', async () => {
+    let calls = 0;
+    const lossy = (failures: number): Api => {
+      calls = 0;
+      return open(() => {
+        if (calls++ < failures) throw new NetworkError('timed out', true);
+        return { body: '{"a": 1}' };
+      }).api;
+    };
+    assert.deepEqual(await lossy(1).get('x'), json({ a: 1 }));
+    await assert.rejects(() => lossy(2).get('x'), NetworkError);
+    assert.equal(calls, 2);
+    await assert.rejects(() => lossy(1).request('POST', 'x', {}), NetworkError);
+    assert.equal(calls, 1);
+  });
+
+  test('a deadlock is retried, another SQL error is not', async () => {
+    const sql = (number: number): Partial<HttpResponse> => ({
+      status: 500, body: JSON.stringify({ error: { code: '0x80044150', message: `Sql error: Generic SQL error. Sql Number: ${number}` } }),
+    });
+    let calls = 0;
+    const deadlock = open(() => (calls++ ? { body: '{"a": 1}' } : sql(1205)));
+    assert.deepEqual(await deadlock.api.request('POST', 'x', {}), json({ a: 1 }));
+    assert.deepEqual(deadlock.waits, [10]);
+    const other = open(() => sql(2627));
+    await assert.rejects(() => other.api.request('POST', 'x', {}), ApiError);
+    assert.equal(other.sent.length, 1);
+  });
+
   test('a user who is not in the environment is an answer, not a lock', async () => {
     const { api, sent, waits } = open(() => failure(403, '0x80072560'));
     await assert.rejects(() => api.get('x'), /refuses the account/);

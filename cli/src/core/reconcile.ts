@@ -280,7 +280,10 @@ export async function applyCommand<M, S, P extends AnyPlan>(
     return 1;
   }
   const input = { model: args.need(tool.argument.name), flags: envFlags(args) };
-  const { model, api, state, plan } = await computePlan(tool, { ...input, api: open });
+  const { model, api, state, plan } = await computePlan(tool, { ...input, api: open }).catch((error: unknown) => {
+    print('Nothing was applied: the environment could not be compared with the plan.');
+    throw error;
+  });
   if (canonical(plan, tool.target) !== canonical(saved, tool.target)) {
     printStatus('stale-plan', { reason: `${tool.sources} changed since the plan was computed`, fix: REPLAN });
     return 1;
