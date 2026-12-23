@@ -59,8 +59,8 @@ describe('dvac-metadata-docs TestErd', () => {
   });
 
   test('test_external_target_uses_logical_name', async () => {
-    model.edit(ORDER, 'target: prfx_crm_Customer', 'target: Account');
-    includes(await erd(), '    account ||--o{ prfx_crm_Order');
+    model.edit(ORDER, 'target: prfx_crm_Customer', 'target: Contact');
+    includes(await erd(), '    contact ||--o{ prfx_crm_Order');
   });
 
   test('test_quotes_in_labels', async () => {
@@ -72,7 +72,9 @@ describe('dvac-metadata-docs TestErd', () => {
     assert.equal(
       await erd('--format', 'mermaid', '--tables', 'PRFX_CRM_ORDER', '--no-columns'),
       'erDiagram\n    prfx_crm_Order {\n    }\n' +
-        '    prfx_crm_Customer ||--o{ prfx_crm_Order : "prfx_CustomerId (restrict)"\n',
+        '    prfx_crm_Customer ||--o{ prfx_crm_Order : "prfx_CustomerId (restrict)"\n' +
+        '    Account |o--o{ prfx_crm_Order : "prfx_SourceId (referential)"\n' +
+        '    prfx_crm_Customer |o--o{ prfx_crm_Order : "prfx_SourceId (referential)"\n',
     );
     const { code, err } = await run('--tables', 'prfx_Nope');
     assert.equal(code, 1);

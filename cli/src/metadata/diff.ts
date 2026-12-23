@@ -9,14 +9,17 @@ import type { Dict, Value } from '../core/python.ts';
 import { CASCADE_ACTIONS, cascadeLabel, expandCascade } from './cascade.ts';
 import { formulaOrder, normaliseFormula } from './formula.ts';
 import {
-  LABEL_FIELDS, baseText, columnKind, desiredColumn, labelChange, localized, modelLcid, primaryColumn, usedLanguages,
+  CUSTOM_OPTION_MIN, LABEL_FIELDS, baseText, columnKind, desiredColumn, isExisting, labelChange, localized, lookupTargets,
+  modelLcid, primaryColumn, stateCode, stateName, usedLanguages,
 } from './model.ts';
 import type { Model } from './model.ts';
-import type { ServerState, ServerTable } from './server.ts';
+import type { ServerState, ServerStatus, ServerTable } from './server.ts';
 
 /** Phase order of the actions of a plan. */
-const PHASES = ['choice', 'option', 'table', 'column', 'lookup', 'formula', 'key'] as const;
+const PHASES = ['choice', 'option', 'table', 'status', 'column', 'lookup', 'target', 'formula', 'key'] as const;
 export type Kind = (typeof PHASES)[number];
+/** What is part of another component: to create one changes that component. */
+const PART_OF: readonly Kind[] = ['option', 'status', 'target'];
 
 /** `[on the server, in the model]` by field. */
 export type Changes = Record<string, [Json, Json]>;
@@ -29,8 +32,15 @@ export type Action = {
   table?: string;
   detail?: string;
   choice?: string;
+  /** Column that holds the option of a local Choice. */
+  column?: string;
+  /** Table a relationship of a polymorphic lookup points to. */
+  target?: string;
   value?: Value;
   label?: Dict | null;
+  color?: Value;
+  /** `statecode` of a status reason. */
+  state?: Value;
   relationship?: Value;
   changes?: Changes;
   type?: Value;
@@ -47,8 +57,7 @@ export type Diff = PlanDiff<Action, Blocked, Unmanaged>;
 const IMMUTABLE_COLUMN: [string, string][] = [
   ['type', 'column type cannot be changed in place (needs a new column + data migration)'],
   ['result_type', 'the result type of a formula column cannot be changed in place'],
-  ['choice', 'the global Choice bound to a column cannot be changed in place'],
-  ['target', 'a lookup target cannot be changed in place'],
+  ['choice', 'the Choice of a column cannot be changed in place'],
   ['max_size_kb', 'file/image max size cannot be changed after creation'],
 ];
 const UPDATABLE_COLUMN = [
@@ -68,8 +77,11 @@ export function same(a: Value, b: Value): boolean {
 export function createDetail(spec: Value): string {
   const type = item(spec, 'type');
   if (type === 'lookup') {
-    return `→ ${str(item(spec, 'target'))} (cascade ${cascadeLabel(expandCascade(item(spec, 'cascade')))})`;
+    const target = item(spec, 'target');
+    if (typeof target === 'string') return `→ ${target} (cascade ${cascadeLabel(expandCascade(item(spec, 'cascade')))})`;
+    return [...lookupTargets(spec)].map(([name, cascade]) => targetDetail(name, cascade)).join(', ');
   }
+  if (has(spec, 'options')) return `${str(type)} (local, ${elements(item(spec, 'options')).length} options)`;
   if (type === 'formula') {
     const formula = normaliseFormula(item(spec, 'formula'));
     const short = length(formula) <= 60 ? formula : `${Array.from(formula).slice(0, 57).join('')}...`;
@@ -78,6 +90,7 @@ export function createDetail(spec: Value): string {
   return str(type);
 }
 
+const targetDetail = (name: string, cascade: Dict): string => `→ ${name} (cascade ${cascadeLabel(cascade)})`;
 const keyDetail = (key: Value): string => `(${elements(item(key, 'columns')).map(str).join(', ')})`;
 
 /** Label fields declared in the model that differ from the server. */
@@ -114,27 +127,7 @@ export function diff(model: Model, server: ServerState): Diff {
         op: 'update', kind: 'choice', name, changes: { solution: ['absent', 'present'] }, solution_component: 9,
       });
     }
-    const declared = new Set<string>();
-    for (const option of elements(item(spec, 'options'))) {
-      const value = item(option, 'value');
-      const label = item(option, 'label');
-      declared.add(hashKey(value));
-      const optionName = `${name}:${str(value)}`;
-      if (findKey(have.options, value) === undefined) {
-        out.actions.push({
-          op: 'create', kind: 'option', name: optionName, choice: name, value, label: localized(label, base),
-          detail: `"${baseText(label, base)}"`,
-        });
-        continue;
-      }
-      const change = labelChange(get(have.options, value), label, base);
-      if (change) {
-        out.actions.push({ op: 'update', kind: 'option', name: optionName, choice: name, value, changes: { label: change } });
-      }
-    }
-    for (const value of sortValues([...have.options.keys()].filter((v) => !declared.has(hashKey(v))))) {
-      out.unmanaged.push({ kind: 'option', name: `${name}:${str(value)}`, detail: baseText(get(have.options, value), base) });
-    }
+    diffOptions(out, { name, fields: { choice: name } }, elements(item(spec, 'options')), have, base);
   }
   const choiceNames = new Set([...model.choices.keys()].map(lower));
   for (const name of server.scopeChoices) if (!choiceNames.has(name)) out.unmanaged.push({ kind: 'choice', name });
@@ -146,34 +139,59 @@ export function diff(model: Model, server: ServerState): Diff {
     tableNames.add(key.toLowerCase());
     const have = server.tables.get(key.toLowerCase());
     if (have === undefined) {
-      createTable(out, key, table);
+      if (isExisting(table)) {
+        out.blocked.push({
+          kind: 'table', name: key, field: 'existing', server: 'absent', model: 'present',
+          reason: 'the table does not exist in this environment, and dvac only creates tables of the publisher',
+        });
+      } else createTable(out, key, table, base);
       continue;
     }
-    diffTable(out, key, table, have, base);
+    if (!isExisting(table)) diffTable(out, key, table, have, base);
     if (outsideSolution(have)) {
       out.actions.push({
         op: 'update', kind: 'table', name: key, changes: { solution: ['absent', 'present'] }, solution_component: 1,
       });
     }
     const columns = get(table, 'columns');
-    for (const name of formulaOrder(columns)) diffColumn(out, key, name, item(columns, name), have, base);
+    const inSolution = (id: Value): boolean => !truthy(id) || server.components.has(lower(id)) ||
+      server.wholeTables?.has((have.metadataId ?? '').toLowerCase()) === true || outsideSolution(have) && !isExisting(table);
+    for (const name of formulaOrder(columns)) {
+      const spec = item(columns, name);
+      diffColumn(out, key, name, spec, have, base);
+      const column = have.columns.get(name.toLowerCase());
+      if (column && !inSolution(get(column, 'metadata_id'))) {
+        out.actions.push({
+          op: 'update', kind: columnKind(spec), name, table: key, changes: { solution: ['absent', 'present'] }, solution_component: 2,
+        });
+      }
+    }
+    diffStatuses(out, key, table, have, base);
     for (const { name, type } of have.unmanagedColumns) {
       out.unmanaged.push({ kind: 'column', name: `${key}.${name}`, detail: type });
     }
     diffKeys(out, key, table, have);
+    for (const { kind, name, detail } of have.outOfModel ?? []) {
+      if (!out.unmanaged.some((u) => u.kind === kind && u.name === name)) out.unmanaged.push({ kind, name, detail });
+    }
   }
   for (const name of server.scopeTables) if (!tableNames.has(name)) out.unmanaged.push({ kind: 'table', name });
 
   // A component a managed solution installed changes in its source environment: here the change
   // would only add an unmanaged layer over it. Adding it to the solution, or a column to it, is fine.
+  const existingTables = new Set(model.tables.filter(isExisting).map((t) => lower(item(t, 'key'))));
   const managed = (a: Action): boolean => {
     if (a.kind === 'choice') return server.choices.get(a.name.toLowerCase())?.managed === true;
-    if (a.kind === 'option') return server.choices.get((a.choice ?? '').toLowerCase())?.managed === true;
+    if (a.kind === 'option' && a.choice !== undefined) return server.choices.get(a.choice.toLowerCase())?.managed === true;
     const table = server.tables.get((a.table ?? a.name).toLowerCase());
     if (a.kind === 'table') return table?.managed === true;
-    return a.table !== undefined && table?.managedColumns?.has(a.name.toLowerCase()) === true;
+    if (a.kind === 'status') {
+      const status = table?.statuses?.get(Number(a.value));
+      return status ? status.managed === true : table?.managed === true && !existingTables.has((a.table ?? '').toLowerCase());
+    }
+    return table?.managedColumns?.has((a.column ?? a.name).toLowerCase()) === true;
   };
-  const refused = out.actions.filter((a) => a.solution_component === undefined && (a.op === 'update' || a.kind === 'option') && managed(a));
+  const refused = out.actions.filter((a) => a.solution_component === undefined && (a.op === 'update' || PART_OF.includes(a.kind)) && managed(a));
   out.actions = out.actions.filter((a) => !refused.includes(a));
   for (const a of refused) {
     out.blocked.push({
@@ -187,7 +205,91 @@ export function diff(model: Model, server: ServerState): Diff {
   return out;
 }
 
-function createTable(out: Diff, key: string, table: Dict): void {
+/** What holds a list of options: a global Choice, or the column of a local one. */
+interface OptionOwner {
+  name: string;
+  fields: Pick<Action, 'choice' | 'table' | 'column'>;
+}
+
+/** Changes of the label and of the color of an option, or of a status reason. */
+function optionChanges(spec: Value, label: Value, color: Value | undefined, base: number): Changes {
+  const changes: Changes = {};
+  const change = labelChange(label, item(spec, 'label'), base);
+  if (change) changes.label = change;
+  const wanted = get(spec, 'color');
+  if (truthy(wanted) && color !== undefined && str(color).toLowerCase() !== str(wanted).toLowerCase()) changes.color = [color, wanted];
+  return changes;
+}
+
+const colorOf = (spec: Value): Pick<Action, 'color'> => (truthy(get(spec, 'color')) ? { color: get(spec, 'color') } : {});
+
+function diffOptions(
+  out: Diff, { name, fields }: OptionOwner, specs: readonly Value[], have: { options: Dict; colors?: Dict }, base: number,
+): void {
+  const declared = new Set<string>();
+  for (const option of specs) {
+    const value = item(option, 'value');
+    const label = item(option, 'label');
+    declared.add(hashKey(value));
+    const common = { kind: 'option', name: `${name}:${str(value)}`, ...fields, value } as const;
+    if (findKey(have.options, value) === undefined) {
+      out.actions.push({ op: 'create', ...common, label: localized(label, base), ...colorOf(option), detail: `"${baseText(label, base)}"` });
+      continue;
+    }
+    const changes = optionChanges(option, get(have.options, value), have.colors && get(have.colors, value), base);
+    if (any(changes)) out.actions.push({ op: 'update', ...common, changes });
+  }
+  for (const value of sortValues([...have.options.keys()].filter((v) => !declared.has(hashKey(v))))) {
+    out.unmanaged.push({
+      kind: 'option', name: `${fields.table === undefined ? '' : `${fields.table}.`}${name}:${str(value)}`,
+      detail: baseText(get(have.options, value), base),
+    });
+  }
+}
+
+const statusName = (value: Value): string => `statuscode:${str(value)}`;
+
+function diffStatuses(out: Diff, table: string, model: Dict, have: Pick<ServerTable, 'statuses'>, base: number): void {
+  const declared = new Set<number>();
+  for (const reason of elements(get(model, 'status_reasons'))) {
+    const value = item(reason, 'value');
+    const label = item(reason, 'label');
+    const state = stateCode(item(reason, 'state'));
+    declared.add(Number(value));
+    const common = { kind: 'status', name: statusName(value), table, value } as const;
+    const block = (field: string, server: Json, wanted: Json, why: string): void => {
+      out.blocked.push({ kind: 'status', name: `${table}.${statusName(value)}`, field, server, model: wanted, reason: why });
+    };
+    const found = have.statuses?.get(Number(value));
+    if (found === undefined) {
+      if (Number(value) < CUSTOM_OPTION_MIN) {
+        block('value', 'absent', value, `Dataverse has no such built-in status reason; custom values start at ${CUSTOM_OPTION_MIN}`);
+        continue;
+      }
+      out.actions.push({
+        op: 'create', ...common, label: localized(label, base), ...colorOf(reason), state,
+        detail: `"${baseText(label, base)}" (${str(stateName(state))})`,
+      });
+      continue;
+    }
+    if (!equal(found.state, state)) {
+      block('state', stateName(found.state), stateName(state), 'a status reason cannot move to another status');
+      continue;
+    }
+    const changes = optionChanges(reason, found.label, found.color, base);
+    if (any(changes)) out.actions.push({ op: 'update', ...common, changes });
+  }
+  for (const [value, { label, state }] of have.statuses ?? []) {
+    if (declared.has(value) || value < CUSTOM_OPTION_MIN) continue;
+    out.unmanaged.push({ kind: 'status', name: `${table}.${statusName(value)}`, detail: `${baseText(label, base)} (${str(stateName(state))})` });
+  }
+}
+
+/** The status reasons Dataverse gives a new table. Their labels depend on the environment. */
+const builtInStatuses = (): Map<number, ServerStatus> =>
+  new Map([[1, { label: new Map(), state: 0 }], [2, { label: new Map(), state: 1 }]]);
+
+function createTable(out: Diff, key: string, table: Dict, base: number): void {
   const columns = get(table, 'columns');
   const primary = primaryColumn(columns);
   const type = str(item(item(columns, primary), 'type'));
@@ -197,6 +299,7 @@ function createTable(out: Diff, key: string, table: Dict): void {
     const spec = item(columns, name);
     out.actions.push({ op: 'create', kind: columnKind(spec), name, table: key, detail: createDetail(spec) });
   }
+  diffStatuses(out, key, table, { statuses: builtInStatuses() }, base);
   for (const k of elements(get(table, 'keys'))) createKey(out, key, k);
 }
 
@@ -242,7 +345,12 @@ function diffColumn(out: Diff, table: string, name: string, spec: Value, server:
       blocked = true;
     }
   }
+  if (has(want, 'targets')) blocked = !diffTargets(out, table, name, item(want, 'targets') as Dict, have) || blocked;
   if (blocked) return;
+  if (has(spec, 'options')) {
+    const server = { options: item(have, 'options') as Dict, colors: get(have, 'colors') as Dict };
+    diffOptions(out, { name, fields: { table, column: name } }, elements(item(spec, 'options')), server, base);
+  }
 
   const changes: Changes = {};
   if (has(want, 'behavior') && get(have, 'behavior') !== get(want, 'behavior')) {
@@ -262,19 +370,42 @@ function diffColumn(out: Diff, table: string, name: string, spec: Value, server:
       type: get(want, 'result_type', get(want, 'type')),
     });
   }
-  if (kind !== 'lookup') return;
-  const current = truthy(get(have, 'cascade')) ? get(have, 'cascade') : new Map();
-  const wanted = item(want, 'cascade');
-  const cascade: Changes = {};
-  for (const action of CASCADE_ACTIONS) {
-    const [before, after] = [get(current, action), item(wanted, action)];
-    if (!equal(before, after)) cascade[`cascade.${action}`] = [before, after];
-  }
-  if (any(cascade)) {
+}
+
+/** Whether the targets of a lookup can become those of the model. */
+function diffTargets(out: Diff, table: string, name: string, want: Dict, column: Dict): boolean {
+  if (get(column, 'type') !== 'lookup') return true; // the type change is already blocked
+  const have = item(column, 'targets') as Dict;
+  const listed = (targets: Dict): string => sortText([...targets.keys()].map(str)).join(',');
+  const names = get(column, 'relationships');
+  const added = [...want.keys()].filter((t) => !have.has(t));
+  const block = (reason: string): false => {
+    out.blocked.push({ kind: 'lookup', name: `${table}.${name}`, field: 'target', server: listed(have), model: listed(want), reason });
+    return false;
+  };
+  if (added.length === want.size) return block('a lookup target cannot be changed in place');
+  if (added.length && have.size === 1) return block('a lookup created with one target cannot get another one (needs a new column + data migration)');
+  for (const [target, cascade] of want) {
+    const current = get(have, target);
+    if (current === null) {
+      out.actions.push({ op: 'create', kind: 'target', name, table, target: str(target), detail: `cascade ${cascadeLabel(cascade as Dict)}` });
+      continue;
+    }
+    const changes: Changes = {};
+    for (const action of CASCADE_ACTIONS) {
+      const [before, after] = [get(current, action), item(cascade, action)];
+      if (!equal(before, after)) changes[`cascade.${action}`] = [before, after];
+    }
+    if (!any(changes)) continue;
     out.actions.push({
-      op: 'update', kind: 'lookup', name, table, relationship: get(have, 'relationship'), changes: cascade,
+      op: 'update', kind: 'lookup', name, table, relationship: truthy(names) ? get(names, target) : null, changes,
+      ...(have.size > 1 ? { target: str(target) } : {}),
     });
   }
+  for (const target of sortText([...have.keys()].map(str))) {
+    if (!want.has(target)) out.unmanaged.push({ kind: 'target', name: `${table}.${name}`, detail: `→ ${target}` });
+  }
+  return true;
 }
 
 function diffKeys(out: Diff, table: string, model: Dict, server: ServerTable): void {
@@ -317,11 +448,14 @@ export function doubleConfirmation(actions: readonly Action[], model: Model): st
     if (a.kind === 'table' && a.op === 'create' && get(tables.get(a.name.toLowerCase()), 'ownership') === 'org') {
       out.push(`create organization-owned table ${a.name} (ownership is permanent)`);
     }
-    if (a.kind === 'lookup' && (a.op === 'create' || (a.changes && 'cascade.delete' in a.changes))) {
+    if (a.kind === 'target' || (a.kind === 'lookup' && (a.op === 'create' || (a.changes && 'cascade.delete' in a.changes)))) {
       const table = a.table ?? '';
-      const spec = item(item(tables.get(table.toLowerCase()), 'columns'), a.name);
-      if (item(expandCascade(get(spec, 'cascade', 'referential')), 'delete') === 'all') {
-        out.push(`lookup ${table}.${a.name} deletes child rows with the parent (cascade delete)`);
+      const targets = lookupTargets(item(item(tables.get(table.toLowerCase()), 'columns'), a.name));
+      for (const [target, cascade] of targets) {
+        if (a.target !== undefined && a.target !== target) continue;
+        if (item(cascade, 'delete') !== 'all') continue;
+        const name = `${table}.${a.name}${targets.size > 1 ? ` → ${target}` : ''}`;
+        out.push(`lookup ${name} deletes child rows with the parent (cascade delete)`);
       }
     }
   }

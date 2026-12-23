@@ -4,6 +4,11 @@
 
 ```mermaid
 erDiagram
+    Account {
+        guid accountid PK "existing table (partial)"
+        text prfx_LoyaltyTier "Loyalty Tier"
+        choice prfx_ChannelCode "Preferred Channel · local choice, 2 options"
+    }
     prfx_crm_Customer {
         guid prfx_crm_customerid PK "Customer"
         text prfx_Name "Company Name · primary name · required"
@@ -28,6 +33,9 @@ erDiagram
         datetime prfx_OrderedOn "Ordered On"
         boolean prfx_HasPriority "Priority Order"
         file prfx_Attachment "Signed Order Form"
+        lookup prfx_SourceId FK "Source"
     }
     prfx_crm_Customer ||--o{ prfx_crm_Order : "prfx_CustomerId (restrict)"
+    Account |o--o{ prfx_crm_Order : "prfx_SourceId (referential)"
+    prfx_crm_Customer |o--o{ prfx_crm_Order : "prfx_SourceId (referential)"
 ```

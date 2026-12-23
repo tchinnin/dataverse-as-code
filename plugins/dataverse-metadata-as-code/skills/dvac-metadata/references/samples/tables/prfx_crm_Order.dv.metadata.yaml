@@ -58,3 +58,13 @@ columns:
     label: Signed Order Form
     type: file
     max_size_kb: 10240
+
+  prfx_SourceId:
+    label: Source
+    type: lookup
+    target: [Account, prfx_crm_Customer]   # several targets → polymorphic lookup
+    cascade: referential
+    description: Account or customer the order came from.
+
+status_reasons:                      # on top of the ones Dataverse creates (1 Active, 2 Inactive)
+  - {value: 100000001, label: On Hold, state: active}

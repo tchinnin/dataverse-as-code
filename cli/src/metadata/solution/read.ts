@@ -23,15 +23,19 @@ export interface SolutionContent {
   tables: Map<string, SolutionTable>;
   /** `{name, target, cascade}` by `[table, column]` in lowercase. */
   relationships: Map<string, { key: [string, string]; items: Dict[] }>;
+  /** `[where, what]`: what dvac metadata never manages, listed so that nothing is silent. */
+  outOfModel: OutOfModel[];
+  /** Tables that travel without metadata (forms, views only). */
+  noMetadata: string[];
 }
+
+export type OutOfModel = { table: string | null; where: string; what: string };
 
 export interface Solution extends SolutionContent {
   uniqueName: string | null;
   prefix: string;
   lcid: number;
   languages: number[];
-  /** Tables that travel without metadata (forms, views only). */
-  noMetadata: string[];
 }
 
 export const relationshipKey = (table: string, column: string): string => JSON.stringify([table, column]);
@@ -67,6 +71,7 @@ export function readSolution(folder: string): Solution {
     tables: new Map(),
     relationships: new Map(),
     noMetadata: [],
+    outOfModel: [],
   };
   const customizations = path.join(dir, 'Other', 'Customizations.xml');
   if (isFile(customizations)) {
@@ -83,14 +88,43 @@ export function readSolution(folder: string): Solution {
     const file = path.join(entitiesDir, name, 'Entity.xml');
     if (isDir(path.join(entitiesDir, name)) && isFile(file)) readTable(solution, name, file);
   }
+  readRootComponents(solution, manifest);
   return solution;
 }
 
+/** Kinds of solution components, by type: those another command manages, then the usual ones. */
+const COMPONENT_KINDS: Record<string, string> = {
+  20: 'security role (see dvac security)', 90: 'plug-in type (see dvac plugins)', 91: 'plug-in assembly (see dvac plugins)',
+  92: 'plug-in step (see dvac plugins)', 24: 'form', 26: 'view', 29: 'process or flow', 31: 'report', 36: 'email template',
+  59: 'chart', 60: 'form or dashboard', 61: 'web resource', 62: 'site map', 66: 'custom control', 70: 'column security profile',
+  80: 'app', 95: 'service endpoint', 300: 'canvas app', 380: 'environment variable definition', 381: 'environment variable value',
+};
+/** Tables, columns, Choices, relationships and keys: read above. */
+const READ_COMPONENTS = ['1', '2', '9', '10', '14'];
+
+function readRootComponents(solution: Solution, manifest: XmlElement): void {
+  const counts = new Map<string, number>();
+  for (const c of manifest.find('RootComponents')?.children ?? []) {
+    const type = c.get('type') ?? '?';
+    if (!READ_COMPONENTS.includes(type)) counts.set(type, (counts.get(type) ?? 0) + 1);
+  }
+  for (const [type, count] of sortBy(counts, ([t]) => t)) {
+    const kind = Object.hasOwn(COMPONENT_KINDS, type) ? COMPONENT_KINDS[type] : `component of type ${type}`;
+    solution.outOfModel.push({ table: null, where: `solution ${solution.uniqueName ?? '?'}`, what: `${count} × ${kind ?? ''}` });
+  }
+}
+
+/** `[{value, label, color}]` of the options of a Choice. */
+export const readOptions = (options: XmlElement | null): Dict[] => (options?.children ?? []).map((o) =>
+  dict({ value: toInt(o.get('value')), label: texts(o.find('labels'), 'label'), color: o.get('Color') || null }));
+
 function readChoice(solution: Solution, root: XmlElement): void {
-  if (root.findText('IsGlobal') !== '1' || root.findText('OptionSetType') !== 'picklist') return;
-  const options = (root.find('options')?.children ?? []).map((o) =>
-    dict({ value: toInt(o.get('value')), label: texts(o.find('labels'), 'label'), color: o.get('Color') || null }),
-  );
+  const type = root.findText('OptionSetType');
+  if (root.findText('IsGlobal') !== '1' || type !== 'picklist') {
+    solution.outOfModel.push({ table: null, where: `choice ${root.get('Name') ?? '?'}`, what: `not a global list of options (${type ?? '?'})` });
+    return;
+  }
+  const options = readOptions(root.find('options'));
   solution.choices.set(
     root.get('Name') ?? '',
     dict({
@@ -102,7 +136,15 @@ function readChoice(solution: Solution, root: XmlElement): void {
 }
 
 function readRelationship(solution: Solution, r: XmlElement): void {
-  if (r.findText('EntityRelationshipType') !== 'OneToMany') return;
+  const type = r.findText('EntityRelationshipType');
+  if (type !== 'OneToMany') {
+    const tables = [r.findText('FirstEntityName'), r.findText('SecondEntityName')];
+    solution.outOfModel.push({
+      table: null, where: `relationship ${r.get('Name') ?? '?'}`,
+      what: type === 'ManyToMany' ? `many-to-many ${tables.map((t) => t ?? '?').join(' ↔ ')}` : `type '${type ?? '?'}'`,
+    });
+    return;
+  }
   const table = (r.findText('ReferencingEntityName') ?? '').toLowerCase();
   const column = (r.findText('ReferencingAttributeName') ?? '').toLowerCase();
   const id = relationshipKey(table, column);
@@ -116,8 +158,20 @@ function readRelationship(solution: Solution, r: XmlElement): void {
   solution.relationships.set(id, found);
 }
 
+/** Folders of a table next to its Entity.xml, by what they hold. */
+const TABLE_FOLDERS: [folder: string, what: string][] = [['FormXml', 'form'], ['SavedQueries', 'view'], ['Visualizations', 'chart']];
+
 function readTable(solution: Solution, folder: string, file: string): void {
   const root = xmlRoot(file);
+  const held = TABLE_FOLDERS.flatMap(([name, what]) => {
+    const dir = path.join(path.dirname(file), name);
+    const count = isDir(dir) ? fs.readdirSync(dir, { recursive: true }).filter((f) => String(f).endsWith('.xml')).length : 0;
+    return count ? [`${count} ${what}(s)`] : [];
+  });
+  if (held.length) {
+    const name = root.find('EntityInfo/entity')?.get('Name') || strip(root.findText('Name') || folder);
+    solution.outOfModel.push({ table: name.toLowerCase(), where: `table ${name}`, what: held.join(', ') });
+  }
   const entity = root.find('EntityInfo/entity');
   if (!entity) {
     solution.noMetadata.push(strip(root.findText('Name') || folder));
@@ -143,9 +197,12 @@ const physicalName = (attribute: XmlElement): string => (attribute.get('Physical
 
 /** One view of several solutions; a component described differently twice is an error. */
 export function mergeSolutions(solutions: readonly Solution[]): SolutionContent {
-  const merged: SolutionContent = { choices: new Map(), tables: new Map(), relationships: new Map() };
+  const merged: SolutionContent = { choices: new Map(), tables: new Map(), relationships: new Map(), outOfModel: [], noMetadata: [] };
   const conflicts = new Set<string>();
   for (const solution of solutions) {
+    for (const found of solution.outOfModel) {
+      if (!merged.outOfModel.some((o) => equal([o.where, o.what], [found.where, found.what]))) merged.outOfModel.push(found);
+    }
     for (const [name, choice] of solution.choices) {
       const other = merged.choices.get(name);
       if (other === undefined) merged.choices.set(name, choice);
@@ -173,9 +230,13 @@ export function mergeSolutions(solutions: readonly Solution[]): SolutionContent 
           conflicts.add(`column ${name}.${str(attribute.get('PhysicalName'))}`);
         }
       }
+      const keyName = (k: XmlElement): string => (k.findText('Name') || k.findText('LogicalName') || '').toLowerCase();
+      const keys = new Set([...other.entity.iter('EntityKey')].map(keyName));
+      other.entity.children.push(...[...table.entity.iter('EntityKey')].filter((k) => !keys.has(keyName(k))));
       for (const [column, formula] of table.formulas) other.formulas.set(column, formula);
     }
   }
+  merged.noMetadata = [...new Set(solutions.flatMap((s) => s.noMetadata))].filter((n) => !merged.tables.has(n));
   if (conflicts.size) {
     throw new SolutionError(`described differently by two solutions: ${sortText(conflicts).join(', ')}`);
   }

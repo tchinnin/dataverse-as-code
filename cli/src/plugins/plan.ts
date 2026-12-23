@@ -49,7 +49,7 @@ export function renderPlan(plan: PluginPlan): void {
     }
   }
   if (unmanaged.length) {
-    print(`\n${grey('Unmanaged — on the server but not in the model (reported only, never deleted):')}`);
+    print(`\n${yellow('Unmanaged — on the server but not in the model (warning only, never touched):')}`);
     for (const { kind, name, detail } of unmanaged) print(`  ? ${kind.padEnd(10)} ${name}  ${grey(detail)}`);
   }
   if (plan.double_confirm.length) {

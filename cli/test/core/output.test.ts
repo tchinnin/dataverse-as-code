@@ -10,7 +10,7 @@ import { commandLine, printFailure, printStatus } from '../../src/core/output.ts
 import { planExitCode } from '../../src/core/plan.ts';
 import { planCommand } from '../../src/core/reconcile.ts';
 import { metadata, tool } from '../../src/metadata/commands.ts';
-import { SampleModel, capture, cleanEnv, fakeHttp, json } from '../support.ts';
+import { ACCOUNT, ORDER, SampleModel, capture, cleanEnv, fakeHttp, json } from '../support.ts';
 
 const windows = process.platform === 'win32';
 
@@ -69,6 +69,9 @@ describe('dvac-metadata TestRuntime', () => {
   test('test_plan_prints_the_footer_and_exits_0', async (t) => {
     cleanEnv(t);
     const model = new SampleModel(t);
+    // The fake environment has no table at all, and an existing one must be there.
+    fs.rmSync(path.join(model.dir, ACCOUNT));
+    model.edit(ORDER, 'target: [Account, prfx_crm_Customer]', 'target: prfx_crm_Customer');
     const file = path.join(model.root, 'p.json');
     const url = 'https://a-dev.crm4.dynamics.com';
     const spec = metadata.commands.plan?.spec;

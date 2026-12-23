@@ -7,7 +7,8 @@ import type { Plan } from '../core/plan.ts';
 import { isDict, str } from '../core/python.ts';
 import type { Action, Blocked, Unmanaged } from './diff.ts';
 
-export const targetOf = (a: Action): string => (a.table ? `${a.table}.${a.name}` : a.name);
+export const targetOf = (a: Action): string =>
+  `${a.table ? `${a.table}.` : ''}${a.name}${a.target === undefined ? '' : ` → ${a.target}`}`;
 
 export function formatValue(v: Json): string {
   if (typeof v === 'string') return `"${v}"`;
@@ -43,7 +44,7 @@ export function renderPlan(plan: Plan<Action, Blocked, Unmanaged>): void {
     }
   }
   if (unmanaged.length) {
-    print(`\n${grey('Unmanaged — on the server but not in the model (reported only, never deleted):')}`);
+    print(`\n${yellow('Unmanaged — on the server but not in the model (warning only, never touched):')}`);
     for (const u of unmanaged) print(`  ? ${u.kind.padEnd(7)} ${u.name}${u.detail ? `  ${grey(u.detail)}` : ''}`);
   }
   const creates = actions.filter((a) => a.op === 'create').length;

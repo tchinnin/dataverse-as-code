@@ -23,10 +23,13 @@ const changes = (): unknown[] => diff(model, server).actions.map((a) => [a.name,
 
 describe('dvac-metadata TestDiff', () => {
   test('test_empty_server_creates_everything', () => {
-    const plan = diff(model, emptyState());
+    const empty = { ...emptyState(), components: server.components };
+    const account = serverTable(server, 'account');
+    empty.tables.set('account', { ...account, columns: new Map() });
+    const plan = diff(model, empty);
     const kinds = plan.actions.map((a) => a.kind);
     assert.ok(plan.actions.every((a) => a.op === 'create'));
-    const phases = ['choice', 'option', 'table', 'column', 'lookup', 'formula', 'key'];
+    const phases = ['choice', 'option', 'table', 'status', 'column', 'lookup', 'target', 'formula', 'key'];
     assert.deepEqual(kinds, [...kinds].sort((a, b) => phases.indexOf(a) - phases.indexOf(b)));
     assert.equal(kinds.filter((k) => k === 'choice').length, 3);
     assert.equal(kinds.filter((k) => k === 'table').length, 2);
@@ -89,7 +92,7 @@ describe('dvac-metadata TestDiff', () => {
   });
 
   test('test_cascade_change_updates_relationship', () => {
-    serverColumn(server, 'prfx_customerid').set('cascade', expandCascade('referential'));
+    serverColumn(server, 'prfx_customerid').set('targets', new Map([['prfx_crm_customer', expandCascade('referential')]]));
     const [action] = diff(model, server).actions;
     assert.equal(action?.kind, 'lookup');
     assert.deepEqual(action.changes, { 'cascade.delete': ['removelink', 'restrict'] });

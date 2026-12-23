@@ -1,16 +1,16 @@
 /** What both versions run: a model, an environment, and a list of commands with changes in between. */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { CHOICES, CUSTOMER, META, ORDER } from '../support.ts';
+import { ACCOUNT, CHOICES, CUSTOMER, META, ORDER } from '../support.ts';
 import type { DomainName } from '../support.ts';
 import { DATA_SCENARIOS } from './data.ts';
 import { PLUGIN_SCENARIOS } from './plugins.ts';
 import type { FakeDataverse, Fault } from './server.ts';
 
-const ACCOUNT = {
+const SUBSCRIPTION = {
   id: 'sub-1', name: 'Sub 1', tenantId: 'tenant-1', isDefault: true, state: 'Enabled', user: { name: 'dev@contoso.com' },
 };
-const OTHER = { ...ACCOUNT, id: 'sub-0', name: 'Sub 0', tenantId: 'tenant-0', user: { name: 'me@other.com' } };
+const OTHER = { ...SUBSCRIPTION, id: 'sub-0', name: 'Sub 0', tenantId: 'tenant-0', user: { name: 'me@other.com' } };
 
 /** Where a scenario runs. */
 export interface World {
@@ -152,6 +152,39 @@ const METADATA: readonly Scenario[] = [
     },
   },
   {
+    name: 'local Choices, status reasons, targets and colors',
+    applied: true,
+    run: async (w) => {
+      edit(w, ACCOUNT, [
+        ['label: Email, color: "#1B8ED4"', 'label: Mail, color: "#000000"'],
+        ['      - {value: 100000001, label: Phone}\n', '      - {value: 100000001, label: Phone}\n      - {value: 100000002, label: Chat, color: "#37B400"}\n'],
+      ]);
+      w.write(ACCOUNT, `${fs.readFileSync(path.join(w.model, ACCOUNT), 'utf8')}
+  prfx_TopicCodes: {label: Topics, type: multichoice, options: [{value: 100000000, label: A}, {value: 100000001, label: B}]}
+  prfx_OwnerRefId: {label: Owner Ref, type: lookup, target: prfx_crm_Customer, cascade: referential}
+
+status_reasons:
+  - {value: 1, label: In progress, state: active}
+  - {value: 100000005, label: Frozen, state: inactive, color: "#E81123"}
+keys:
+  - {schema_name: prfx_account_key, columns: [prfx_LoyaltyTier]}
+`);
+      edit(w, CHOICES, [['label: Draft,     color: "#9EA6B3"', 'label: Draft,     color: "#9EA6B4"']]);
+      edit(w, ORDER, [
+        ['target: [Account, prfx_crm_Customer]', 'target: [Account, {table: prfx_crm_Customer, cascade: restrict}, {table: prfx_crm_Order, cascade: {delete: all}}]'],
+        ['label: On Hold, state: active', 'label: Waiting, state: active'],
+      ]);
+      await w.planAndApply();
+      await w.run(PLAN);
+      await w.run('metadata doc <model>');
+      w.edit(ORDER, 'target: prfx_crm_Customer', 'target: [prfx_crm_Customer, account]');
+      w.edit(ORDER, 'label: Waiting, state: active', 'label: Waiting, state: inactive');
+      w.edit(ACCOUNT, 'key: Account', 'key: Absent');
+      fs.renameSync(path.join(w.model, ACCOUNT), path.join(w.model, 'tables/Absent.dv.metadata.yaml'));
+      await w.run(PLAN);
+    },
+  },
+  {
     name: 'blocked changes',
     applied: true,
     run: async (w) => {
@@ -186,6 +219,8 @@ const METADATA: readonly Scenario[] = [
       server.choice('prfx_crm_choice_industry').Options.push({ Value: 7, Label: { LocalizedLabels: [{ Label: 'Seven', LanguageCode: 1033 }] } });
       server.state.tables.push({ ...structuredClone(order), LogicalName: 'prfx_crm_old' });
       server.state.choices.push({ ...server.choice('prfx_crm_choice_industry'), Name: 'prfx_crm_choice_old' });
+      order.ManyToMany = [{ SchemaName: 'prfx_order_account', IsCustomRelationship: true, Entity1LogicalName: 'prfx_crm_order', Entity2LogicalName: 'account' }];
+      server.options({ EntityLogicalName: 'prfx_crm_order', AttributeLogicalName: 'statuscode' }).push({ Value: 100000009, State: 1, Label: { LocalizedLabels: [{ Label: 'Lost', LanguageCode: 1033 }] } });
       server.state.components = server.state.components.slice(1, 4);
       await w.planAndApply();
       await w.run(PLAN);
@@ -358,12 +393,12 @@ const METADATA: readonly Scenario[] = [
     run: async (w) => {
       w.write('../../.env.dev', `export ENVIRONMENT_STAGE="dev"\nDATAVERSE_URL='${w.server.url}' # dev\nTENANT_ID=TENANT-1\n`);
       await w.run('metadata doctor <model>');
-      w.az({ accounts: [OTHER, { ...ACCOUNT, isDefault: false }] });
+      w.az({ accounts: [OTHER, { ...SUBSCRIPTION, isDefault: false }] });
       await w.run('metadata doctor <model>');
       await w.run(PLAN);
-      w.az({ accounts: [OTHER, { ...ACCOUNT, isDefault: false }], fail: ['--subscription'] });
+      w.az({ accounts: [OTHER, { ...SUBSCRIPTION, isDefault: false }], fail: ['--subscription'] });
       await w.run(PLAN);
-      w.az({ accounts: [OTHER, { ...ACCOUNT, isDefault: false }], fail: ['--subscription', '--tenant'] });
+      w.az({ accounts: [OTHER, { ...SUBSCRIPTION, isDefault: false }], fail: ['--subscription', '--tenant'] });
       await w.run(PLAN);
       w.az({ accounts: [OTHER], fail: ['show'] });
       await w.run('metadata doctor <model>');
@@ -653,4 +688,4 @@ export const SCENARIOS: readonly Scenario[] = [
   ...DATA_SCENARIOS.map((s): Scenario => ({ ...s, name: `data: ${s.name}`, domain: 'data' })),
 ];
 
-export const DEFAULT_ACCOUNTS = { accounts: [ACCOUNT] };
+export const DEFAULT_ACCOUNTS = { accounts: [SUBSCRIPTION] };

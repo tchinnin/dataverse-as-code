@@ -32,6 +32,7 @@ export const SOLUTION_FIXTURE = pluginFiles('metadata').solution;
 
 export const ORDER = 'tables/prfx_crm_Order.dv.metadata.yaml';
 export const CUSTOMER = 'tables/prfx_crm_Customer.dv.metadata.yaml';
+export const ACCOUNT = 'tables/Account.dv.metadata.yaml';
 export const META = '_meta.dv.metadata.yaml';
 export const CHOICES = 'choices.dv.metadata.yaml';
 

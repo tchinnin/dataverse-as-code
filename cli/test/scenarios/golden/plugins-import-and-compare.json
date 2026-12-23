@@ -620,7 +620,7 @@
   "command": "plugins compare solutions/prfx_crm_Core --detailed-exitcode",
   "code": 0,
   "out": [
-   "In the solution, not comparable (informational):",
+   "In the solution, not comparable (warning, never touched):",
    "  ! custom API prfx_crm_RecalculateOrder: plug-in class unknown (export key only) — set custom_apis.<name>.plugin in the file",
    "",
    "Not compared (the solution does not carry it): package or assembly id, build output path, enabled.",

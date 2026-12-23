@@ -3,13 +3,19 @@
   "title": "Dataverse table .dv.metadata.yaml",
   "description": "One table per file: tables/<key>.dv.metadata.yaml.",
   "type": "object",
-  "required": ["key", "label", "columns"],
+  "required": ["key"],
   "additionalProperties": false,
+  "if": { "properties": { "existing": { "const": true } }, "required": ["existing"] },
+  "else": { "required": ["label", "columns"] },
   "properties": {
     "key": {
       "type": "string",
-      "description": "Table Schema Name (must start with the publisher prefix). Equals the file name without extension.",
-      "pattern": "^[a-z][a-z0-9]{1,7}_[A-Za-z0-9_]+$"
+      "description": "Table Schema Name. Equals the file name without extension. Starts with the publisher prefix, unless 'existing: true'.",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+    },
+    "existing": {
+      "const": true,
+      "description": "The table belongs to Dataverse or to another publisher (contact, account…). Only its columns, keys and status reasons that this file declares are managed; the table itself is never created, changed or deleted."
     },
     "label": { "$ref": "#/definitions/localizedText", "description": "Display Name (singular)." },
     "label_plural": { "$ref": "#/definitions/localizedText", "description": "Plural Display Name. Defaults to label + 's' at creation." },
@@ -34,6 +40,12 @@
       "propertyNames": { "pattern": "^[a-z][a-z0-9]{1,7}_[A-Za-z0-9_]+$" },
       "additionalProperties": { "$ref": "#/definitions/column" }
     },
+    "status_reasons": {
+      "type": "array",
+      "description": "Status reasons (statuscode). Custom values start at 100000000; a value below is one Dataverse created, whose label can be changed.",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/statusReason" }
+    },
     "keys": {
       "type": "array",
       "description": "Alternate keys (uniqueness rules). Index is built asynchronously by Dataverse.",
@@ -50,6 +62,74 @@
           "minProperties": 1,
           "propertyNames": { "pattern": "^[0-9]{4,5}$" },
           "additionalProperties": { "type": "string", "minLength": 1 }
+        }
+      ]
+    },
+    "option": {
+      "type": "object",
+      "required": ["value", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Option value. Custom values start at 100000000."
+        },
+        "label": { "$ref": "#/definitions/localizedText" },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Optional hex color (e.g. #1B8ED4)."
+        }
+      }
+    },
+    "statusReason": {
+      "type": "object",
+      "required": ["value", "label", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": "integer", "minimum": 1 },
+        "label": { "$ref": "#/definitions/localizedText" },
+        "state": {
+          "description": "Status it belongs to: active, inactive, or the statecode value of a table that has others. Cannot be changed after creation.",
+          "oneOf": [
+            { "type": "string", "enum": ["active", "inactive"] },
+            { "type": "integer", "minimum": 0 }
+          ]
+        },
+        "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+      }
+    },
+    "target": {
+      "description": "Target table: its logical/Schema Name, or a mapping when its cascade differs from the one of the column.",
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "object",
+          "required": ["table", "cascade"],
+          "additionalProperties": false,
+          "properties": {
+            "table": { "type": "string", "minLength": 1 },
+            "cascade": { "$ref": "#/definitions/cascade" }
+          }
+        }
+      ]
+    },
+    "cascade": {
+      "description": "Relationship behavior (lookup): a preset, or a custom mapping per action (omitted actions = none).",
+      "oneOf": [
+        { "type": "string", "enum": ["parental", "referential", "restrict"] },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["delete"],
+          "properties": {
+            "delete": { "type": "string", "enum": ["all", "removelink", "restrict"] },
+            "assign": { "$ref": "#/definitions/cascadeAction" },
+            "share": { "$ref": "#/definitions/cascadeAction" },
+            "unshare": { "$ref": "#/definitions/cascadeAction" },
+            "reparent": { "$ref": "#/definitions/cascadeAction" }
+          }
         }
       ]
     },
@@ -119,26 +199,21 @@
         "min": { "type": "number" },
         "max": { "type": "number" },
         "precision": { "type": "integer", "minimum": 0, "maximum": 10 },
-        "choice": { "type": "string", "description": "Schema Name of a global Choice (choice, multichoice)." },
-        "target": { "type": "string", "description": "Target table logical/Schema Name (lookup)." },
-        "cascade": {
-          "description": "Relationship behavior (lookup): a preset, or a custom mapping per action (omitted actions = none).",
+        "choice": { "type": "string", "description": "Schema Name of a global Choice (choice, multichoice). Give either 'choice' or 'options'." },
+        "options": {
+          "type": "array",
+          "description": "Options of a local Choice, which belongs to this column alone (choice, multichoice).",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/option" }
+        },
+        "target": {
+          "description": "Target table logical/Schema Name (lookup), or a list of targets: a polymorphic lookup, which points to a row of any of them.",
           "oneOf": [
-            { "type": "string", "enum": ["parental", "referential", "restrict"] },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["delete"],
-              "properties": {
-                "delete": { "type": "string", "enum": ["all", "removelink", "restrict"] },
-                "assign": { "$ref": "#/definitions/cascadeAction" },
-                "share": { "$ref": "#/definitions/cascadeAction" },
-                "unshare": { "$ref": "#/definitions/cascadeAction" },
-                "reparent": { "$ref": "#/definitions/cascadeAction" }
-              }
-            }
+            { "type": "string" },
+            { "type": "array", "minItems": 2, "items": { "$ref": "#/definitions/target" } }
           ]
         },
+        "cascade": { "$ref": "#/definitions/cascade" },
         "behavior": {
           "type": "string",
           "enum": ["userlocal", "dateonly", "timezoneindependent"],
@@ -161,10 +236,6 @@
         "max_size_kb": { "type": "integer", "minimum": 1, "description": "Max size in KB (file, image)." }
       },
       "allOf": [
-        {
-          "if": { "properties": { "type": { "enum": ["choice", "multichoice"] } } },
-          "then": { "required": ["choice"] }
-        },
         {
           "if": { "properties": { "type": { "const": "lookup" } } },
           "then": { "required": ["target", "cascade"] }

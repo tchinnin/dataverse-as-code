@@ -7,10 +7,12 @@ import {
 import type { Dict, Value } from '../core/python.ts';
 import { cascadeFromApi } from './cascade.ts';
 import { normaliseFormula } from './formula.ts';
-import { CHOICE_TYPES, NUMERIC_TYPES, SOURCE_NAMES, prefixes, solutionName } from './model.ts';
+import { CHOICE_TYPES, LOCAL_CHOICE, NUMERIC_TYPES, SOURCE_NAMES, prefixes, solutionName } from './model.ts';
 import type { Model } from './model.ts';
 
 export const SOURCE_FORMULA = 3;
+/** Types of the solution components dvac reads. */
+export const COMPONENT = { table: 1, column: 2, choice: 9, relationship: 10, key: 14 } as const;
 
 export interface ServerChoice {
   metadataId?: string;
@@ -18,7 +20,17 @@ export interface ServerChoice {
   description: Value;
   /** Label by option value. */
   options: Dict;
+  /** Color by option value: null without one, absent when it isn't known. */
+  colors?: Dict;
   /** Installed by a managed solution: changed in its source environment, never here. */
+  managed?: boolean;
+}
+
+export interface ServerStatus {
+  label: Value;
+  color?: Value;
+  /** `statecode` it belongs to. */
+  state: Value;
   managed?: boolean;
 }
 
@@ -36,6 +48,10 @@ export interface ServerTable {
   unmanagedColumns: { name: string; type: string }[];
   /** Sorted key columns by lowercase key name. */
   keys: Map<string, string[]>;
+  /** Status reasons by value; absent when the table has none. */
+  statuses?: Map<number, ServerStatus>;
+  /** What dvac never manages, to be reported: relationships between many rows. */
+  outOfModel?: { kind: string; name: string; detail: string }[];
   /** Installed by a managed solution: changed in its source environment, never here. */
   managed?: boolean;
   /** Logical names of the declared columns that a managed solution installed. */
@@ -43,8 +59,10 @@ export interface ServerTable {
 }
 
 export interface ServerState {
-  /** Ids of the tables and Choices of the solution. */
+  /** Ids of the components of the solution. */
   components: Set<string>;
+  /** Ids of the tables that are in the solution with everything they hold. */
+  wholeTables?: Set<string>;
   choices: Map<string, ServerChoice>;
   tables: Map<string, ServerTable>;
   scopeChoices: string[];
@@ -52,7 +70,7 @@ export interface ServerState {
 }
 
 export const emptyState = (): ServerState => ({
-  components: new Set(), choices: new Map(), tables: new Map(), scopeChoices: [], scopeTables: [],
+  components: new Set(), wholeTables: new Set(), choices: new Map(), tables: new Map(), scopeChoices: [], scopeTables: [],
 });
 
 const TYPE_FROM_API: Record<string, string> = {
@@ -74,7 +92,7 @@ const OWNERSHIP: Record<string, string> = { UserOwned: 'user', TeamOwned: 'user'
 const TYPED_SELECT: Record<string, string> = {
   StringAttributeMetadata: 'MaxLength,FormatName',
   MemoAttributeMetadata: 'MaxLength',
-  IntegerAttributeMetadata: 'MinValue,MaxValue',
+  IntegerAttributeMetadata: 'Format,MinValue,MaxValue',
   DecimalAttributeMetadata: 'MinValue,MaxValue,Precision',
   MoneyAttributeMetadata: 'MinValue,MaxValue,Precision,PrecisionSource',
   BooleanAttributeMetadata: 'DefaultValue',
@@ -87,8 +105,8 @@ const TYPED_SELECT: Record<string, string> = {
 };
 const TYPED_EXPAND: Record<string, string> = {
   BooleanAttributeMetadata: 'OptionSet',
-  PicklistAttributeMetadata: 'GlobalOptionSet($select=Name)',
-  MultiSelectPicklistAttributeMetadata: 'GlobalOptionSet($select=Name)',
+  PicklistAttributeMetadata: 'OptionSet,GlobalOptionSet($select=Name)',
+  MultiSelectPicklistAttributeMetadata: 'OptionSet,GlobalOptionSet($select=Name)',
 };
 
 const lookup = (names: Record<string, string>, v: Value): string | undefined =>
@@ -106,6 +124,16 @@ export function labelsOf(label: Value): Dict {
   if (!isDict(label)) return out;
   for (const l of elements(get(label, 'LocalizedLabels'))) {
     if (get(l, 'Label') !== null && get(l, 'LanguageCode') !== null) setItem(out, get(l, 'LanguageCode'), get(l, 'Label'));
+  }
+  return out;
+}
+
+/** Labels and colors of a list of options, by value. */
+export function optionsOf(options: Value): { options: Dict; colors: Dict } {
+  const out = { options: new Map() as Dict, colors: new Map() as Dict };
+  for (const o of elements(options)) {
+    setItem(out.options, item(o, 'Value'), labelsOf(get(o, 'Label')));
+    setItem(out.colors, item(o, 'Value'), orElse(get(o, 'Color'), null));
   }
   return out;
 }
@@ -144,6 +172,9 @@ export function normaliseColumn(attribute: Value, typedRow: Value | undefined): 
   } else {
     type = lookup(TYPE_FROM_API, typeName) ?? (typeName.replaceAll('Type', '').toLowerCase() || 'unknown');
   }
+  // A number shown as a duration, a time zone… is another type for the user.
+  const shown = get(t, 'Format');
+  if (type === 'integer' && truthy(shown) && shown !== 'None') type = `integer:${lower(shown)}`;
   col.set('type', type);
   if (type === 'multiline') col.set('max_length', get(t, 'MaxLength'));
   if (NUMERIC_TYPES.includes(type)) {
@@ -162,16 +193,22 @@ export function normaliseColumn(attribute: Value, typedRow: Value | undefined): 
   }
   if (CHOICE_TYPES.includes(type)) {
     const name = nested(t, 'GlobalOptionSet', 'Name');
-    col.set('choice', truthy(name) ? lower(name) : null);
+    col.set('choice', truthy(name) ? lower(name) : LOCAL_CHOICE);
+    if (!truthy(name)) {
+      const { options, colors } = optionsOf(nested(t, 'OptionSet', 'Options'));
+      col.set('options', options).set('colors', colors);
+    }
     if (type === 'choice') col.set('default', get(t, 'DefaultFormValue'));
   }
   if (type === 'lookup') {
     const targets = elements(get(t, 'Targets')).map(str);
-    col.set('target', targets.length === 1 ? lower(targets[0]) : sortText(targets).join(','));
+    col.set('target', sortText(targets.map(lower)).join(','));
   }
   if (type === 'file' || type === 'image') col.set('max_size_kb', get(t, 'MaxSizeInKB'));
   if (type === 'image') col.set('primary_image', truthy(get(t, 'IsPrimaryImage')));
-  if (equal(get(attribute, 'SourceType'), SOURCE_FORMULA)) {
+  const source = get(attribute, 'SourceType');
+  if (equal(source, 1) || equal(source, 2)) col.set('type', `${SOURCE_NAMES[Number(source)] ?? ''} ${type}`);
+  if (equal(source, SOURCE_FORMULA)) {
     // Dataverse computes the value: no requirement level, the type is the result type.
     col.delete('required_level');
     col.delete('default');
@@ -188,10 +225,14 @@ export async function readServer(api: ServerApi, model: Model): Promise<ServerSt
   const state = emptyState();
 
   const components = await api.getAll(
-    `solutioncomponents?$select=objectid,componenttype&$filter=_solutionid_value eq ${solutionId} ` +
-      'and (componenttype eq 1 or componenttype eq 9)',
+    `solutioncomponents?$select=objectid,componenttype,rootcomponentbehavior&$filter=_solutionid_value eq ${solutionId} ` +
+      `and (${Object.values(COMPONENT).map((type) => `componenttype eq ${type}`).join(' or ')})`,
   );
-  for (const row of components) state.components.add(lower(item(row, 'objectid')));
+  for (const row of components) {
+    const id = lower(item(row, 'objectid'));
+    state.components.add(id);
+    if (equal(get(row, 'componenttype'), COMPONENT.table) && !truthy(get(row, 'rootcomponentbehavior'))) state.wholeTables?.add(id);
+  }
 
   // Global Choices
   const wanted = new Set([...model.choices.keys()].map(lower));
@@ -201,14 +242,12 @@ export async function readServer(api: ServerApi, model: Model): Promise<ServerSt
     if (!wanted.has(name) && !name.startsWith(scope)) continue;
     const id = str(item(row, 'MetadataId'));
     const full = await api.get(`GlobalOptionSetDefinitions(${id})`);
-    const options: Dict = new Map();
-    for (const o of elements(get(full, 'Options'))) setItem(options, item(o, 'Value'), labelsOf(get(o, 'Label')));
     state.choices.set(name, {
       metadataId: id,
       managed: truthy(get(row, 'IsManaged')),
       label: labelsOf(get(full, 'DisplayName')),
       description: labelsOf(get(full, 'Description')),
-      options,
+      ...optionsOf(get(full, 'Options')),
     });
   }
 
@@ -233,7 +272,7 @@ async function readTable(api: ServerApi, logical: string, model: Dict, prefix: s
   const base = `EntityDefinitions(LogicalName=${odataText(logical)})`;
   const e = await api.get(
     `${base}?$select=MetadataId,LogicalName,DisplayName,DisplayCollectionName,Description,OwnershipType,` +
-      'IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute,IsManaged',
+      'IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute,PrimaryIdAttribute,IsManaged',
   );
   const ownership = get(e, 'OwnershipType');
   const table: ServerTable = {
@@ -250,6 +289,7 @@ async function readTable(api: ServerApi, logical: string, model: Dict, prefix: s
     keys: new Map(),
     managed: truthy(get(e, 'IsManaged')),
     managedColumns: new Set(),
+    outOfModel: [],
   };
   const attributes = await api.getAll(
     `${base}/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,` +
@@ -280,24 +320,27 @@ async function readTable(api: ServerApi, logical: string, model: Dict, prefix: s
     }
   }
 
+  const own = [table.primary, lower(orElse(get(e, 'PrimaryIdAttribute'), ''))];
   const relationships = await api.getAll(
     `${base}/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute,ReferencedEntity,CascadeConfiguration,MetadataId`,
   );
-  const byAttribute = new Map(relationships.map((r) => [lower(orElse(get(r, 'ReferencingAttribute'), '')), r]));
+  /** Relationships by column: a polymorphic lookup has one per target. */
+  const byAttribute = new Map<string, Value[]>();
+  for (const r of relationships) {
+    const name = lower(orElse(get(r, 'ReferencingAttribute'), ''));
+    byAttribute.set(name, [...byAttribute.get(name) ?? [], r]);
+  }
 
   for (const [name, attribute] of present) {
     if (modelColumns.has(name)) {
       const col = normaliseColumn(attribute, typedRows.get(name));
-      const relationship = byAttribute.get(name);
-      if (col.get('type') === 'lookup' && relationship !== undefined) {
-        col.set('cascade', cascadeFromApi(get(relationship, 'CascadeConfiguration')));
-        col.set('relationship', get(relationship, 'SchemaName'));
-      }
+      if (col.get('type') === 'lookup') setTargets(col, byAttribute.get(name) ?? []);
       table.columns.set(name, col);
       if (truthy(get(attribute, 'IsManaged'))) table.managedColumns?.add(name);
     } else if (
       truthy(get(attribute, 'IsCustomAttribute')) && !truthy(get(attribute, 'AttributeOf')) &&
-      name.startsWith(`${prefix}_`) && name !== table.primary
+      // The columns another product installed are not the project's.
+      (name.startsWith(`${prefix}_`) || !truthy(get(attribute, 'IsManaged'))) && !own.includes(name)
     ) {
       const type = str(orElse(typeNameOf(attribute), get(attribute, 'AttributeType')));
       const source = get(attribute, 'SourceType');
@@ -310,7 +353,36 @@ async function readTable(api: ServerApi, logical: string, model: Dict, prefix: s
     const name = lower(orElse(get(k, 'SchemaName'), get(k, 'LogicalName')));
     table.keys.set(name, sortText(elements(get(k, 'KeyAttributes')).map(lower)));
   }
+  table.statuses = present.has('statuscode') ? await readStatuses(api, base) : new Map<number, ServerStatus>();
+  for (const r of await api.getAll(`${base}/ManyToManyRelationships?$select=SchemaName,IsCustomRelationship,Entity1LogicalName,Entity2LogicalName`)) {
+    if (!truthy(get(r, 'IsCustomRelationship'))) continue;
+    const names = [get(r, 'Entity1LogicalName'), get(r, 'Entity2LogicalName')].map(str);
+    table.outOfModel?.push({ kind: 'relationship', name: str(get(r, 'SchemaName')), detail: `many-to-many ${names.join(' ↔ ')}` });
+  }
   return table;
+}
+
+/** The relationships behind a lookup, by target. */
+export function setTargets(col: Dict, relationships: readonly Value[]): void {
+  const [targets, names, ids]: Dict[] = [new Map(), new Map(), new Map()];
+  for (const r of relationships) {
+    const target = lower(orElse(get(r, 'ReferencedEntity'), ''));
+    targets?.set(target, cascadeFromApi(get(r, 'CascadeConfiguration')));
+    names?.set(target, get(r, 'SchemaName'));
+    ids?.set(target, get(r, 'MetadataId'));
+  }
+  col.set('targets', targets ?? null).set('relationships', names ?? null).set('relationship_ids', ids ?? null);
+}
+
+async function readStatuses(api: ServerApi, base: string): Promise<Map<number, ServerStatus>> {
+  const rows: readonly Value[] = await api.getAll(
+    `${base}/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet`,
+  );
+  const entry = (o: Value): [number, ServerStatus] => [Number(item(o, 'Value')), {
+    label: labelsOf(get(o, 'Label')), color: orElse(get(o, 'Color'), null), state: get(o, 'State'), managed: truthy(get(o, 'IsManaged')),
+  }];
+  const none: Dict = new Map();
+  return new Map(elements(nested(rows[0] ?? none, 'OptionSet', 'Options')).map(entry));
 }
 
 export async function provisionedLanguages(api: Pick<Api, 'get'>): Promise<Set<number>> {

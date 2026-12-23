@@ -40,7 +40,7 @@ export interface State {
   managed: boolean;
   hasSolution: boolean;
   languages: number[];
-  components: { objectid: string; componenttype: number }[];
+  components: { objectid: string; componenttype: number; rootcomponentbehavior?: number }[];
   choices: Row[];
   tables: Row[];
   /** Rows of the root business unit, with their `Privileges`. */
@@ -56,15 +56,30 @@ const TYPE_NAMES: Row = {
   DecimalAttributeMetadata: 'DecimalType', MoneyAttributeMetadata: 'MoneyType',
   BooleanAttributeMetadata: 'BooleanType', DateTimeAttributeMetadata: 'DateTimeType',
   PicklistAttributeMetadata: 'PicklistType', MultiSelectPicklistAttributeMetadata: 'MultiSelectPicklistType',
-  LookupAttributeMetadata: 'LookupType', FileAttributeMetadata: 'FileType', ImageAttributeMetadata: 'ImageType',
+  LookupAttributeMetadata: 'LookupType', ComplexLookupAttributeMetadata: 'LookupType', StatusAttributeMetadata: 'StatusType', FileAttributeMetadata: 'FileType', ImageAttributeMetadata: 'ImageType',
 };
 const PAGE = 7;
 /** Not a status: the connection is closed instead of answering. */
 const DROPPED = 0;
 const SOLUTION = 'mscrm.solutionuniquename';
 
+const label = (Label: string): Row => ({ LocalizedLabels: [{ Label, LanguageCode: 1033 }] });
+
+/** The status reasons Dataverse creates with a table. */
+const statusColumn = (MetadataId: string): Row => ({
+  LogicalName: 'statuscode', MetadataId, AttributeType: 'Status', AttributeTypeName: { Value: 'StatusType' }, IsCustomAttribute: false,
+  SourceType: null, DisplayName: { LocalizedLabels: [] },
+  OptionSet: { Options: [{ Value: 1, State: 0, Label: label('Active') }, { Value: 2, State: 1, Label: label('Inactive') }] },
+});
+
+/** A table of Dataverse. */
+const standardTable = (SchemaName: string, OwnershipType: string): Row => ({
+  SchemaName, LogicalName: SchemaName.toLowerCase(), OwnershipType, MetadataId: guidOf(SchemaName), IsManaged: true,
+  Attributes: [statusColumn(guidOf(`${SchemaName}.statuscode`))], Keys: [], Relationships: [],
+});
+
 const emptyState = (): State => ({
-  nextId: 1, managed: false, hasSolution: true, languages: [1033], components: [], choices: [], tables: [], roles: [], rows: initialRows(),
+  nextId: 1, managed: false, hasSolution: true, languages: [1033], components: [], choices: [], tables: [standardTable('Account', 'UserOwned')], roles: [], rows: initialRows(),
 });
 
 const BUSINESS_UNIT = 'bbbbbbbb-0000-0000-0000-000000000001';
@@ -86,14 +101,10 @@ const OTHER_PRIVILEGES: Row[] = [
   { Name: 'prvActOnBehalf', CanBeBasic: true, CanBeLocal: true, CanBeDeep: true, CanBeGlobal: true },
 ].map((p) => ({ CanBeBasic: false, CanBeLocal: false, CanBeDeep: false, ...p, PrivilegeId: guidOf(p.Name) }));
 
-/** The same environment with two tables of Dataverse that the roles use. */
+/** The same environment with another table of Dataverse that the roles use. */
 export function withStandardTables(state: State): State {
-  const standard = (SchemaName: string, OwnershipType: string): Row => ({
-    SchemaName, LogicalName: SchemaName.toLowerCase(), OwnershipType, MetadataId: guidOf(SchemaName), Attributes: [], Keys: [],
-    Relationships: [],
-  });
   const copy = structuredClone(state);
-  copy.tables.push(standard('Account', 'UserOwned'), standard('Currency', 'OrganizationOwned'));
+  copy.tables.push(standardTable('Currency', 'OrganizationOwned'));
   return copy;
 }
 
@@ -205,6 +216,17 @@ export class FakeDataverse {
     return { PrivilegeId, PrivilegeName: known.Name, Depth, BusinessUnitId: BUSINESS_UNIT };
   }
 
+  /** Options of a global Choice, or of the column of a local one. */
+  options(body: Row): Row[] {
+    if (body.OptionSetName) return this.choice(body.OptionSetName).Options;
+    return this.column(body.EntityLogicalName, body.AttributeLogicalName).OptionSet.Options;
+  }
+
+  /** Whether the solution holds a table with everything in it. */
+  private whole(table: Row): boolean {
+    return this.state.components.some((c) => c.objectid === table.MetadataId && c.rootcomponentbehavior === 0);
+  }
+
   addColumn(table: Row, body: Row): Row {
     const type = String(body['@odata.type'] ?? '').split('.').at(-1) ?? '';
     const row: Row = {
@@ -290,7 +312,7 @@ export class FakeDataverse {
     if (roleId) return one({ RolePrivileges: this.role(roleId).Privileges });
     const privilegesOf = (table: Row): Row => (/\$select=[^&]*\bPrivileges\b/.test(query) ? { Privileges: tablePrivileges(table) } : {});
     if (resource === 'GlobalOptionSetDefinitions') return many(state.choices);
-    if (resource === 'EntityDefinitions') return many(state.tables.map(({ Attributes: _a, Keys: _k, Relationships: _r, ...t }) => ({ ...t, ...privilegesOf(t) })));
+    if (resource === 'EntityDefinitions') return many(state.tables.filter((t) => !query.includes('IsCustomEntity eq true') || !t.IsManaged).map(({ Attributes: _a, Keys: _k, Relationships: _r, ManyToMany: _m, ...t }) => ({ ...t, ...privilegesOf(t) })));
     let m = /^GlobalOptionSetDefinitions\((?:Name='(.*)'|(.*))\)$/.exec(resource);
     if (m) return one(this.choice(m[1] ?? m[2] ?? ''));
     m = /^RelationshipDefinitions\(SchemaName='(.*)'\)/.exec(resource);
@@ -302,10 +324,14 @@ export class FakeDataverse {
     m = /^EntityDefinitions\(LogicalName='(.*?)'\)(?:\/(\w+)(?:\(LogicalName='(.*?)'\))?(?:\/Microsoft\.Dynamics\.CRM\.(\w+))?)?$/.exec(resource);
     if (!m) throw new Missing(resource);
     const [, name = '', part, column, type] = m;
-    const { Attributes, Keys, Relationships, ...table } = this.table(name);
+    const { Attributes, Keys, Relationships, ManyToMany, ...table } = this.table(name);
     if (!part) return one({ ...table, ...privilegesOf(table) });
     if (part === 'Keys') return many(Keys);
-    if (part === 'ManyToOneRelationships') return many(Relationships);
+    if (part === 'ManyToOneRelationships') {
+      const of = /ReferencingAttribute eq '(.*?)'/.exec(query)?.[1];
+      return many(Relationships.filter((r: Row) => !of || r.ReferencingAttribute === of));
+    }
+    if (part === 'ManyToManyRelationships') return many(ManyToMany ?? []);
     if (column) {
       // Options are a navigation property: only returned when they are expanded.
       const { OptionSet: _o, GlobalOptionSet: _g, ...row } = this.column(name, column);
@@ -323,7 +349,7 @@ export class FakeDataverse {
       return null;
     }
     const add = (type: number, row: Row): string => {
-      state.components.push({ objectid: row.MetadataId, componenttype: type });
+      state.components.push({ objectid: row.MetadataId, componenttype: type, ...(type === 1 ? { rootcomponentbehavior: 0 } : {}) });
       return row.MetadataId;
     };
     if (target === 'GlobalOptionSetDefinitions') {
@@ -341,6 +367,7 @@ export class FakeDataverse {
         LogicalName: 'createdon', MetadataId: this.id(), AttributeType: 'DateTime', AttributeTypeName: { Value: 'DateTimeType' },
         IsCustomAttribute: false, SourceType: null, DisplayName: { LocalizedLabels: [] },
       });
+      row.Attributes.push(statusColumn(this.id()));
       for (const a of Attributes) this.addColumn(row, a);
       state.tables.push(row);
       return add(1, row);
@@ -348,25 +375,51 @@ export class FakeDataverse {
     if (target === 'RelationshipDefinitions') {
       const table = this.table(body.ReferencingEntity);
       const { Lookup, ...rest } = body;
-      this.addColumn(table, { ...Lookup, Targets: [body.ReferencedEntity] });
+      this.table(body.ReferencedEntity);
+      const existing = table.Attributes.find((a: Row) => a.LogicalName === Lookup.SchemaName.toLowerCase());
+      if (existing) existing.Targets.push(body.ReferencedEntity);
+      else {
+        const column = this.addColumn(table, { ...Lookup, Targets: [body.ReferencedEntity] });
+        if (!this.whole(table)) add(2, column);
+      }
       const row = { ...rest, MetadataId: this.id(), ReferencingAttribute: Lookup.SchemaName.toLowerCase() };
       table.Relationships.push(row);
       return row.MetadataId;
     }
+    if (target === 'CreatePolymorphicLookupAttribute') {
+      const [first] = body.OneToManyRelationships;
+      const table = this.table(first.ReferencingEntity);
+      const column = this.addColumn(table, { ...body.Lookup, Targets: body.OneToManyRelationships.map((r: Row) => this.table(r.ReferencedEntity).LogicalName) });
+      if (!this.whole(table)) add(2, column);
+      for (const r of body.OneToManyRelationships) {
+        table.Relationships.push({ ...r, MetadataId: this.id(), ReferencingAttribute: column.LogicalName });
+      }
+      return null;
+    }
     if (target === 'AddSolutionComponent') {
       if (this.registrations.isInPackage(body.ComponentId)) throw new Refused('0x8004023b', 'the assembly is in a package');
-      state.components.push({ objectid: body.ComponentId, componenttype: body.ComponentType });
+      state.components.push({
+        objectid: body.ComponentId, componenttype: body.ComponentType,
+        ...(body.ComponentType === 1 ? { rootcomponentbehavior: body.DoNotIncludeSubcomponents ? 1 : 0 } : {}),
+      });
       return null;
     }
     if (target === 'InsertOptionValue') {
-      this.choice(body.OptionSetName).Options.push({ Value: body.Value, Label: body.Label });
+      this.options(body).push({ Value: body.Value, Label: body.Label, Color: body.Color });
+      return null;
+    }
+    if (target === 'InsertStatusValue') {
+      this.options(body).push({ Value: body.Value, Label: body.Label, Color: body.Color, State: body.StateCode });
       return null;
     }
     if (target === 'UpdateOptionValue') {
-      if (body.OptionSetName) update(this.choice(body.OptionSetName).Options.find((o: Row) => o.Value === body.Value), { Label: body.Label });
+      const changed = { Label: body.Label, ...(body.Color ? { Color: body.Color } : {}) };
+      const boolean = body.OptionSetName ? null : this.column(body.EntityLogicalName, body.AttributeLogicalName).OptionSet;
+      if (boolean?.TrueOption) update(body.Value ? boolean.TrueOption : boolean.FalseOption, changed);
       else {
-        const { OptionSet } = this.column(body.EntityLogicalName, body.AttributeLogicalName);
-        update(body.Value ? OptionSet.TrueOption : OptionSet.FalseOption, { Label: body.Label });
+        const option = this.options(body).find((o: Row) => o.Value === body.Value);
+        if (!option) throw new Missing(`option ${body.Value}`);
+        update(option, changed);
       }
       return null;
     }
@@ -393,7 +446,10 @@ export class FakeDataverse {
     const m = /^EntityDefinitions\(LogicalName='(.*?)'\)\/(Attributes|Keys)$/.exec(target);
     if (!m) throw new Missing(target);
     const table = this.table(m[1] ?? '');
-    if (m[2] === 'Attributes') return this.addColumn(table, body).MetadataId;
+    if (m[2] === 'Attributes') {
+      const column = this.addColumn(table, body);
+      return inSolution && !this.whole(table) ? add(2, column) : column.MetadataId;
+    }
     const row = { ...body, MetadataId: this.id(), LogicalName: body.SchemaName.toLowerCase() };
     table.Keys.push(row);
     return row.MetadataId;

@@ -11,11 +11,11 @@ import {
 } from '../core/python.ts';
 import type { Dict, Value } from '../core/python.ts';
 import { Report } from '../core/report.ts';
-import { CASCADE_ACTIONS, expandCascade, isParental } from './cascade.ts';
+import { CASCADE_ACTIONS, isParental } from './cascade.ts';
 import { formulaOrder, formulaRefs } from './formula.ts';
 import {
-  CHOICES_FILE, CHOICE_TYPES, EXT, META_FILE, NUMERIC_TYPES, STRING_TYPES, TABLES_DIR, baseText, effectiveType,
-  localized, modelLanguages, modelLcid, prefixes, tableFiles,
+  CHOICES_FILE, CHOICE_TYPES, CUSTOM_OPTION_MIN, EXT, META_FILE, NUMERIC_TYPES, STRING_TYPES, TABLES_DIR, baseText, effectiveType,
+  isExisting, localized, lookupTargets, modelLanguages, modelLcid, prefixes, tableFiles,
 } from './model.ts';
 
 const SCHEMAS = {
@@ -24,12 +24,11 @@ const SCHEMAS = {
   table: schemaOf(tableSchema),
 };
 
-const CUSTOM_CHOICE_MIN = 100000000;
 /** Formula columns (Power Fx, SourceType 3): the column type is the formula's result type. */
 const FORMULA_RESULT_TYPES = ['boolean', 'choice', 'date', 'datetime', 'decimal', 'integer', 'text'];
 const FORMULA_FORBIDDEN = [
   'primary', 'default', 'required', 'required_level', 'format', 'target', 'cascade', 'max_size_kb', 'primary_image',
-  'true_label', 'false_label',
+  'true_label', 'false_label', 'options',
 ];
 const APPLICABLE: [string, readonly string[]][] = [
   ['max_length', [...STRING_TYPES, 'multiline']],
@@ -46,9 +45,12 @@ const APPLICABLE: [string, readonly string[]][] = [
   ['max_size_kb', ['file', 'image']],
   ['default', ['boolean', 'choice']],
   ['choice', CHOICE_TYPES],
+  ['options', CHOICE_TYPES],
   ['target', ['lookup']],
   ['cascade', ['lookup']],
 ];
+/** Fields of the table itself, which an existing table doesn't let change. */
+const OWNED_TABLE_ONLY = ['label', 'label_plural', 'description', 'ownership', 'table_type', 'auditing'];
 const ON_DELETE_MIGRATION: Record<string, string> = {
   restrict: 'cascade: restrict', removelink: 'cascade: referential', cascade: 'cascade: {delete: all}',
 };
@@ -105,6 +107,25 @@ function checkModel(modelDir: string, report: Report): void {
     if (missing.length) report.warn(where, `missing translations: ${missing.join('; ')}`);
   };
 
+  /** Checks the values of a list of options, and gives them as keys. */
+  const checkOptions = (where: string, options: readonly Value[], builtIn = false): Set<string> => {
+    const values = new Set<string>();
+    const labels = new Set<string>();
+    for (const option of options) {
+      const v = get(option, 'value');
+      if (!isInt(v)) continue;
+      if (values.has(hashKey(v))) report.error(where, `duplicate option value ${str(v)}`);
+      values.add(hashKey(v));
+      if (!builtIn && numericCompare(v, CUSTOM_OPTION_MIN) < 0) {
+        report.warn(where, `option value ${str(v)} < ${CUSTOM_OPTION_MIN} — custom values start at ${CUSTOM_OPTION_MIN}`);
+      }
+      const label = baseText(get(option, 'label'), base);
+      if (labels.has(label.toLowerCase())) report.warn(where, `duplicate option label '${label}'`);
+      labels.add(label.toLowerCase());
+    }
+    return values;
+  };
+
   for (const name of listNames(modelDir, EXT)) {
     if (name !== META_FILE && name !== CHOICES_FILE) {
       report.warn(name, `unexpected file — only ${META_FILE}, ${CHOICES_FILE} and ${TABLES_DIR}/*${EXT} are read`);
@@ -138,21 +159,7 @@ function checkModel(modelDir: string, report: Report): void {
       if (!name.startsWith(`${prefix}_`)) {
         report.error(where, `global Choice must start with the publisher prefix '${prefix}_'`);
       }
-      const values = new Set<string>();
-      const labels = new Set<string>();
-      for (const option of options) {
-        const v = get(option, 'value');
-        if (!isInt(v)) continue;
-        if (values.has(hashKey(v))) report.error(where, `duplicate option value ${str(v)}`);
-        values.add(hashKey(v));
-        if (numericCompare(v, CUSTOM_CHOICE_MIN) < 0) {
-          report.warn(where, `option value ${str(v)} < ${CUSTOM_CHOICE_MIN} — custom values start at ${CUSTOM_CHOICE_MIN}`);
-        }
-        const label = baseText(get(option, 'label'), base);
-        if (labels.has(label.toLowerCase())) report.warn(where, `duplicate option label '${label}'`);
-        labels.add(label.toLowerCase());
-      }
-      choiceValues.set(name, values);
+      choiceValues.set(name, checkOptions(where, options));
     }
   }
 
@@ -175,8 +182,21 @@ function checkModel(modelDir: string, report: Report): void {
       report.error(where, `duplicate table '${str(key)}' (names are case-insensitive)`);
     }
     seenTables.add(lower(key));
-    if (key && !lower(key).startsWith(`${prefix}_`)) {
-      report.error(where, `table must start with the publisher prefix '${prefix}_'`);
+    const owned = !key || lower(key).startsWith(`${prefix}_`);
+    if (isExisting(data)) {
+      if (owned) report.error(where, `'existing: true' is for a table without the publisher prefix '${prefix}_'`);
+      for (const field of OWNED_TABLE_ONLY) {
+        if (has(data, field)) report.error(where, `'${field}' does not apply to an existing table — dvac never changes the table itself`);
+      }
+      if (!['columns', 'keys', 'status_reasons'].some((field) => truthy(get(data, field)))) {
+        report.error(where, 'an existing table needs at least one column, key or status reason to manage');
+      }
+    } else if (!owned) {
+      report.error(
+        where,
+        `table must start with the publisher prefix '${prefix}_' — to manage your own columns on a table of Dataverse or of ` +
+          "another publisher, add 'existing: true'",
+      );
     }
     loaded.push([where, data]);
   }
@@ -190,16 +210,31 @@ function checkModel(modelDir: string, report: Report): void {
       for (const f of ['label', 'description', 'true_label', 'false_label']) {
         checkLabel(where, `${str(name)}.${f}`, get(col, f), missing);
       }
+      for (const o of elements(get(col, 'options'))) {
+        checkLabel(where, `${str(name)} option ${str(get(o, 'value'))}`, get(o, 'label'), missing);
+      }
     }
+    const reasons = elements(get(table, 'status_reasons'));
+    for (const r of reasons) checkLabel(where, `status reason ${str(get(r, 'value'))}`, get(r, 'label'), missing);
     for (const k of keys) checkLabel(where, `${str(get(k, 'schema_name'))}.label`, get(k, 'label'), missing);
     reportMissing(where, missing);
+    checkOptions(`${where}:status_reasons`, reasons, true);
+    if (get(table, 'table_type') !== 'activity' && !isExisting(table)) {
+      for (const r of reasons) {
+        if (isInt(get(r, 'state')) && greater(get(r, 'state'), 1)) {
+          report.error(`${where}:status_reasons`, `state ${str(get(r, 'state'))} does not exist — this table is active (0) or inactive (1)`);
+        }
+      }
+    }
     const orgOwned = get(table, 'ownership') === 'org';
     if (orgOwned) {
       report.warn(where, 'ownership: org — requires explicit double confirmation from the user (irreversible)');
     }
 
     const primaries = columns.filter(([, col]) => truthy(get(col, 'primary')));
-    if (primaries.length !== 1) {
+    if (isExisting(table)) {
+      for (const [name] of primaries) report.error(`${where}:${str(name)}`, 'an existing table already has its primary column');
+    } else if (primaries.length !== 1) {
       report.error(where, `exactly one column must have 'primary: true' (found ${primaries.length})`);
     }
 
@@ -281,7 +316,14 @@ function checkModel(modelDir: string, report: Report): void {
       if (includes(CHOICE_TYPES, effective)) {
         const choice = get(col, 'choice');
         const ref = truthy(choice) ? lower(choice) : '';
-        const values = choiceValues.get(ref);
+        const local = has(col, 'options');
+        const values = local ? checkOptions(cw, elements(get(col, 'options'))) : choiceValues.get(ref);
+        if (local === has(col, 'choice') && type !== 'formula') {
+          report.error(cw, `a ${str(type)} column takes either 'choice' (a global Choice) or 'options' (a local one)`);
+        }
+        if (local && has(col, 'default') && !values?.has(hashKey(get(col, 'default')))) {
+          report.error(cw, `default ${str(get(col, 'default'))} is not one of its options`);
+        }
         if (ref && !values) report.error(cw, `'choice: ${str(choice)}' is not defined in ${CHOICES_FILE}`);
         else if (ref && has(col, 'default') && !values?.has(hashKey(get(col, 'default')))) {
           report.error(cw, `default ${str(get(col, 'default'))} is not an option of ${str(choice)}`);
@@ -293,19 +335,26 @@ function checkModel(modelDir: string, report: Report): void {
         report.error(cw, `'on_delete' was replaced by 'cascade' — use '${hint ?? 'cascade: <preset or mapping>'}'`);
       }
       if (type === 'lookup') {
-        const cascade = truthy(get(col, 'cascade')) ? tryExpand(get(col, 'cascade')) : null;
-        if (cascade && isParental(cascade)) {
-          parentals.push(str(cname));
-          if (item(cascade, 'delete') === 'all') {
-            report.warn(cw, 'cascade delete wipes child rows — requires explicit confirmation from the user');
+        const target = get(col, 'target');
+        const listed = (Array.isArray(target) ? target : [target])
+          .map((t) => (isDict(t) ? get(t, 'table') : t)).filter((t): t is string => typeof t === 'string');
+        if (new Set(listed.map(lower)).size !== listed.length) report.error(cw, 'the same target is listed twice');
+        for (const [name, cascade] of tryTargets(col)) {
+          const at = listed.length > 1 ? `${str(cname)} → ${name}` : str(cname);
+          if (isParental(cascade)) {
+            parentals.push(at);
+            if (item(cascade, 'delete') === 'all') {
+              report.warn(cw, 'cascade delete wipes child rows — requires explicit confirmation from the user');
+            }
+          }
+          if (orgOwned && CASCADE_ACTIONS.some((a) => ['active', 'userowned'].includes(str(item(cascade, a))))) {
+            report.warn(cw, 'cascade active/userowned depends on child row ownership — no effect on an org-owned table');
           }
         }
-        if (cascade && orgOwned && CASCADE_ACTIONS.some((a) => ['active', 'userowned'].includes(str(item(cascade, a))))) {
-          report.warn(cw, 'cascade active/userowned depends on child row ownership — no effect on an org-owned table');
-        }
-        const target = truthy(get(col, 'target')) ? lower(get(col, 'target')) : '';
-        if (target.startsWith(`${prefix}_`) && !seenTables.has(target)) {
-          report.error(cw, `'target: ${str(get(col, 'target'))}' is not a table of the model`);
+        for (const name of listed) {
+          if (lower(name).startsWith(`${prefix}_`) && !seenTables.has(lower(name))) {
+            report.error(cw, `'target: ${name}' is not a table of the model`);
+          }
         }
       }
     }
@@ -343,11 +392,12 @@ const includes = (names: readonly string[], v: Value): boolean => {
   return typeof v === 'string' && names.includes(v);
 };
 
-function tryExpand(spec: Value): Dict | null {
+function tryTargets(col: Value): Map<string, Dict> {
   try {
-    return expandCascade(spec);
+    return lookupTargets(col);
   } catch (error) {
-    if (isPyError(error, 'KeyError', 'TypeError', 'ValueError')) return null; // structural validation reports it
+    // Structural validation reports it.
+    if (isPyError(error, 'AttributeError', 'KeyError', 'TypeError', 'ValueError')) return new Map();
     throw error;
   }
 }

@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { isFile, listFiles } from '../core/files.ts';
 import { loadYamlFile } from '../core/model.ts';
 import {
-  PyError, elements, entries, equal, get, has, isDict, item, lower, setItem, str, toInt, truthy,
+  PyError, elements, entries, equal, get, has, isDict, item, lower, setItem, sortText, str, toInt, truthy,
 } from '../core/python.ts';
 import type { Dict, Value } from '../core/python.ts';
 import { expandCascade } from './cascade.ts';
@@ -103,6 +103,14 @@ export function labelChange(have: Value | undefined, want: Value | undefined, ba
   return [new Map([...diff.keys()].map((l) => [l, get(before, l)])), diff];
 }
 
+/** What `choice` holds, once normalised, for a Choice that belongs to its column alone. */
+export const LOCAL_CHOICE = '(local)';
+/** Custom option values start here; Dataverse creates the ones below. */
+export const CUSTOM_OPTION_MIN = 100000000;
+
+/** The table belongs to Dataverse or to another publisher: only what its file declares is managed. */
+export const isExisting = (table: Value | undefined): boolean => truthy(get(table, 'existing'));
+
 /** Every mapping of a model that holds localizable fields. */
 function* labelled(choices: Dict, tables: readonly Dict[]): Generator<Value> {
   for (const spec of choices.values()) {
@@ -111,7 +119,12 @@ function* labelled(choices: Dict, tables: readonly Dict[]): Generator<Value> {
   }
   for (const t of tables) {
     yield t;
-    for (const [, col] of entries(get(t, 'columns'))) if (truthy(col)) yield col;
+    for (const [, col] of entries(get(t, 'columns'))) {
+      if (!truthy(col)) continue;
+      yield col;
+      yield* elements(get(col, 'options'));
+    }
+    yield* elements(get(t, 'status_reasons'));
     yield* elements(get(t, 'keys'));
   }
 }
@@ -156,6 +169,19 @@ const COLUMN_FIELDS = [
   'default', 'max_size_kb', 'true_label', 'false_label', 'primary_image',
 ];
 
+/** Cascade by target table (lowercase) of a lookup, in the order of the model. */
+export function lookupTargets(col: Value): Map<string, Dict> {
+  const target = item(col, 'target');
+  const list = Array.isArray(target) ? target : [target];
+  return new Map(list.map((t) => (isDict(t)
+    ? [lower(item(t, 'table')), expandCascade(item(t, 'cascade'))]
+    : [lower(t), expandCascade(item(col, 'cascade'))])));
+}
+
+/** `statecode` of a status reason. */
+export const stateCode = (state: Value): Value => (state === 'active' ? 0 : state === 'inactive' ? 1 : state);
+export const stateName = (code: Value): Value => (code === 0 ? 'active' : code === 1 ? 'inactive' : code);
+
 /** Model column → the fields this tool manages for it. */
 export function desiredColumn(col: Value): Dict {
   const out: Dict = new Map();
@@ -176,10 +202,13 @@ export function desiredColumn(col: Value): Dict {
     copy(COLUMN_FIELDS);
   }
   if (type === 'datetime') copy(['behavior', 'display']);
-  if (isFormula ? type === 'choice' : CHOICE_TYPES.includes(str(type))) out.set('choice', lower(item(col, 'choice')));
+  if (isFormula ? type === 'choice' : CHOICE_TYPES.includes(str(type))) {
+    out.set('choice', has(col, 'options') ? LOCAL_CHOICE : lower(item(col, 'choice')));
+  }
   if (!isFormula && type === 'lookup') {
-    out.set('target', lower(item(col, 'target')));
-    out.set('cascade', expandCascade(item(col, 'cascade')));
+    const targets = lookupTargets(col);
+    out.set('target', sortText(targets.keys()).join(','));
+    out.set('targets', new Map(targets)); // cascade by target
   }
   return out;
 }

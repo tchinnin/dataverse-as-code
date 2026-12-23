@@ -246,7 +246,7 @@ try {
   const registered = await applySamples('plugins', schema);
   const noRows = { ...schema, data: sampleData() };
   const withRows = await applySamples('data', noRows);
-  if (withRows.data?.tables[1]?.rows.length !== 2 || schema.tables.length !== 2 || withRoles.roles.length !== 2 || registered.rows.pluginpackages?.length !== 1) throw new Error('the samples were not applied');
+  if (withRows.data?.tables[1]?.rows.length !== 2 || schema.tables.length !== 3 || withRoles.roles.length !== 2 || registered.rows.pluginpackages?.length !== 1) throw new Error('the samples were not applied');
   /** What a scenario starts from: the roles need the tables of the metadata samples. */
   const states: Record<DomainName, Record<'empty' | 'applied', State | null>> = {
     metadata: { empty: null, applied: schema }, security: { empty: withStandardTables(schema), applied: withRoles },

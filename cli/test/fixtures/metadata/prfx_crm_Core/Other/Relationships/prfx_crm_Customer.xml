@@ -14,4 +14,18 @@
     <CascadeRollupView>NoCascade</CascadeRollupView>
     <ReferencingAttributeName>prfx_CustomerId</ReferencingAttributeName>
   </EntityRelationship>
+  <EntityRelationship Name="prfx_crm_Order_SourceId_prfx_crm_customer">
+    <EntityRelationshipType>OneToMany</EntityRelationshipType>
+    <IsCustomizable>1</IsCustomizable>
+    <ReferencingEntityName>prfx_crm_Order</ReferencingEntityName>
+    <ReferencedEntityName>prfx_crm_Customer</ReferencedEntityName>
+    <CascadeAssign>NoCascade</CascadeAssign>
+    <CascadeDelete>RemoveLink</CascadeDelete>
+    <CascadeArchive>NoCascade</CascadeArchive>
+    <CascadeReparent>NoCascade</CascadeReparent>
+    <CascadeShare>NoCascade</CascadeShare>
+    <CascadeUnshare>NoCascade</CascadeUnshare>
+    <CascadeRollupView>NoCascade</CascadeRollupView>
+    <ReferencingAttributeName>prfx_SourceId</ReferencingAttributeName>
+  </EntityRelationship>
 </EntityRelationships>

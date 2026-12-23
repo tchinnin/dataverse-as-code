@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/tchinnin/dataverse-as-code/main/cli/schemas/metadata/table.schema.json
+key: Account
+existing: true                       # a table of Dataverse — only the columns below are managed, never the table
+
+columns:
+  prfx_LoyaltyTier:
+    label: Loyalty Tier
+    type: text
+    max_length: 50
+
+  prfx_ChannelCode:
+    label: Preferred Channel
+    type: choice
+    options:                         # local Choice — belongs to this column alone
+      - {value: 100000000, label: Email, color: "#1B8ED4"}
+      - {value: 100000001, label: Phone}

@@ -10,7 +10,7 @@ import { SolutionError, headerOf, splitNames } from '../../core/solution.ts';
 import type { Built, FileChange, SolutionOptions } from '../../core/solution.ts';
 import { dumpYaml } from '../../core/yaml/dump.ts';
 import { loadYaml } from '../../core/yaml/load.ts';
-import { CHOICES_FILE, EXT, LOCALE_LCID, META_FILE, TABLES_DIR, localizeModel, tableFiles } from '../model.ts';
+import { CHOICES_FILE, EXT, LOCALE_LCID, META_FILE, TABLES_DIR, isExisting, localizeModel, tableFiles } from '../model.ts';
 import { Builder } from './builder.ts';
 import { byName, mergeSolutions, readSolution } from './read.ts';
 import type { Solution } from './read.ts';
@@ -71,6 +71,13 @@ function newMeta(first: Solution): Dict {
   return meta;
 }
 
+export const NO_METADATA = 'the solution holds no metadata for it (forms or views only)';
+export const NOTHING_OWNED = 'table of Dataverse or of another publisher, without any column, key or status reason of yours';
+
+/** An existing table without anything the model could manage. */
+export const holdsNothing = (doc: Dict): boolean =>
+  isExisting(doc) && !['columns', 'keys', 'status_reasons'].some((field) => truthy(get(doc, field)));
+
 export function build(options: SolutionOptions, modelDir: string): Built {
   const solutions = options.solutions.map(readSolution);
   const metaFile = path.join(modelDir, META_FILE);
@@ -117,19 +124,18 @@ export function build(options: SolutionOptions, modelDir: string): Built {
   }
 
   // Tables.
-  const bare = new Set(solutions.flatMap((s) => s.noMetadata).filter((n) => !merged.tables.has(n)));
-  for (const [key] of byName(new Map([...bare].map((n) => [n, null])))) {
-    if (builder.owned(key) && isWanted(key)) {
-      builder.skipped.push([`table ${key}`, 'the solution holds no metadata for it (forms or views only)']);
+    for (const [key] of byName(new Map(merged.noMetadata.map((n) => [n, null])))) {
+    if (isWanted(key)) {
+      builder.skipped.push([`table ${key}`, NO_METADATA]);
     }
   }
   for (const [key, raw] of byName(merged.tables)) {
-    if (!builder.owned(key)) {
-      builder.skipped.push([`table ${key}`, 'not prefixed with the publisher prefix (standard table)']);
-      continue;
-    }
     if (!isWanted(key)) continue;
     const doc = builder.table(key, raw, merged, modelKeys);
+    if (holdsNothing(doc)) {
+      builder.skipped.push([`table ${key}`, NOTHING_OWNED]);
+      continue;
+    }
     const file = existingTables.get(key.toLowerCase())?.file ?? path.join(modelDir, TABLES_DIR, `${key}${EXT}`);
     changes.push(fileChange(file, doc, meta, 'table.schema.json', tableFiles(modelDir)));
   }
@@ -138,6 +144,9 @@ export function build(options: SolutionOptions, modelDir: string): Built {
     if (!inSolution.has(key) && isWanted(key)) {
       builder.kept.push([`table ${str(item(doc, 'key'))}`, 'not in the solution — file left as is']);
     }
+  }
+  for (const { table, where, what } of merged.outOfModel) {
+    if (table === null ? wanted === null : isWanted(table)) builder.skipped.push([where, what]);
   }
   return { changes, kept: builder.kept, skipped: builder.skipped };
 }
