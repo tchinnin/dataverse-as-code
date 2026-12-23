@@ -71,6 +71,7 @@ describe('dvac-metadata TestApiPerformance', () => {
     const state = await readServer(
       {
         url: 'https://a-dev.crm4.dynamics.com',
+        query: (path) => path,
         get: (path) => answer(path, null),
         getOrNull: (path) => answer(path, null),
         getAll: async (path) =>

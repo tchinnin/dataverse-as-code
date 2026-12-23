@@ -94,6 +94,17 @@ keys:
   - {schema_name: prfx_crm_wide_key, columns: [prfx_Number, prfx_Email]}
 `;
 
+const DELETES: [string, string] = ['locale: en', 'deletion: solution\nlocale: en'];
+
+/** Drops what the samples put between two lines, the second one kept. */
+function cut(w: World, file: string, from: string, to: string): void {
+  const text = fs.readFileSync(path.join(w.model, file), 'utf8');
+  const start = text.indexOf(from);
+  const end = to ? text.indexOf(to, start) : text.length;
+  if (start < 0 || end < 0) throw new Error(`${file} doesn't hold ${from} … ${to}`);
+  w.write(file, text.slice(0, start) + text.slice(end));
+}
+
 const FRENCH: [string, string] = ['locale: en', 'locale: en\nlanguages: [1033, 1036]'];
 
 const METADATA: readonly Scenario[] = [
@@ -203,6 +214,93 @@ keys:
       await w.run(PLAN);
       await w.run(APPLY);
       await w.run(`${PLAN} --detailed-exitcode`);
+    },
+  },
+  {
+    name: 'what the model no longer declares is deleted',
+    applied: true,
+    run: async (w) => {
+      const { server } = w;
+      cut(w, ORDER, '  prfx_CustomerId:', '  prfx_StatusCode:');
+      cut(w, ORDER, '  prfx_Amount:', '  prfx_OrderedOn:');
+      cut(w, ORDER, 'status_reasons:', '');
+      cut(w, ACCOUNT, '      - {value: 100000001', '');
+      cut(w, CHOICES, '  prfx_crm_choice_Industry:', '  prfx_crm_choice_OrderStatus:');
+      cut(w, CUSTOMER, '  prfx_IndustryCode:', '  prfx_Notes:');
+      cut(w, CUSTOMER, '  prfx_CustomerNumber:', '');
+      edit(w, CHOICES, [['      - {value: 100000003, label: Cancelled, color: "#E81123"}\n', '']]);
+      server.state.counts = { 'prfx_crm_orders.prfx_customerid': 12, 'prfx_crm_orders.prfx_amount': 0, prfx_crm_customers: 5000 };
+      await w.run(PLAN); // deletes nothing by default
+      w.edit(META, ...DELETES);
+      await w.planAndApply();
+      await w.run(PLAN);
+      // A table goes with the lookups to it.
+      fs.rmSync(path.join(w.model, CUSTOMER));
+      w.edit(ORDER, 'target: [Account, prfx_crm_Customer]', 'target: Account');
+      await w.planAndApply();
+    },
+  },
+  {
+    name: 'what a delete never touches, and what blocks it',
+    applied: true,
+    run: async (w) => {
+      const { server } = w;
+      const text = { '@odata.type': '#Microsoft.Dynamics.CRM.StringAttributeMetadata' };
+      const order = server.table('prfx_crm_order');
+      const account = server.table('account');
+      const used = server.addColumn(order, { ...text, SchemaName: 'prfx_Used' });
+      server.addColumn(order, { ...text, SchemaName: 'prfx_Free' });
+      server.addColumn(order, { ...text, SchemaName: 'prfx_Total', SourceType: 2 });
+      server.addColumn(order, { ...text, SchemaName: 'prfx_Area', FormatName: { Value: 'TextArea' } });
+      server.addColumn(order, { ...text, SchemaName: 'other_Column' });
+      server.addColumn(order, { ...text, SchemaName: 'prfx_Shipped', IsManaged: true });
+      server.addColumn(account, { ...text, SchemaName: 'prfx_Elsewhere' });
+      server.addColumn(account, { ...text, SchemaName: 'msdyn_Column', IsManaged: true });
+      order.Keys.push({ SchemaName: 'prfx_crm_order_free_key', KeyAttributes: ['prfx_free'], MetadataId: 'key-1' });
+      const table = (name: string, extra: object): void => {
+        const LogicalName = `prfx_crm_${name}`;
+        const primary = { ...structuredClone(order.Attributes.find((a: { LogicalName: string }) => a.LogicalName === 'prfx_ordernumber')), MetadataId: `${name}-primary` };
+        server.state.tables.push({
+          ...structuredClone(order), LogicalName, MetadataId: `table-${name}`, EntitySetName: `${LogicalName}s`, PrimaryIdAttribute: `${LogicalName}id`,
+          Attributes: [primary], Keys: [], Relationships: [], ...extra,
+        });
+      };
+      table('linked', { ManyToMany: [{ SchemaName: 'prfx_linked_order', IsCustomRelationship: true, Entity1LogicalName: 'prfx_crm_linked', Entity2LogicalName: 'prfx_crm_order' }] });
+      table('elsewhere', {});
+      table('linked_order', { IsIntersect: true });
+      table('gone', {});
+      for (const name of ['linked', 'gone']) server.state.components.push({ objectid: `table-${name}`, componenttype: 1, rootcomponentbehavior: 0 });
+      server.state.users = {
+        [used.MetadataId]: [
+          { type: 60, id: 'form-1', name: 'Order main form' }, { type: 29, id: 'flow-1' }, { type: 999, id: 'x' },
+          { type: 1, id: order.MetadataId, internal: true },
+        ],
+      };
+      server.state.counts = { 'prfx_crm_orders.prfx_free': 3, 'prfx_crm_orders.prfx_used': 1, prfx_crm_gones: 0 };
+      w.edit(META, ...DELETES);
+      await w.run(PLAN);
+      await w.run(APPLY);
+      server.state.users = {};
+      await w.run(PLAN);
+      server.state.counts = { ...server.state.counts, prfx_crm_gones: 1 };
+      await w.run(APPLY); // the table was empty when the plan was approved
+      await w.planAndApply();
+    },
+  },
+  {
+    name: 'a key with other columns, and an error in the middle of the deletes',
+    applied: true,
+    run: async (w) => {
+      w.edit(CUSTOMER, 'columns: [prfx_customernumber]', 'columns: [prfx_customernumber, prfx_contactemail]');
+      await w.run(PLAN);
+      w.edit(META, ...DELETES);
+      await w.planAndApply();
+      cut(w, CUSTOMER, '  prfx_Notes:', '  prfx_FoundedOn:');
+      cut(w, CUSTOMER, 'keys:', '');
+      await w.run(PLAN);
+      w.fail({ method: 'DELETE', path: '/Attributes(', times: 1, code: '0x8004f01f' });
+      await w.run(APPLY);
+      await w.planAndApply();
     },
   },
   {

@@ -29,6 +29,9 @@ export const LABEL_FIELDS = ['label', 'label_plural', 'description', 'true_label
 /** Kind of a computed column by SourceType. */
 export const SOURCE_NAMES: Record<number, string> = { 1: 'calculated', 2: 'rollup', 3: 'formula' };
 
+/** Types of the solution components dvac reads. */
+export const COMPONENT = { table: 1, column: 2, choice: 9, relationship: 10, key: 14 } as const;
+
 export interface Model {
   meta: Value;
   choices: Dict;

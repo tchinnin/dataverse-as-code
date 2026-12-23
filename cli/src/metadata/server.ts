@@ -7,12 +7,12 @@ import {
 import type { Dict, Value } from '../core/python.ts';
 import { cascadeFromApi } from './cascade.ts';
 import { normaliseFormula } from './formula.ts';
-import { CHOICE_TYPES, LOCAL_CHOICE, NUMERIC_TYPES, SOURCE_NAMES, prefixes, solutionName } from './model.ts';
+import { CHOICE_TYPES, COMPONENT, LOCAL_CHOICE, NUMERIC_TYPES, SOURCE_NAMES, STRING_TYPES, prefixes, solutionName } from './model.ts';
 import type { Model } from './model.ts';
+import { deletesFromSolution, readRemovals } from './removal.ts';
+import type { Removal } from './removal.ts';
 
 export const SOURCE_FORMULA = 3;
-/** Types of the solution components dvac reads. */
-export const COMPONENT = { table: 1, column: 2, choice: 9, relationship: 10, key: 14 } as const;
 
 export interface ServerChoice {
   metadataId?: string;
@@ -45,9 +45,23 @@ export interface ServerTable {
   primary: string;
   /** Columns the model declares, by logical name. */
   columns: Map<string, Dict>;
-  unmanagedColumns: { name: string; type: string }[];
+  unmanagedColumns: {
+    name: string;
+    type: string;
+    id?: string;
+    managed?: boolean;
+    /** Why the format can't describe it, when it can't. Only read when the model deletes. */
+    problem?: string | null;
+    relationships?: string[];
+  }[];
   /** Sorted key columns by lowercase key name. */
   keys: Map<string, string[]>;
+  keyInfo?: Map<string, { id: string; managed: boolean }>;
+  /** Id of `statuscode`. */
+  statusId?: string;
+  /** Entity set and primary id column. */
+  set?: string;
+  pk?: string;
   /** Status reasons by value; absent when the table has none. */
   statuses?: Map<number, ServerStatus>;
   /** What dvac never manages, to be reported: relationships between many rows. */
@@ -67,6 +81,10 @@ export interface ServerState {
   tables: Map<string, ServerTable>;
   scopeChoices: string[];
   scopeTables: string[];
+  /** Tables of the scope that the model doesn't declare. Only read when the model deletes. */
+  otherTables?: Map<string, ServerTable>;
+  /** What the model no longer declares, when it deletes (`deletion: solution`). */
+  removals?: Removal[];
 }
 
 export const emptyState = (): ServerState => ({
@@ -78,6 +96,8 @@ const TYPE_FROM_API: Record<string, string> = {
   PicklistType: 'choice', MultiSelectPicklistType: 'multichoice', LookupType: 'lookup', FileType: 'file',
   ImageType: 'image',
 };
+/** Types the format describes. */
+const DESCRIBED = [...STRING_TYPES, ...Object.values(TYPE_FROM_API), 'date', 'datetime', 'formula'];
 const STRING_FORMAT_FROM_API: Record<string, string> = { Text: 'text', Email: 'email', Url: 'url', Phone: 'phone' };
 const REQUIRED_FROM_API: Record<string, string> = {
   None: 'none', Recommended: 'recommended', ApplicationRequired: 'required', SystemRequired: 'system',
@@ -217,11 +237,12 @@ export function normaliseColumn(attribute: Value, typedRow: Value | undefined): 
   return col;
 }
 
-export type ServerApi = Pick<Api, 'url' | 'get' | 'getAll' | 'getOrNull'>;
+export type ServerApi = Pick<Api, 'url' | 'get' | 'getAll' | 'getOrNull' | 'query'>;
 
 export async function readServer(api: ServerApi, model: Model): Promise<ServerState> {
   const [prefix, scope] = prefixes(model.meta);
   const solutionId = await checkSolution(api, solutionName(model.meta));
+  const deletes = deletesFromSolution(model.meta);
   const state = emptyState();
 
   const components = await api.getAll(
@@ -252,8 +273,9 @@ export async function readServer(api: ServerApi, model: Model): Promise<ServerSt
   }
 
   // Tables
-  const custom = await api.getAll('EntityDefinitions?$select=LogicalName,MetadataId&$filter=IsCustomEntity eq true');
-  const existing = new Set(custom.map((row) => lower(item(row, 'LogicalName'))));
+  const custom = await api.getAll('EntityDefinitions?$select=LogicalName,MetadataId,IsIntersect&$filter=IsCustomEntity eq true');
+  // The table behind a many-to-many relationship is part of that relationship.
+  const existing = new Set(custom.filter((row) => !truthy(get(row, 'IsIntersect'))).map((row) => lower(item(row, 'LogicalName'))));
   state.scopeTables = sortText([...existing].filter((n) => n.startsWith(scope)));
   for (const table of model.tables) {
     const logical = lower(item(table, 'key'));
@@ -263,16 +285,24 @@ export async function readServer(api: ServerApi, model: Model): Promise<ServerSt
       existing.has(logical) ||
       (!logical.startsWith(`${prefix}_`) &&
         (await api.getOrNull(`EntityDefinitions(LogicalName=${odataText(logical)})?$select=MetadataId`)) !== null);
-    if (exists) state.tables.set(logical, await readTable(api, logical, table, prefix));
+    if (exists) state.tables.set(logical, await readTable(api, logical, table, prefix, deletes));
+  }
+  if (deletes) {
+    state.otherTables = new Map();
+    const declared = new Set(model.tables.map((t) => lower(item(t, 'key'))));
+    for (const name of state.scopeTables) {
+      if (!declared.has(name)) state.otherTables.set(name, await readTable(api, name, new Map(), prefix, deletes));
+    }
+    state.removals = await readRemovals(api, model, state);
   }
   return state;
 }
 
-async function readTable(api: ServerApi, logical: string, model: Dict, prefix: string): Promise<ServerTable> {
+async function readTable(api: ServerApi, logical: string, model: Dict, prefix: string, deletes: boolean): Promise<ServerTable> {
   const base = `EntityDefinitions(LogicalName=${odataText(logical)})`;
   const e = await api.get(
     `${base}?$select=MetadataId,LogicalName,DisplayName,DisplayCollectionName,Description,OwnershipType,` +
-      'IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute,PrimaryIdAttribute,IsManaged',
+      'IsActivity,TableType,IsAuditEnabled,PrimaryNameAttribute,PrimaryIdAttribute,EntitySetName,IsManaged',
   );
   const ownership = get(e, 'OwnershipType');
   const table: ServerTable = {
@@ -290,6 +320,9 @@ async function readTable(api: ServerApi, logical: string, model: Dict, prefix: s
     managed: truthy(get(e, 'IsManaged')),
     managedColumns: new Set(),
     outOfModel: [],
+    keyInfo: new Map(),
+    set: str(get(e, 'EntitySetName')),
+    pk: lower(orElse(get(e, 'PrimaryIdAttribute'), '')),
   };
   const attributes = await api.getAll(
     `${base}/Attributes?$select=LogicalName,MetadataId,AttributeType,AttributeTypeName,DisplayName,Description,` +
@@ -301,7 +334,12 @@ async function readTable(api: ServerApi, logical: string, model: Dict, prefix: s
   // One query per column type the model uses, instead of one per column.
   const needed = new Map<string, Set<string>>();
   const withFormula = new Set<string>();
-  for (const name of modelColumns) {
+  const own = [table.primary, table.pk];
+  /** Custom columns that the model doesn't declare. */
+  const others = [...present].filter(([name, a]) => !modelColumns.has(name) && truthy(get(a, 'IsCustomAttribute')) &&
+    // The columns another product installed are not the project's.
+    !truthy(get(a, 'AttributeOf')) && (name.startsWith(`${prefix}_`) || !truthy(get(a, 'IsManaged'))) && !own.includes(name));
+  for (const name of [...modelColumns, ...(deletes ? others.map(([n]) => n) : [])]) {
     const attribute = present.get(name);
     if (attribute === undefined) continue;
     const typed = str(orElse(typeNameOf(attribute), '')).replace(/Type$/, 'AttributeMetadata');
@@ -320,7 +358,6 @@ async function readTable(api: ServerApi, logical: string, model: Dict, prefix: s
     }
   }
 
-  const own = [table.primary, lower(orElse(get(e, 'PrimaryIdAttribute'), ''))];
   const relationships = await api.getAll(
     `${base}/ManyToOneRelationships?$select=SchemaName,ReferencingAttribute,ReferencedEntity,CascadeConfiguration,MetadataId`,
   );
@@ -337,20 +374,32 @@ async function readTable(api: ServerApi, logical: string, model: Dict, prefix: s
       if (col.get('type') === 'lookup') setTargets(col, byAttribute.get(name) ?? []);
       table.columns.set(name, col);
       if (truthy(get(attribute, 'IsManaged'))) table.managedColumns?.add(name);
-    } else if (
-      truthy(get(attribute, 'IsCustomAttribute')) && !truthy(get(attribute, 'AttributeOf')) &&
-      // The columns another product installed are not the project's.
-      (name.startsWith(`${prefix}_`) || !truthy(get(attribute, 'IsManaged'))) && !own.includes(name)
-    ) {
-      const type = str(orElse(typeNameOf(attribute), get(attribute, 'AttributeType')));
-      const source = get(attribute, 'SourceType');
-      const computed = typeof source === 'number' ? SOURCE_NAMES[source] : undefined;
-      table.unmanagedColumns.push({ name, type: computed ? `${computed} ${type}` : type });
     }
   }
 
-  for (const k of await api.getAll(`${base}/Keys?$select=SchemaName,LogicalName,KeyAttributes,MetadataId`)) {
+  for (const [name, attribute] of others) {
+    const type = str(orElse(typeNameOf(attribute), get(attribute, 'AttributeType')));
+    const source = get(attribute, 'SourceType');
+    const computed = typeof source === 'number' ? SOURCE_NAMES[source] : undefined;
+    const shown = { name, type: computed ? `${computed} ${type}` : type };
+    if (!deletes) {
+      table.unmanagedColumns.push(shown);
+      continue;
+    }
+    const described = str(normaliseColumn(attribute, typedRows.get(name)).get('type'));
+    const relationships = (byAttribute.get(name) ?? []).map((r) => str(item(r, 'MetadataId')));
+    const known = DESCRIBED.includes(described);
+    table.unmanagedColumns.push({
+      name, type: known ? described : shown.type, id: str(item(attribute, 'MetadataId')), managed: truthy(get(attribute, 'IsManaged')), relationships,
+      problem: !name.startsWith(`${prefix}_`) ? 'without the publisher prefix' : known ? null : `dvac can't describe a ${described} column`,
+    });
+  }
+  const statusId = get(present.get('statuscode') ?? new Map<Value, Value>(), 'MetadataId');
+  if (typeof statusId === 'string') table.statusId = statusId;
+
+  for (const k of await api.getAll(`${base}/Keys?$select=SchemaName,LogicalName,KeyAttributes,MetadataId,IsManaged`)) {
     const name = lower(orElse(get(k, 'SchemaName'), get(k, 'LogicalName')));
+    table.keyInfo?.set(name, { id: str(get(k, 'MetadataId')), managed: truthy(get(k, 'IsManaged')) });
     table.keys.set(name, sortText(elements(get(k, 'KeyAttributes')).map(lower)));
   }
   table.statuses = present.has('statuscode') ? await readStatuses(api, base) : new Map<number, ServerStatus>();

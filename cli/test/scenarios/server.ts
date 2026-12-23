@@ -47,6 +47,10 @@ export interface State {
   roles: Row[];
   /** Rows of the plug-in tables, by entity set. */
   rows: Record<string, Row[]>;
+  /** What uses a component, by its id: forms, views… */
+  users?: Record<string, { type: number; id: string; name?: string; internal?: boolean }[]>;
+  /** Rows of a table, or that hold a value, by `<entity set>` or `<entity set>.<column>`. */
+  counts?: Record<string, number>;
   /** The tables whose rows are managed, for the data domain. */
   data?: DataState;
 }
@@ -74,7 +78,8 @@ const statusColumn = (MetadataId: string): Row => ({
 
 /** A table of Dataverse. */
 const standardTable = (SchemaName: string, OwnershipType: string): Row => ({
-  SchemaName, LogicalName: SchemaName.toLowerCase(), OwnershipType, MetadataId: guidOf(SchemaName), IsManaged: true,
+  SchemaName, LogicalName: SchemaName.toLowerCase(), EntitySetName: `${SchemaName.toLowerCase()}s`,
+  PrimaryIdAttribute: `${SchemaName.toLowerCase()}id`, OwnershipType, MetadataId: guidOf(SchemaName), IsManaged: true,
   Attributes: [statusColumn(guidOf(`${SchemaName}.statuscode`))], Keys: [], Relationships: [],
 });
 
@@ -227,6 +232,56 @@ export class FakeDataverse {
     return this.state.components.some((c) => c.objectid === table.MetadataId && c.rootcomponentbehavior === 0);
   }
 
+  /** What prevents the delete of a component, as Dataverse computes it. */
+  private usersOf(id: string): Row[] {
+    const { tables, users } = this.state;
+    const row = (objectid: string, type: number, parent: string | null = null, internal = false): Row => ({
+      dependentcomponentobjectid: objectid, dependentcomponenttype: type, dependentcomponentparentid: parent, dependencytype: internal ? 1 : 2,
+    });
+    return [
+      ...(users?.[id] ?? []).map((u) => row(u.id, u.type, null, u.internal)),
+      ...tables.flatMap((t) => {
+        const column = t.Attributes.find((a: Row) => a.MetadataId === id);
+        const formulas = column ? t.Attributes.filter((a: Row) => a !== column && String(a.FormulaDefinition ?? '').includes(column.LogicalName)) : [];
+        const keys = column ? t.Keys.filter((k: Row) => k.KeyAttributes.includes(column.LogicalName)) : [];
+        const lookups = t.Relationships.filter((r: Row) => tables.find((x) => x.MetadataId === id)?.LogicalName === r.ReferencedEntity);
+        const choice = this.state.choices.find((c) => c.MetadataId === id);
+        const bound = choice ? t.Attributes.filter((a: Row) => a.GlobalOptionSet?.Name === choice.Name) : [];
+        return [
+          ...[...formulas, ...bound].map((a: Row) => row(a.MetadataId, 2, t.MetadataId)), ...keys.map((k: Row) => row(k.MetadataId, 14, t.MetadataId)),
+          ...lookups.map((r: Row) => row(r.MetadataId, 10, t.MetadataId)),
+        ];
+      }),
+    ];
+  }
+
+  /** Deletes a component, unless something uses it. */
+  private remove(target: string): void {
+    const { state } = this;
+    const id = /\(([^()]*)\)$/.exec(target)?.[1] ?? '';
+    const own = state.tables.find((t) => t.MetadataId === id);
+    const user = this.usersOf(id).find((u) => u.dependencytype !== 1 && u.dependentcomponentparentid !== own?.MetadataId);
+    if (user) throw new Refused('0x8004f01f', `The component ${id} cannot be deleted because it is referenced by ${user.dependentcomponentobjectid}`);
+    const drop = (list: Row[]): boolean => {
+      const at = list.findIndex((r) => r.MetadataId === id);
+      if (at >= 0) list.splice(at, 1);
+      return at >= 0;
+    };
+    const relation = state.tables.flatMap((t) => t.Relationships.map((r: Row) => ({ t, r }))).find(({ r }) => r.MetadataId === id);
+    if (relation) {
+      const { t, r } = relation;
+      drop(t.Relationships);
+      const column = t.Attributes.find((a: Row) => a.LogicalName === r.ReferencingAttribute);
+      column.Targets = column.Targets.filter((name: string) => name.toLowerCase() !== r.ReferencedEntity);
+      if (!column.Targets.length) t.Attributes.splice(t.Attributes.indexOf(column), 1);
+      return;
+    }
+    if (![state.tables, state.choices, ...state.tables.flatMap((t) => [t.Attributes, t.Keys])].some(drop)) throw new Missing(target);
+    for (const t of state.tables) {
+      t.Relationships = t.Relationships.filter((r: Row) => t.Attributes.some((a: Row) => a.LogicalName === r.ReferencingAttribute));
+    }
+  }
+
   addColumn(table: Row, body: Row): Row {
     const type = String(body['@odata.type'] ?? '').split('.').at(-1) ?? '';
     const row: Row = {
@@ -286,6 +341,20 @@ export class FakeDataverse {
       const found = 'one' in registered ? registered.one : registered.file;
       if (!found) throw new Missing(resource);
       return Buffer.isBuffer(found) ? found : one(found);
+    }
+    const asked = /^RetrieveDependenciesForDelete\(ObjectId=(.*),ComponentType=(\d+)\)$/.exec(resource);
+    if (asked) return one({ value: this.usersOf(asked[1] ?? '') });
+    const named = /^(systemforms|savedqueries|workflows)\((.*)\)$/.exec(resource);
+    if (named) {
+      const found = Object.values(state.users ?? {}).flat().find((u) => u.id === named[2]);
+      if (!found?.name) throw new Missing(resource);
+      return one({ name: found.name });
+    }
+    if (query.endsWith('&$count=true')) {
+      const column = /\$filter=_?(\w+?)(?:_value)? ne null/.exec(query)?.[1];
+      const count = state.counts?.[column ? `${resource}.${column}` : resource];
+      if (count === undefined) throw new Refused('0x80060888', `cannot filter ${resource}`);
+      return one({ '@odata.count': count, value: [] });
     }
     if (resource === 'WhoAmI') return one({ UserId: 'user-1', OrganizationId: 'org-1' });
     if (resource === 'RetrieveProvisionedLanguages()') return one({ RetrieveProvisionedLanguages: state.languages });
@@ -360,7 +429,8 @@ export class FakeDataverse {
     if (target === 'EntityDefinitions') {
       const { Attributes, ...rest } = body;
       const row: Row = {
-        TableType: 'Standard', ...rest, LogicalName: body.SchemaName.toLowerCase(), MetadataId: this.id(), Attributes: [], Keys: [],
+        TableType: 'Standard', ...rest, LogicalName: body.SchemaName.toLowerCase(), EntitySetName: `${body.SchemaName.toLowerCase()}s`,
+        PrimaryIdAttribute: `${body.SchemaName.toLowerCase()}id`, MetadataId: this.id(), Attributes: [], Keys: [],
         Relationships: [], PrimaryNameAttribute: Attributes[0].SchemaName.toLowerCase(),
       };
       row.Attributes.push({
@@ -423,6 +493,13 @@ export class FakeDataverse {
       }
       return null;
     }
+    if (target === 'DeleteOptionValue') {
+      const options = this.options(body);
+      const at = options.findIndex((o) => o.Value === body.Value);
+      if (at < 0) throw new Missing(`option ${body.Value}`);
+      options.splice(at, 1);
+      return null;
+    }
     if (target === 'PublishXml') return null;
     if (target === 'roles') {
       const { 'businessunitid@odata.bind': unit, ...row } = body;
@@ -457,11 +534,15 @@ export class FakeDataverse {
 
   private change(target: string, body: Row | null): null {
     if (this.registrations.change(target, body)) return null;
+    if (body === null) {
+      this.remove(target);
+      return null;
+    }
     const id = /\(([^()]*)\)$/.exec(target)?.[1];
     const { tables, choices, roles } = this.state;
     const all = [...choices, ...tables, ...tables.flatMap((t) => [...t.Attributes, ...t.Relationships])];
     const row = all.find((r) => r.MetadataId === id) ?? roles.find((r) => r.roleid === id);
-    if (!row || !body) throw new Missing(target);
+    if (!row) throw new Missing(target);
     update(row, body);
     return null;
   }

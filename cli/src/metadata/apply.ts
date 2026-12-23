@@ -11,11 +11,11 @@ import { cascadeApiKey, cascadeToApi, cascadeValueToApi } from './cascade.ts';
 import type { Action } from './diff.ts';
 import { normaliseFormula } from './formula.ts';
 import {
-  BOOL_LABELS, STRING_TYPES, desiredColumn, effectiveType, isExisting, localized, lookupTargets, modelLanguages, modelLcid,
+  BOOL_LABELS, COMPONENT, STRING_TYPES, desiredColumn, effectiveType, isExisting, localized, lookupTargets, modelLanguages, modelLcid,
   prefixes, requiredLevel, solutionName,
 } from './model.ts';
 import type { Model } from './model.ts';
-import { COMPONENT, SOURCE_FORMULA } from './server.ts';
+import { SOURCE_FORMULA } from './server.ts';
 
 /** Model type → Web API metadata type. */
 const ODATA_TYPE: Record<string, string> = {
@@ -84,6 +84,8 @@ export class Applier {
   private readonly prefix: string;
   readonly touchedTables = new Set<string>();
   readonly touchedChoices = new Set<string>();
+  /** Whether the changes made so far were published before the first delete. */
+  private publishedForDeletes = false;
   /** Ids of the Choices created in this run, by lowercase name. */
   private readonly createdChoices = new Map<string, string>();
 
@@ -578,9 +580,41 @@ export class Applier {
     return toDict(this.label(value));
   }
 
+  // -- deletes --------------------------------------------------------------
+  private async delete(a: Action): Promise<void> {
+    // A formula that no longer reads a column still uses it until it is published.
+    if (!this.publishedForDeletes && a.kind !== 'key') {
+      this.publishedForDeletes = true;
+      await this.publish();
+    }
+    const table = (a.table ?? '').toLowerCase();
+    if (a.kind === 'option' || a.kind === 'status') {
+      const { fields, touch } = this.optionOwner(a);
+      await this.call('DeleteOptionValue', { ...fields, Value: a.value, SolutionUniqueName: this.solution });
+      touch();
+      return;
+    }
+    if (!a.id) throw new OperationError(`${a.kind} ${a.name}: its id is not known`);
+    await this.api.request('DELETE', Applier.address(a, a.id, tablePath(table)));
+    if (a.kind === 'table') this.touchedTables.delete(a.name.toLowerCase());
+    else if (table) this.touchedTables.add(table);
+  }
+
+  private static address({ kind, relationship_id: relationship }: Action, id: string, table: string): string {
+    switch (kind) {
+      case 'table': return `EntityDefinitions(${id})`;
+      case 'choice': return `GlobalOptionSetDefinitions(${id})`;
+      case 'target': return `RelationshipDefinitions(${id})`;
+      case 'key': return `${table}/Keys(${id})`;
+      // The relationship of a lookup takes its column with it.
+      default: return relationship === undefined ? `${table}/Attributes(${id})` : `RelationshipDefinitions(${relationship})`;
+    }
+  }
+
   // -- entry points ---------------------------------------------------------
   async run(a: Action): Promise<void> {
     if (a.solution_component === COMPONENT.column) return this.addColumn(a);
+    if (a.op === 'delete') return this.delete(a);
     switch (`${a.op} ${a.kind}` as const) {
       case 'create choice': return this.createChoice(a);
       case 'update choice': return this.updateChoice(a);

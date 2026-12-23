@@ -26,7 +26,7 @@ interface State {
 export const tool = folderTool<Model, State, Action, Blocked, Unmanaged>({
   domain: 'metadata',
   debugVariable: 'DVAC_DEBUG',
-  planVersion: 3,
+  planVersion: 4,
   metaFile: META_FILE,
   files: (dir) => [path.join(dir, META_FILE), path.join(dir, CHOICES_FILE), ...tableFiles(dir)],
   validate: validateModel,
@@ -38,7 +38,7 @@ export const tool = folderTool<Model, State, Action, Blocked, Unmanaged>({
     const { actions, blocked, unmanaged } = diff(model, server);
     return { actions, blocked: [...blocked, ...languageBlocks(model, languages)], unmanaged };
   },
-  confirmations: doubleConfirmation,
+  confirmations: (actions, model, { server }) => doubleConfirmation(actions, model, server.removals),
   render: renderPlan,
   executor: (api, model) => {
     const applier = new Applier(api, model);

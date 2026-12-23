@@ -13,6 +13,8 @@ import {
   modelLcid, primaryColumn, stateCode, stateName, usedLanguages,
 } from './model.ts';
 import type { Model } from './model.ts';
+import { MAX_COUNT } from './removal.ts';
+import type { Removal } from './removal.ts';
 import type { ServerState, ServerStatus, ServerTable } from './server.ts';
 
 /** Phase order of the actions of a plan. */
@@ -21,12 +23,17 @@ export type Kind = (typeof PHASES)[number];
 /** What is part of another component: to create one changes that component. */
 const PART_OF: readonly Kind[] = ['option', 'status', 'target'];
 
+/** Order of the deletes, after every other action. The keys go first: they free their columns. */
+const DELETES: readonly Kind[] = ['target', 'option', 'status', 'column', 'table', 'choice'];
+const phaseOf = ({ op, kind }: Pick<Action, 'op' | 'kind'>): number =>
+  op !== 'delete' ? PHASES.indexOf(kind) : kind === 'key' ? -1 : PHASES.length + DELETES.indexOf(kind);
+
 /** `[on the server, in the model]` by field. */
 export type Changes = Record<string, [Json, Json]>;
 
 /** One step of a plan. The key order is the one of the plan file. */
 export type Action = {
-  op: 'create' | 'update';
+  op: 'create' | 'update' | 'delete';
   kind: Kind;
   name: string;
   table?: string;
@@ -44,12 +51,16 @@ export type Action = {
   relationship?: Value;
   changes?: Changes;
   type?: Value;
+  /** What a delete is about: its MetadataId. */
+  id?: string | null;
+  /** The relationship to delete, which takes its lookup with it. */
+  relationship_id?: string;
   /** The component exists but isn't in the solution: its component type. */
   solution_component?: number;
 };
 
 export type Blocked = { kind: string; name: string; field: string; server: Json; model: Json; reason: string };
-export type Unmanaged = { kind: string; name: string; detail?: string };
+export type Unmanaged = { kind: string; name: string; detail?: string; kept?: string };
 
 export type Diff = PlanDiff<Action, Blocked, Unmanaged>;
 
@@ -200,8 +211,9 @@ export function diff(model: Model, server: ServerState): Diff {
     });
   }
 
+  if (server.removals) remove(out, server.removals);
   // Stable: keeps the model order within a phase.
-  out.actions.sort((a, b) => PHASES.indexOf(a.kind) - PHASES.indexOf(b.kind));
+  out.actions.sort((a, b) => phaseOf(a) - phaseOf(b));
   return out;
 }
 
@@ -408,6 +420,40 @@ function diffTargets(out: Diff, table: string, name: string, want: Dict, column:
   return true;
 }
 
+/** Turns what is only on the server into deletes, unless it is kept or used. */
+function remove(out: Diff, removals: readonly Removal[]): void {
+  for (const r of removals) {
+    const name = `${r.table === undefined ? '' : `${r.table}.`}${r.name}`;
+    const reported = out.unmanaged.findIndex((u) => u.kind === r.kind && u.name === name && (r.kind !== 'target' || u.detail === r.detail));
+    if (r.kept !== null) {
+      const found = out.unmanaged[reported];
+      if (found) found.kept = r.kept;
+      continue;
+    }
+    if (reported >= 0) out.unmanaged.splice(reported, 1);
+    if (r.replaced) {
+      out.blocked = out.blocked.filter((b) => b.kind !== 'key' || b.name !== name);
+      out.actions.push({ op: 'create', kind: 'key', name: r.name, ...(r.table === undefined ? {} : { table: r.table }), detail: 'with its new columns' });
+    }
+    if (r.usedBy.length) {
+      out.blocked.push({
+        kind: r.kind, name: r.target === undefined ? name : `${name} → ${r.target}`, field: 'deletion', server: 'used', model: 'absent',
+        reason: `still used by ${r.usedBy.join(', ')} — dvac never changes these: remove the component from them first, or declare it again`,
+      });
+      continue;
+    }
+    const { table, column, choice, target, value, relationships } = r;
+    const [relationship] = relationships;
+    const lost = r.rows === undefined ? '' : r.rows === null ? 'rows not counted' : r.rows ? 'holds data' : 'empty';
+    out.actions.push({
+      op: 'delete', kind: r.kind, name: r.name,
+      ...Object.fromEntries(Object.entries({ table, column, choice, target, value }).filter(([, v]) => v !== undefined)),
+      detail: [r.target === undefined ? r.detail : '', lost].filter(Boolean).join(', '), id: r.id,
+      ...(relationships.length === 1 && relationship !== undefined ? { relationship_id: relationship } : {}),
+    });
+  }
+}
+
 function diffKeys(out: Diff, table: string, model: Dict, server: ServerTable): void {
   const declared = new Set<string>();
   for (const key of elements(get(model, 'keys'))) {
@@ -440,11 +486,32 @@ export function languageBlocks(model: Model, provisioned: ReadonlySet<number>): 
     }));
 }
 
-/** Changes the user must confirm twice: permanent ownership, cascade deletes. */
-export function doubleConfirmation(actions: readonly Action[], model: Model): string[] {
+const RELEASED = 'the rows that hold it keep a number without a label';
+
+/** What a delete loses. */
+function deletion(a: Action, removals: readonly Removal[]): string {
+  const name = `${a.table === undefined ? '' : `${a.table}.`}${a.name}${a.target === undefined ? '' : ` → ${a.target}`}`;
+  const rows = removals.find((r) => r.kind === a.kind && r.name === a.name && r.table === a.table && r.target === a.target)?.rows;
+  const counted = rows == null ? 'an unknown number of' : rows >= MAX_COUNT ? `${MAX_COUNT} or more` : String(rows);
+  switch (a.kind) {
+    case 'table': return `delete table ${name}, with ${counted} row(s), its forms and its views`;
+    case 'column': return `delete column ${name}${rows === undefined ? '' : `, with the value of ${counted} row(s)`}`;
+    case 'target': return `delete target ${name}: the rows that point to this table lose the link`;
+    case 'option': case 'status': return `delete ${a.kind === 'status' ? 'status reason' : 'option'} ${name}: ${RELEASED}`;
+    case 'key': return `delete key ${name}: nothing prevents duplicates any more, and what finds rows by this key fails`;
+    default: return `delete ${a.kind} ${name}`;
+  }
+}
+
+/** Changes the user must confirm twice: deletes, permanent ownership, cascade deletes. */
+export function doubleConfirmation(actions: readonly Action[], model: Model, removals: readonly Removal[] = []): string[] {
   const tables = new Map(model.tables.map((t) => [lower(item(t, 'key')), t]));
   const out: string[] = [];
   for (const a of actions) {
+    if (a.op === 'delete') {
+      out.push(deletion(a, removals));
+      continue;
+    }
     if (a.kind === 'table' && a.op === 'create' && get(tables.get(a.name.toLowerCase()), 'ownership') === 'org') {
       out.push(`create organization-owned table ${a.name} (ownership is permanent)`);
     }
