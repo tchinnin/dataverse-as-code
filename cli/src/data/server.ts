@@ -5,14 +5,14 @@ import { quote, odataText } from '../core/api.ts';
 import { ApiError } from '../core/errors.ts';
 import { compareText, elements, equal, get, isDict, item, lower, sortText, str, truthy } from '../core/python.ts';
 import type { Dict, Value } from '../core/python.ts';
-import { FILTER_ALL, keyToken, referenceId, references, sameColumns } from './model.ts';
+import { FILTER_ALL, keyToken, referenceId, referenceOf, references, sameColumns } from './model.ts';
 import type { Model, Reference, Row, TableSpec } from './model.ts';
 import { dateKey } from './values.ts';
 
 /** Rows looked up in one request. */
 const KEYS_PER_REQUEST = 20;
 export const LOOKUP_TYPES = ['LookupType', 'CustomerType', 'OwnerType'];
-const KEY_TYPES = ['StringType', 'IntegerType', 'BigIntType', 'PicklistType', 'DecimalType', 'DateTimeType'];
+const KEY_TYPES = ['StringType', 'IntegerType', 'BigIntType', 'PicklistType', 'DecimalType', 'DateTimeType', 'LookupType'];
 export const BYPASS_PRIVILEGE = 'prvBypassCustomBusinessLogic';
 const STEP_MESSAGES = ['Create', 'Update', 'Delete', 'SetState', 'SetStateDynamicEntity'];
 const STEP_STAGES = new Map([['10', 'pre-validation'], ['20', 'pre-operation'], ['40', 'post-operation']]);
@@ -136,7 +136,7 @@ function keyError(info: TableInfo, table: string, columns: readonly string[]): s
   for (const column of columns) {
     const type = typeOf(info, column);
     if (!KEY_TYPES.includes(type)) {
-      return `key column ${column} is a ${type} — key columns must be text, whole number, decimal, choice or date`;
+      return `key column ${column} is a ${type} — key columns must be text, whole number, decimal, choice, date or lookup`;
     }
   }
   const key = info.keys.find((k) => sameColumns(k.columns, columns));
@@ -178,9 +178,22 @@ export const typedToken = (info: TableInfo, values: Row, columns: readonly strin
     return [c, typeOf(info, c) === 'DateTimeType' ? dateKey(value) : value];
   })), columns);
 
+/** The values of a key once its references are found, null when one of them finds no row. */
+export function keyValues(values: Row, columns: readonly string[], found: ServerState['references']): Row | null {
+  const known: Row = new Map();
+  for (const column of columns) {
+    const value = values.get(column) ?? null;
+    const reference = referenceOf(value);
+    const target = reference ? found.get(referenceId(reference)) : { id: value };
+    if (!target || 'error' in target || (reference && target.id === null)) return null;
+    known.set(column, target.id);
+  }
+  return known;
+}
+
 function literal(value: Value, type: string): string {
   if (typeof value === 'boolean') return String(value);
-  return typeof value === 'string' && type !== 'DateTimeType' ? `'${value.replaceAll("'", "''")}'` : str(value);
+  return typeof value === 'string' && !isLookup(type) && type !== 'DateTimeType' ? `'${value.replaceAll("'", "''")}'` : str(value);
 }
 
 /** `col='a',col2=2`: the address of a row by alternate key. */
@@ -188,10 +201,12 @@ export const keyAddress = (info: TableInfo, values: Row): string =>
   [...values].map(([column, value]) => `${column}=${quote(literal(value, typeOf(info, column)), "'")}`).join(',');
 
 const equalities = (info: TableInfo, values: Iterable<[string, Value]>): string =>
-  Array.from(values, ([column, value]) => `${column} eq ${literal(value, typeOf(info, column))}`).join(' and ');
+  Array.from(values, ([column, value]) => `${fieldOf(info, column)} eq ${literal(value, typeOf(info, column))}`).join(' and ');
 
 /** The rows of the model that exist, and the rows inside delete_filter. */
-async function readRows(api: ServerApi, info: TableInfo, spec: TableSpec): Promise<Pick<TableState, 'rows' | 'filtered'>> {
+async function readRows(
+  api: ServerApi, info: TableInfo, spec: TableSpec, found: ServerState['references'],
+): Promise<Pick<TableState, 'rows' | 'filtered'>> {
   const state = info.columns.has('statecode') ? ['statecode'] : [];
   const read = async (columns: readonly string[], filter: string): Promise<Dict[]> => {
     const select = [info.pk, ...columns, ...state].join(',');
@@ -200,14 +215,15 @@ async function readRows(api: ServerApi, info: TableInfo, spec: TableSpec): Promi
   const managed = sortText(new Set([...spec.key, ...[...spec.rows.values()].flatMap((row) => [...row.keys()])]))
     .filter((c) => info.columns.has(c) && c !== info.pk).map((c) => fieldOf(info, c));
   const rows = new Map<string, Dict>();
-  const wanted = [...spec.rows.values()];
+  // A row whose key points to a row that doesn't exist can't exist either.
+  const wanted = [...spec.rows.values()].map((row) => keyValues(row, spec.key, found)).filter((row) => row !== null);
   for (let i = 0; i < wanted.length; i += KEYS_PER_REQUEST) {
     const filter = wanted.slice(i, i + KEYS_PER_REQUEST)
-      .map((row) => `(${equalities(info, spec.key.map((c) => [c, row.get(c) ?? null]))})`).join(' or ');
+      .map((row) => `(${equalities(info, row)})`).join(' or ');
     for (const row of await read(managed, filter)) rows.set(typedToken(info, serverKey(info, row, spec.key), spec.key), row);
   }
   if (spec.deletion === 'none') return { rows, filtered: null };
-  return { rows, filtered: await read(spec.key, spec.delete_filter === FILTER_ALL ? '' : spec.delete_filter ?? '') };
+  return { rows, filtered: await read(spec.key.map((c) => fieldOf(info, c)), spec.delete_filter === FILTER_ALL ? '' : spec.delete_filter ?? '') };
 }
 
 async function readStates(api: ServerApi, table: string): Promise<States | null> {
@@ -291,20 +307,53 @@ export async function hasBypassPrivilege(api: Pick<Api, 'get'>, userId: string):
   }
 }
 
-async function resolve(api: ServerApi, { table, by, values }: Reference, infos: ServerState['infos']): Promise<Resolved> {
-  const target = await readTable(api, table, infos);
+/** Why a lookup, or another column, can't take the value of a reference. */
+function nestedError(info: TableInfo, column: string, value: Value): string | null {
+  const reference = referenceOf(value);
+  const lookup = isLookup(typeOf(info, column));
+  if (!reference) return lookup ? `${column} of ${info.logical} is a lookup — it takes a reference {ref: <table>, key: {…}}` : null;
+  if (!lookup) return `${column} of ${info.logical} is a ${typeOf(info, column)} — it takes a plain value, not a reference`;
+  const targets = info.navigation.get(column);
+  return targets && !targets.has(reference.table) ? `${column} of ${info.logical} cannot reference ${reference.table}` : null;
+}
+
+/** Finds the row of a reference, once. The references inside its values are found first. */
+async function resolve(api: ServerApi, reference: Reference, server: ServerState): Promise<Resolved> {
+  const id = referenceId(reference);
+  const found = server.references.get(id) ?? await find(api, reference, server);
+  server.references.set(id, found);
+  return found;
+}
+
+async function find(api: ServerApi, { table, by, values: given }: Reference, server: ServerState): Promise<Resolved> {
+  const target = await readTable(api, table, server.infos);
   if (!target) return { error: `table ${table} not found in the environment` };
-  const columns = [...values.keys()];
+  const columns = [...given.keys()];
+  const missing = missingColumns(target, columns);
+  const error = by === 'key' ? keyError(target, table, columns) : missing.length ? notFound(missing, table) : null;
+  if (error) return { error };
+  const nested: Reference[] = [];
+  for (const [column, value] of given) {
+    const wrong = nestedError(target, column, value);
+    if (wrong !== null) return { error: wrong };
+    const reference = referenceOf(value);
+    if (!reference) continue;
+    nested.push(reference);
+    const found = await resolve(api, reference, server);
+    if ('error' in found) return found;
+  }
+  const values = keyValues(given, columns, server.references);
   if (by === 'key') {
-    const error = keyError(target, table, columns);
-    if (error) return { error };
+    if (!values) return { id: null };
+    if (nested.length) {
+      const [row] = await api.getAll(api.query(target.set, { select: target.pk, filter: equalities(target, values), top: '2' }));
+      return { id: row === undefined ? null : str(item(row, target.pk)) };
+    }
     const row = await api.getOrNull(`${target.set}(${keyAddress(target, values)})?$select=${target.pk}`);
     return { id: truthy(row) ? str(item(row, target.pk)) : null };
   }
-  const missing = missingColumns(target, columns);
-  if (missing.length) return { error: notFound(missing, table) };
-  const query = api.query(target.set, { select: target.pk, filter: equalities(target, values), top: '2' });
-  const [row, other] = await api.getAll(query, ANNOTATIONS);
+  const query = values && api.query(target.set, { select: target.pk, filter: equalities(target, values), top: '2' });
+  const [row, other] = query ? await api.getAll(query, ANNOTATIONS) : [];
   if (row === undefined || other !== undefined) {
     return { error: `match on ${table} found ${row === undefined ? 'no row' : 'several rows'} — it must find exactly one` };
   }
@@ -319,8 +368,14 @@ export async function readServer(api: ServerApi, model: Model, userId: string): 
     const info = await readTable(api, name, server.infos);
     table.error = tableError(info, spec);
     if (table.error !== null || !info) continue;
+    for (const row of spec.rows.values()) {
+      for (const column of spec.key) {
+        const reference = referenceOf(row.get(column) ?? null);
+        if (reference) await resolve(api, reference, server);
+      }
+    }
     try {
-      Object.assign(table, await readRows(api, info, spec));
+      Object.assign(table, await readRows(api, info, spec, server.references));
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 400) throw error;
       table.error = `Dataverse rejected the query (check delete_filter and column names): ${error.detail}`;
@@ -329,10 +384,7 @@ export async function readServer(api: ServerApi, model: Model, userId: string): 
     if (spec.deletion === 'deactivate') table.states = await readStates(api, name);
     if (spec.deletion === 'delete') table.cascade = await deleteCascades(api, name);
     if (spec.bypass.length) table.bypass = await bypassedLogic(api, name, spec.bypass);
-    for (const [, reference] of references(spec)) {
-      const id = referenceId(reference);
-      if (!server.references.has(id)) server.references.set(id, await resolve(api, reference, server.infos));
-    }
+    for (const [, reference] of references(spec)) await resolve(api, reference, server);
   }
   if ([...model.tables.values()].some(skipsCustomLogic)) server.privilege = await hasBypassPrivilege(api, userId);
   return server;

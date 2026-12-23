@@ -13,9 +13,10 @@ import { dvac, excludes, includes, json } from '../support.ts';
 import { SAMPLES } from './support.ts';
 
 const TABLE = { table: 'prfx_parameter', set: 'prfx_parameters' };
-const REGION_LINK = { prfx_RegionId: "/prfx_regions(prfx_code='EU')" };
-const creates = (codes: string, links: Record<string, string> = {}): CreateRow[] =>
+const REGION_LINK = { prfx_RegionId: { set: 'prfx_regions', row: 'prfx_region[EU]' } };
+const creates = (codes: string, links: CreateRow['links'] = {}): CreateRow[] =>
   Array.from(codes, (c) => ({ op: 'create', ...TABLE, row: c, body: { prfx_code: c }, links, display: {} }));
+const REGION: CreateRow = { op: 'create', table: 'prfx_region', set: 'prfx_regions', row: 'EU', body: { prfx_code: 'EU' }, links: {}, display: {} };
 const updates = (codes: string, unset: string[] = [], empty = ''): UpdateRow[] =>
   Array.from(codes, (c) => ({
     op: 'update', ...TABLE, row: c, id: `g${c}`, body: empty.includes(c) ? {} : { prfx_value: c }, links: {}, changes: {}, unset,
@@ -82,23 +83,36 @@ const BYPASSED = { 'MSCRM.BypassBusinessLogicExecution': 'CustomSync' };
 describe('dvac-data TestApplier', () => {
   test('test_creates_then_links_then_removals_with_bypass_headers', async () => {
     const api = new BulkApi();
-    await applyAll(api, [...creates('A', REGION_LINK), ...deletes('X')], undefined, [SYNC]);
+    await applyAll(api, [REGION, ...creates('A', REGION_LINK), ...deletes('X')], undefined, [SYNC]);
     assert.deepEqual(api.calls, [
-      ['POST', 'prfx_parameters', { prfx_code: 'A' }],
-      ['PATCH', 'prfx_parameters(id1)', { 'prfx_RegionId@odata.bind': "/prfx_regions(prfx_code='EU')" }],
+      ['POST', 'prfx_regions', { prfx_code: 'EU' }], ['POST', 'prfx_parameters', { prfx_code: 'A' }],
+      ['PATCH', 'prfx_parameters(id2)', { 'prfx_RegionId@odata.bind': '/prfx_regions(id1)' }],
       ['DELETE', 'prfx_regions(rX)', null],
     ]);
-    assert.deepEqual(api.headers, [{ headers: BYPASSED }, { headers: { ...BYPASSED, 'If-Match': '*' } }, { headers: {} }]);
+    assert.deepEqual(api.headers, [{ headers: {} }, { headers: BYPASSED }, { headers: { ...BYPASSED, 'If-Match': '*' } }, { headers: {} }]);
   });
 });
 
 describe('dvac-data TestBulkApply', () => {
   test('test_creates_go_in_one_create_multiple_then_links_in_one_update_multiple', async () => {
     const api = new BulkApi();
-    const { done, requests } = await applyAll(api, creates('ABC', REGION_LINK));
-    assert.deepEqual(api.short, [['POST', 'CreateMultiple', ['A', 'B', 'C']], ['POST', 'UpdateMultiple', ['id1', 'id2', 'id3']]]);
-    assert.equal(requests, 2);
-    assert.deepEqual(done, ['create A', 'create B', 'create C', 'link A', 'link B', 'link C']);
+    const { done, requests } = await applyAll(api, [REGION, ...creates('ABC', REGION_LINK)]);
+    assert.deepEqual(api.short, [
+      ['POST', 'prfx_regions', { prfx_code: 'EU' }], ['POST', 'CreateMultiple', ['A', 'B', 'C']],
+      ['POST', 'UpdateMultiple', ['id2', 'id3', 'id4']],
+    ]);
+    assert.equal(requests, 3);
+    assert.deepEqual(done, ['create EU', 'create A', 'create B', 'create C', 'link A', 'link B', 'link C']);
+  });
+
+  test('the links of a key are sent with the row, never after', async () => {
+    const api = new BulkApi();
+    const rows = creates('AB').map((a): CreateRow => ({ ...a, key_links: REGION_LINK }));
+    await applyAll(api, [REGION, ...rows]);
+    const bind = { 'prfx_RegionId@odata.bind': '/prfx_regions(id1)' };
+    assert.deepEqual((api.calls[1]?.[2] as { Targets: object[] }).Targets.map((r) => bind['prfx_RegionId@odata.bind'] === (r as typeof bind)['prfx_RegionId@odata.bind']), [true, true]);
+    assert.equal(api.calls.length, 2);
+    await assert.rejects(applyAll(new BulkApi(), rows.slice(0, 1)), RowFailure);
   });
 
   test('test_targets_carry_the_odata_type_and_the_primary_key', async () => {

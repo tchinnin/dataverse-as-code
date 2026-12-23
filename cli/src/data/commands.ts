@@ -29,7 +29,7 @@ import { validatePath, validateRoot } from './validate.ts';
 
 const DOMAIN = 'data';
 const PLAN_FOLDER = `${PLAN_ROOT}/data`;
-const PLAN_VERSION = 2;
+const PLAN_VERSION = 3;
 
 const open = connect({ domain: DOMAIN, debugVariable: 'DVAC_DEBUG' });
 

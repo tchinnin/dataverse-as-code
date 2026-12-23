@@ -173,7 +173,7 @@
    ],
    ".dvac/data/dev/plan.json": [
     "{",
-    "  \"plan_version\": 2,",
+    "  \"plan_version\": 3,",
     "  \"created\": \"\",",
     "  \"stage\": \"dev\",",
     "  \"env_url\": \"<url>\",",
@@ -1158,7 +1158,7 @@
   "files": {
    ".dvac/data/dev/plan.json": [
     "{",
-    "  \"plan_version\": 2,",
+    "  \"plan_version\": 3,",
     "  \"created\": \"\",",
     "  \"stage\": \"dev\",",
     "  \"env_url\": \"<url>\",",
@@ -2210,7 +2210,7 @@
   "files": {
    ".dvac/data/dev/plan.json": [
     "{",
-    "  \"plan_version\": 2,",
+    "  \"plan_version\": 3,",
     "  \"created\": \"\",",
     "  \"stage\": \"dev\",",
     "  \"env_url\": \"<url>\",",

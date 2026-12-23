@@ -59,7 +59,7 @@
    ],
    ".dvac/data/prod/plan.json": [
     "{",
-    "  \"plan_version\": 2,",
+    "  \"plan_version\": 3,",
     "  \"created\": \"\",",
     "  \"stage\": \"prod\",",
     "  \"env_url\": \"<url>\",",
@@ -373,7 +373,7 @@
   "files": {
    ".dvac/data/prod/plan.json": [
     "{",
-    "  \"plan_version\": 2,",
+    "  \"plan_version\": 3,",
     "  \"created\": \"\",",
     "  \"stage\": \"prod\",",
     "  \"env_url\": \"<url>\",",

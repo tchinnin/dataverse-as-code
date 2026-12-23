@@ -79,7 +79,7 @@ describe('dvac-data TestDiff', () => {
     assert.deepEqual(actions.map((a) => a.table), ['prfx_region', 'prfx_parameter']);
     const [, a] = actions;
     assert.ok(a?.op === 'create');
-    assert.deepEqual(a.links, { prfx_RegionId: "/prfx_regions(prfx_code='EU')" });
+    assert.deepEqual(a.links, { prfx_RegionId: { set: 'prfx_regions', row: 'prfx_region[prfx_code="EU"]' } });
     includes(a.display.prfx_regionid ?? '', 'created by this plan');
   });
 
