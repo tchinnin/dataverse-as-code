@@ -26,6 +26,7 @@ Needs Node.js 22 or later, and the Azure CLI (`az login`) for `doctor`, `plan`, 
 | `dvac plugins import \| compare` | unpacked solution ↔ plug-in files |
 | `dvac data doctor \| validate \| plan \| apply` | rows of a stage → dev, UAT or prod environment |
 | `dvac hook validate` | validates the edited model file, from a hook event on stdin |
+| `dvac agent-plugin install` | installs the agent plugins with the agent's own command: `--scope project` (default), `user` or `local`, `--agent claude` or `copilot`, `--plugin <domain>`, `--print` to only show the commands |
 
 `dvac <domain> <command> --help` lists the options.
 

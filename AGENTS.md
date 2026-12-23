@@ -129,6 +129,7 @@ Implementation pitfalls use the two-level pattern: a short `## Common issue: <to
 
 ### Hooks
 
+- `dvac agent-plugin install` (`cli/src/agent-plugin.ts`) installs the plugins by calling the agent's own command line (`claude plugin …`, `copilot plugin …`); dvac writes no agent settings itself. A new plugin or agent is added to its lists.
 - `hooks/hooks.json` in Claude Code format calls `hooks/validate.mjs`, which runs `dvac hook validate` with the version the project pins.
 - A hook exits immediately (code 0) for files it doesn't own. Without the command it warns and never blocks.
 - Hook formats differ between agents, so a skill never *depends* on its hook: `plan` validates the model before anything else.
