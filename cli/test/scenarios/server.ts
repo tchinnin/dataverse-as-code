@@ -108,7 +108,7 @@ const OTHER_PRIVILEGES: Row[] = [
   { Name: 'prvActOnBehalf', CanBeBasic: true, CanBeLocal: true, CanBeDeep: true, CanBeGlobal: true },
 ].map((p) => ({ CanBeBasic: false, CanBeLocal: false, CanBeDeep: false, ...p, PrivilegeId: guidOf(p.Name) }));
 
-/** A default privilege that `ReplacePrivilegesRole` leaves on a new role. */
+/** A default privilege, which Dataverse adds to a role each time it is given some. */
 const KEPT = 'prvReadSharePointData';
 
 /** The same environment with another table of Dataverse that the roles use. */
@@ -567,7 +567,9 @@ export class FakeDataverse {
         throw new Refused('0x80048d19', `The parameter '${Object.keys(body)[0]}' in the request payload is not a valid parameter for the operation 'RemovePrivilegeRole'.`);
       }
       const given: Row[] = action[2] === 'RemovePrivilegeRole' ? [{ PrivilegeId: body.Privilege.privilegeid }] : body.Privileges;
-      const kept = role.Privileges.filter((p: Row) => !given.some((g) => same(g, p)) && (action[2] !== 'ReplacePrivilegesRole' || p.PrivilegeId === guidOf(KEPT)));
+      const kept = action[2] === 'ReplacePrivilegesRole' ? [] : role.Privileges.filter((p: Row) => !given.some((g) => same(g, p)));
+      const added = { PrivilegeId: guidOf(KEPT), Depth: 'Global' };
+      if (action[2] !== 'RemovePrivilegeRole' && ![...kept, ...given].some((p) => same(p, added))) kept.push(this.held(added));
       role.Privileges = action[2] === 'RemovePrivilegeRole' ? kept : [...kept, ...given.map((g) => this.held(g))];
       return null;
     }

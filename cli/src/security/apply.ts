@@ -62,9 +62,18 @@ export class Applier {
     await this.addToSolution(roleId);
     // A new role starts with a few default privileges: set its exact privilege set.
     await this.api.request('POST', `roles(${roleId})/${CRM}.ReplacePrivilegesRole`, { Privileges: this.privileges(a.privileges) });
-    // Dataverse keeps some of the default ones, such as those on SharePoint data, until they are removed one by one.
-    const wanted = new Set(a.privileges.map((p) => lower(p.id)));
-    for (const id of (await rolePrivileges(this.api, roleId)).held.keys()) if (!wanted.has(id)) await this.revoke(roleId, id);
+    await this.removeDefaults(roleId, a.privileges.map((p) => p.id));
+  }
+
+  private async held(roleId: string): Promise<string[]> {
+    return [...(await rolePrivileges(this.api, roleId)).held.keys()];
+  }
+
+  /** Dataverse adds default privileges, such as those on SharePoint data, each time it is given some for a role.
+   * They are only removed one by one. */
+  private async removeDefaults(roleId: string, expected: readonly string[]): Promise<void> {
+    const kept = new Set(expected.map(lower));
+    for (const id of await this.held(roleId)) if (!kept.has(id)) await this.revoke(roleId, id);
   }
 
   private async revoke(roleId: string, privilegeId: string): Promise<void> {
@@ -90,7 +99,10 @@ export class Applier {
       case 'grant':
       case 'depth': {
         const grants = batch.filter(isGrant).map((g) => ({ id: g.privilege_id, depth: g.depth }));
+        // What the role holds already and the model doesn't declare is a revoke of the plan, not ours to remove.
+        const before = await this.held(a.role_id);
         await this.api.request('POST', `roles(${a.role_id})/${CRM}.AddPrivilegesRole`, { Privileges: this.privileges(grants) });
+        await this.removeDefaults(a.role_id, [...before, ...grants.map((g) => g.id)]);
         return;
       }
       case 'revoke':
