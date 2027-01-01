@@ -36,7 +36,6 @@
     "columns": {
       "type": "object",
       "description": "Columns keyed by Schema Name (must start with the publisher prefix).",
-      "minProperties": 1,
       "propertyNames": { "pattern": "^[a-z][a-z0-9]{1,7}_[A-Za-z0-9_]+$" },
       "additionalProperties": { "$ref": "#/definitions/column" }
     },

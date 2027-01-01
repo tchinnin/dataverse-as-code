@@ -374,8 +374,8 @@ async function readTable(api: ServerApi, logical: string, model: Dict, prefix: s
   const own = [table.primary, table.pk];
   /** Custom columns that the model doesn't declare. */
   const others = [...present].filter(([name, a]) => !modelColumns.has(name) && truthy(get(a, 'IsCustomAttribute')) &&
-    // The columns another product installed are not the project's.
-    !truthy(get(a, 'AttributeOf')) && !isHelper(name, present) && (name.startsWith(`${prefix}_`) || !truthy(get(a, 'IsManaged'))) && !own.includes(name));
+    // An image is the `AttributeOf` of its own id column. The columns another product installed are not the project's.
+    (!truthy(get(a, 'AttributeOf')) || typeNameOf(a) === 'ImageType') && !isHelper(name, present) && (name.startsWith(`${prefix}_`) || !truthy(get(a, 'IsManaged'))) && !own.includes(name));
   for (const name of [...modelColumns, ...(deletes ? others.map(([n]) => n) : [])]) {
     const attribute = present.get(name);
     if (attribute === undefined) continue;

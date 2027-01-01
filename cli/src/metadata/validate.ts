@@ -18,6 +18,7 @@ import {
   CHOICES_FILE, CHOICE_TYPES, CUSTOM_OPTION_MIN, EXT, META_FILE, NUMERIC_TYPES, RELATIONSHIPS_FILE, STRING_TYPES, TABLES_DIR, baseText,
   effectiveType, isExisting, localized, modelLanguages, modelLcid, prefixes, relatedTables, tableFiles, tryTargets,
 } from './model.ts';
+import { deletesFromSolution } from './removal.ts';
 
 const SCHEMAS = {
   meta: schemaOf(metaSchema),
@@ -190,8 +191,9 @@ function checkModel(modelDir: string, report: Report): void {
       for (const field of OWNED_TABLE_ONLY) {
         if (has(data, field)) report.error(where, `'${field}' does not apply to an existing table — dvac never changes the table itself`);
       }
-      if (!['columns', 'keys', 'status_reasons'].some((field) => truthy(get(data, field)))) {
-        report.error(where, 'an existing table needs at least one column, key or status reason to manage');
+      const emptied = has(data, 'columns') && deletesFromSolution(meta);
+      if (!emptied && !['columns', 'keys', 'status_reasons'].some((field) => truthy(get(data, field)))) {
+        report.error(where, "an existing table needs at least one column, key or status reason to manage — to delete the last one, set 'columns: {}' with 'deletion: solution'");
       }
     } else if (!owned) {
       report.error(

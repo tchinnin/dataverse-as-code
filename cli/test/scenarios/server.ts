@@ -108,7 +108,7 @@ const OTHER_PRIVILEGES: Row[] = [
   { Name: 'prvActOnBehalf', CanBeBasic: true, CanBeLocal: true, CanBeDeep: true, CanBeGlobal: true },
 ].map((p) => ({ CanBeBasic: false, CanBeLocal: false, CanBeDeep: false, ...p, PrivilegeId: guidOf(p.Name) }));
 
-/** A default privilege that `ReplacePrivilegesRole` leaves on a new role. */
+/** A default privilege, which Dataverse adds to a role each time it is given some. */
 const KEPT = 'prvReadSharePointData';
 
 /** The same environment with another table of Dataverse that the roles use. */
@@ -267,7 +267,8 @@ export class FakeDataverse {
         const bound = choice ? t.Attributes.filter((a: Row) => a.GlobalOptionSet?.Name === choice.Name) : [];
         return [
           ...[...formulas, ...bound].map((a: Row) => row(a.MetadataId, 2, t.MetadataId)), ...keys.map((k: Row) => row(k.MetadataId, 14, t.MetadataId)),
-          ...lookups.map((r: Row) => row(r.MetadataId, 10, t.MetadataId)),
+          // Dataverse gives no parent to a relationship.
+          ...(t.MetadataId === id ? [] : lookups.map((r: Row) => row(r.MetadataId, 10))),
         ];
       }),
     ];
@@ -308,6 +309,7 @@ export class FakeDataverse {
     }
     if (![state.tables, state.choices, ...state.tables.flatMap((t) => [t.Attributes, t.Keys])].some(drop)) throw new Missing(target);
     for (const t of state.tables) {
+      t.Attributes = t.Attributes.filter((a: Row) => !a.HelperOf || t.Attributes.some((c: Row) => c.LogicalName === a.HelperOf));
       t.Relationships = t.Relationships.filter((r: Row) => t.Attributes.some((a: Row) => a.LogicalName === r.ReferencingAttribute));
     }
   }
@@ -321,6 +323,7 @@ export class FakeDataverse {
       AttributeType: type.replace('AttributeMetadata', ''), AttributeTypeName: { Value: TYPE_NAMES[type] }, IsCustomAttribute: true,
     };
     if (row.IsPrimaryImage) row.IsPrimaryImage = false; // ignored on create
+    if (row.AttributeType === 'Image') row.AttributeOf = `${row.LogicalName}id`;
     const bound = /\((.*)\)/.exec(row['GlobalOptionSet@odata.bind'] ?? '')?.[1];
     if (bound) row.GlobalOptionSet = { Name: this.choice(bound).Name, IsGlobal: true };
     // A local Choice has a name too, and is returned the same way.
@@ -332,7 +335,7 @@ export class FakeDataverse {
       const [suffix = '', kind = ''] = helper;
       table.Attributes.push({
         LogicalName: `${row.LogicalName}${suffix}`, MetadataId: this.id(), AttributeType: kind, AttributeTypeName: { Value: `${kind}Type` },
-        IsCustomAttribute: true, AttributeOf: null, SourceType: 0, DisplayName: { LocalizedLabels: [] },
+        IsCustomAttribute: true, AttributeOf: null, HelperOf: row.LogicalName, SourceType: 0, DisplayName: { LocalizedLabels: [] },
       });
     }
     return row;
@@ -567,7 +570,9 @@ export class FakeDataverse {
         throw new Refused('0x80048d19', `The parameter '${Object.keys(body)[0]}' in the request payload is not a valid parameter for the operation 'RemovePrivilegeRole'.`);
       }
       const given: Row[] = action[2] === 'RemovePrivilegeRole' ? [{ PrivilegeId: body.Privilege.privilegeid }] : body.Privileges;
-      const kept = role.Privileges.filter((p: Row) => !given.some((g) => same(g, p)) && (action[2] !== 'ReplacePrivilegesRole' || p.PrivilegeId === guidOf(KEPT)));
+      const kept = action[2] === 'ReplacePrivilegesRole' ? [] : role.Privileges.filter((p: Row) => !given.some((g) => same(g, p)));
+      const added = { PrivilegeId: guidOf(KEPT), Depth: 'Global' };
+      if (action[2] !== 'RemovePrivilegeRole' && ![...kept, ...given].some((p) => same(p, added))) kept.push(this.held(added));
       role.Privileges = action[2] === 'RemovePrivilegeRole' ? kept : [...kept, ...given.map((g) => this.held(g))];
       return null;
     }

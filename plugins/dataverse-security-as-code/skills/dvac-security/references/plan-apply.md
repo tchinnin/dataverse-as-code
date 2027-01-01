@@ -64,7 +64,7 @@ NEXT (only after the user confirms): npx --no-install dvac security apply /repo/
 |---|---|
 | `+ create role` | `POST roles` in the root business unit (with the `MSCRM.SolutionUniqueName` header), `AddSolutionComponent` (type 20), then `ReplacePrivilegesRole` with the role's complete privilege set, and `RemovePrivilegeRole` for each default privilege it leaves |
 | `~ update role` | `PATCH roles(<id>)` for `description` and `member_inheritance`; `AddSolutionComponent` when the role is missing from the solution |
-| `+ grant` / `~ depth` | `AddPrivilegesRole` — one call per role for all its grants and level changes; it sets the level of a privilege the role already holds |
+| `+ grant` / `~ depth` | `AddPrivilegesRole` — one call per role for all its grants and level changes; it sets the level of a privilege the role already holds. Dataverse adds its default privileges (SharePoint data) again at each call: those the role didn't hold are removed right after, with `RemovePrivilegeRole` |
 | `- revoke` | `RemovePrivilegeRole` — **double confirmation** |
 
 ## Blocked changes

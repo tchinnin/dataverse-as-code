@@ -57,8 +57,24 @@ describe('dvac-security TestApply', () => {
     assert.equal(sent[0]?.headers['MSCRM.SolutionUniqueName'], 'sol');
   });
 
+  test('the default privileges that a grant brings are removed, not the ones already there', async () => {
+    const responses = { 'RetrieveRolePrivilegesRole(': { RolePrivileges: [{ PrivilegeId: 'P8', Depth: 'Global', PrivilegeName: 'prvOld' }] } };
+    const { api, sent } = fakeApi(responses);
+    const request = api.request.bind(api);
+    api.request = (method, target, ...rest) => {
+      if (target.endsWith('AddPrivilegesRole')) {
+        for (const id of ['P1', 'P9']) responses['RetrieveRolePrivilegesRole('].RolePrivileges.push({ PrivilegeId: id, Depth: 'Global', PrivilegeName: id });
+      }
+      return request(method, target, ...rest);
+    };
+    await new Applier(api, 'sol', 'bu').run([on('grant', 'r', 'p1')]);
+    assert.deepEqual(writes(sent).slice(1), [['POST', 'roles(r)/Microsoft.Dynamics.CRM.RemovePrivilegeRole', {
+      Privilege: { '@odata.type': 'Microsoft.Dynamics.CRM.privilege', privilegeid: 'p9' },
+    }]]);
+  });
+
   test('test_grant_and_revoke_calls', async () => {
-    const { api, sent } = fakeApi();
+    const { api, sent } = fakeApi({ 'RetrieveRolePrivilegesRole(': { RolePrivileges: [] } });
     const applier = new Applier(api, 'sol', 'bu');
     await applier.run([on('grant', 'r', 'p1'), on('depth', 'r', 'p2', 'organization')]);
     await applier.run([on('revoke', 'r', 'p3')]);
