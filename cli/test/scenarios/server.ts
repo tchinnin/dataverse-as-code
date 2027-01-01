@@ -308,6 +308,7 @@ export class FakeDataverse {
     }
     if (![state.tables, state.choices, ...state.tables.flatMap((t) => [t.Attributes, t.Keys])].some(drop)) throw new Missing(target);
     for (const t of state.tables) {
+      t.Attributes = t.Attributes.filter((a: Row) => !a.HelperOf || t.Attributes.some((c: Row) => c.LogicalName === a.HelperOf));
       t.Relationships = t.Relationships.filter((r: Row) => t.Attributes.some((a: Row) => a.LogicalName === r.ReferencingAttribute));
     }
   }
@@ -321,6 +322,7 @@ export class FakeDataverse {
       AttributeType: type.replace('AttributeMetadata', ''), AttributeTypeName: { Value: TYPE_NAMES[type] }, IsCustomAttribute: true,
     };
     if (row.IsPrimaryImage) row.IsPrimaryImage = false; // ignored on create
+    if (row.AttributeType === 'Image') row.AttributeOf = `${row.LogicalName}id`;
     const bound = /\((.*)\)/.exec(row['GlobalOptionSet@odata.bind'] ?? '')?.[1];
     if (bound) row.GlobalOptionSet = { Name: this.choice(bound).Name, IsGlobal: true };
     // A local Choice has a name too, and is returned the same way.
@@ -332,7 +334,7 @@ export class FakeDataverse {
       const [suffix = '', kind = ''] = helper;
       table.Attributes.push({
         LogicalName: `${row.LogicalName}${suffix}`, MetadataId: this.id(), AttributeType: kind, AttributeTypeName: { Value: `${kind}Type` },
-        IsCustomAttribute: true, AttributeOf: null, SourceType: 0, DisplayName: { LocalizedLabels: [] },
+        IsCustomAttribute: true, AttributeOf: null, HelperOf: row.LogicalName, SourceType: 0, DisplayName: { LocalizedLabels: [] },
       });
     }
     return row;

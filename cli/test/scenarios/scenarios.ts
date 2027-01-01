@@ -230,6 +230,10 @@ keys:
       cut(w, CUSTOMER, '  prfx_IndustryCode:', '  prfx_Notes:');
       cut(w, CUSTOMER, '  prfx_CustomerNumber:', '');
       edit(w, CHOICES, [['      - {value: 100000003, label: Cancelled, color: "#E81123"}\n', '']]);
+      // Each comes with a column that Dataverse adds, and deletes with it.
+      for (const [type, SchemaName] of [['Money', 'prfx_Price'], ['Image', 'prfx_Photo']]) {
+        server.addColumn(server.table('prfx_crm_order'), { '@odata.type': `#Microsoft.Dynamics.CRM.${type}AttributeMetadata`, SchemaName });
+      }
       server.state.counts = { 'prfx_crm_orders.prfx_customerid': 12, 'prfx_crm_orders.prfx_amount': 0, prfx_crm_customers: 5000 };
       await w.run(PLAN); // deletes nothing by default
       w.edit(META, ...DELETES);
