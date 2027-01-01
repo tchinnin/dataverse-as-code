@@ -256,7 +256,12 @@ export async function readRemovals(api: RemovalApi, model: Model, server: Server
   const found = undeclared(model, server);
   const going = found.filter((r) => r.kept === null);
   const owners = new Map<string, Removal>();
-  for (const r of going) for (const id of [r.id, ...r.relationships]) if (id) owners.set(id.toLowerCase(), r);
+  for (const r of going) {
+    // A table takes its columns, its lookups and its keys with it. Dataverse doesn't say which table a relationship belongs to.
+    const table = r.kind === 'table' ? server.otherTables?.get(r.name) : undefined;
+    const held = table ? [...table.unmanagedColumns.flatMap((c) => [c.id, ...c.relationships ?? []]), ...[...table.keyInfo?.values() ?? []].map((k) => k.id)] : [];
+    for (const id of [r.id, ...r.relationships, ...held]) if (id && !owners.has(id.toLowerCase())) owners.set(id.toLowerCase(), r);
+  }
   const names = knownNames(server);
   const formulas = modelFormulas(server);
   /** Deletes that must come first. */

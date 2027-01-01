@@ -267,7 +267,8 @@ export class FakeDataverse {
         const bound = choice ? t.Attributes.filter((a: Row) => a.GlobalOptionSet?.Name === choice.Name) : [];
         return [
           ...[...formulas, ...bound].map((a: Row) => row(a.MetadataId, 2, t.MetadataId)), ...keys.map((k: Row) => row(k.MetadataId, 14, t.MetadataId)),
-          ...lookups.map((r: Row) => row(r.MetadataId, 10, t.MetadataId)),
+          // Dataverse gives no parent to a relationship.
+          ...(t.MetadataId === id ? [] : lookups.map((r: Row) => row(r.MetadataId, 10))),
         ];
       }),
     ];

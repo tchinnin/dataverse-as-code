@@ -113,6 +113,7 @@ columns:
 - It takes `columns`, `status_reasons` and `keys` only, without a primary column. `label`, `ownership`, `auditing`… are refused: they belong to the owner of the table.
 - `key` may lack the publisher prefix; its columns and keys may not.
 - The table must exist in the environment. It is never created, changed or deleted. A table outside the solution is added to it **without its other components**.
+- To delete the last column, key or status reason of such a table, keep the file with `columns: {}` and `deletion: solution`, apply, then delete the file. Without its file, the table isn't read and nothing of it is deleted.
 
 ### Status reasons
 
@@ -194,7 +195,7 @@ prfx_OriginId:
 
 - Each target is a relationship with its own `cascade`: the one of the target, else the one of the column. The column needs none when every target has one.
 - A target can be added to a polymorphic lookup, and removed with `deletion: solution` (the rows that point to that table lose the link).
-- A lookup created with **one** target can't get a second one (**blocked**): Dataverse makes it a different kind of lookup.
+- A lookup that has **one** target can't get a second one (**blocked**): Dataverse refuses it unless the lookup was created with several, and doesn't say which ones were.
 - To replace every target is **blocked**: it is another column.
 - The Customer and Owner types of Dataverse are outside the model.
 

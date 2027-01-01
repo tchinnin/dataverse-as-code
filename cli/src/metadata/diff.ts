@@ -437,7 +437,7 @@ function diffTargets(out: Diff, table: string, name: string, want: Dict, column:
     return false;
   };
   if (added.length === want.size) return block('a lookup target cannot be changed in place');
-  if (added.length && have.size === 1) return block('a lookup created with one target cannot get another one (needs a new column + data migration)');
+  if (added.length && have.size === 1) return block('only a lookup created with several targets can get another one, and Dataverse does not say how this one was created (needs a new column + data migration)');
   for (const [target, cascade] of want) {
     const current = get(have, target);
     if (current === null) {

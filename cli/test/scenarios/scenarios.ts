@@ -246,6 +246,20 @@ keys:
     },
   },
   {
+    name: 'tables linked together, and the last columns of a standard one, are deleted',
+    applied: true,
+    run: async (w) => {
+      w.write(ACCOUNT, 'key: Account\nexisting: true\ncolumns: {}\n');
+      for (const file of [CUSTOMER, ORDER]) fs.rmSync(path.join(w.model, file));
+      w.write(RELATIONSHIPS, 'relationships: {}\n');
+      w.write(CHOICES, 'choices: {}\n');
+      await w.run(PLAN); // an empty table is refused when nothing is deleted
+      w.edit(META, ...DELETES);
+      await w.planAndApply();
+      await w.run(PLAN);
+    },
+  },
+  {
     name: 'what a delete never touches, and what blocks it',
     applied: true,
     run: async (w) => {
