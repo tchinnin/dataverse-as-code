@@ -3,14 +3,15 @@ import type { Api } from '../core/api.ts';
 import { SOLUTION_HEADER } from '../core/api.ts';
 import { OperationError } from '../core/errors.ts';
 import type { Json } from '../core/json.ts';
-import { keyError } from '../core/python.ts';
+import { keyError, lower } from '../core/python.ts';
 import type { Action, GrantPrivilege } from './diff.ts';
 import { INHERITANCE_TO_API, LEVEL_TO_API } from './model.ts';
+import { rolePrivileges } from './server.ts';
 
 const ROLE_COMPONENT_TYPE = 20;
 const CRM = 'Microsoft.Dynamics.CRM';
 
-export type ApplyApi = Pick<Api, 'request' | 'requestId'>;
+export type ApplyApi = Pick<Api, 'get' | 'getOrNull' | 'request' | 'requestId'>;
 
 const isGrant = (a: Action | undefined): a is GrantPrivilege => a?.op === 'grant' || a?.op === 'depth';
 
@@ -61,6 +62,15 @@ export class Applier {
     await this.addToSolution(roleId);
     // A new role starts with a few default privileges: set its exact privilege set.
     await this.api.request('POST', `roles(${roleId})/${CRM}.ReplacePrivilegesRole`, { Privileges: this.privileges(a.privileges) });
+    // Dataverse keeps some of the default ones, such as those on SharePoint data, until they are removed one by one.
+    const wanted = new Set(a.privileges.map((p) => lower(p.id)));
+    for (const id of (await rolePrivileges(this.api, roleId)).held.keys()) if (!wanted.has(id)) await this.revoke(roleId, id);
+  }
+
+  private async revoke(roleId: string, privilegeId: string): Promise<void> {
+    await this.api.request('POST', `roles(${roleId})/${CRM}.RemovePrivilegeRole`, {
+      Privilege: { '@odata.type': `${CRM}.privilege`, privilegeid: privilegeId },
+    });
   }
 
   private async update(a: Extract<Action, { op: 'update' }>): Promise<void> {
@@ -84,10 +94,7 @@ export class Applier {
         return;
       }
       case 'revoke':
-        await this.api.request('POST', `roles(${a.role_id})/${CRM}.RemovePrivilegeRole`, {
-          Privilege: { '@odata.type': `${CRM}.privilege`, privilegeid: a.privilege_id },
-        });
-        return;
+        return this.revoke(a.role_id, a.privilege_id);
       case undefined:
     }
   }

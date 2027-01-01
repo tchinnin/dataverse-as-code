@@ -104,9 +104,12 @@ function tablePrivileges({ SchemaName, OwnershipType }: Row): Row[] {
 
 /** The privileges that belong to no table. */
 const OTHER_PRIVILEGES: Row[] = [
-  ...['prvExportToExcel', 'prvBulkDelete', 'prvPublishCustomization'].map((Name) => ({ Name, CanBeGlobal: true })),
+  ...['prvExportToExcel', 'prvBulkDelete', 'prvPublishCustomization', 'prvReadSharePointData'].map((Name) => ({ Name, CanBeGlobal: true })),
   { Name: 'prvActOnBehalf', CanBeBasic: true, CanBeLocal: true, CanBeDeep: true, CanBeGlobal: true },
 ].map((p) => ({ CanBeBasic: false, CanBeLocal: false, CanBeDeep: false, ...p, PrivilegeId: guidOf(p.Name) }));
+
+/** A default privilege that `ReplacePrivilegesRole` leaves on a new role. */
+const KEPT = 'prvReadSharePointData';
 
 /** The same environment with another table of Dataverse that the roles use. */
 export function withStandardTables(state: State): State {
@@ -551,7 +554,8 @@ export class FakeDataverse {
       state.roles.push({
         description: null, isinherited: 1, ...row, roleid, _businessunitid_value: /\((.*)\)/.exec(unit)?.[1], ismanaged: false,
         iscustomizable: { Value: true, CanBeChanged: true },
-        Privileges: [this.held({ PrivilegeId: guidOf('prvPublishCustomization'), Depth: 'Global' })], // a new role is not empty
+        // A new role is not empty.
+        Privileges: ['prvPublishCustomization', KEPT].map((name) => this.held({ PrivilegeId: guidOf(name), Depth: 'Global' })),
       });
       return roleid;
     }
@@ -563,7 +567,7 @@ export class FakeDataverse {
         throw new Refused('0x80048d19', `The parameter '${Object.keys(body)[0]}' in the request payload is not a valid parameter for the operation 'RemovePrivilegeRole'.`);
       }
       const given: Row[] = action[2] === 'RemovePrivilegeRole' ? [{ PrivilegeId: body.Privilege.privilegeid }] : body.Privileges;
-      const kept = action[2] === 'ReplacePrivilegesRole' ? [] : role.Privileges.filter((p: Row) => !given.some((g) => same(g, p)));
+      const kept = role.Privileges.filter((p: Row) => !given.some((g) => same(g, p)) && (action[2] !== 'ReplacePrivilegesRole' || p.PrivilegeId === guidOf(KEPT)));
       role.Privileges = action[2] === 'RemovePrivilegeRole' ? kept : [...kept, ...given.map((g) => this.held(g))];
       return null;
     }
