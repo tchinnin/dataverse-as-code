@@ -33,7 +33,10 @@ describe('dvac-security TestApply', () => {
   });
 
   test('test_create_sets_the_exact_privilege_set', async () => {
-    const { api, sent } = fakeApi();
+    const { api, sent } = fakeApi({ 'RetrieveRolePrivilegesRole(': { RolePrivileges: [
+      { PrivilegeId: 'P1', Depth: 'Local', PrivilegeName: 'prvReadAccount' },
+      { PrivilegeId: 'P9', Depth: 'Global', PrivilegeName: 'prvReadSharePointData' }, // a default one that Dataverse keeps
+    ] } });
     await new Applier(api, 'sol', 'bu').run([{
       op: 'create', kind: 'role', name: 'Clerk', description: 'd', member_inheritance: 'team_only',
       privileges: [{ id: 'p1', name: 'prvReadAccount', depth: 'business_unit', source: 'x' }],
@@ -46,6 +49,9 @@ describe('dvac-security TestApply', () => {
       }],
       ['POST', 'roles(new-role)/Microsoft.Dynamics.CRM.ReplacePrivilegesRole', {
         Privileges: [{ PrivilegeId: 'p1', Depth: 'Local', BusinessUnitId: 'bu' }],
+      }],
+      ['POST', 'roles(new-role)/Microsoft.Dynamics.CRM.RemovePrivilegeRole', {
+        Privilege: { '@odata.type': 'Microsoft.Dynamics.CRM.privilege', privilegeid: 'p9' },
       }],
     ]);
     assert.equal(sent[0]?.headers['MSCRM.SolutionUniqueName'], 'sol');
@@ -60,7 +66,9 @@ describe('dvac-security TestApply', () => {
       ['POST', 'roles(r)/Microsoft.Dynamics.CRM.AddPrivilegesRole', { Privileges: [
         { PrivilegeId: 'p1', Depth: 'Basic', BusinessUnitId: 'bu' }, { PrivilegeId: 'p2', Depth: 'Global', BusinessUnitId: 'bu' },
       ] }],
-      ['POST', 'roles(r)/Microsoft.Dynamics.CRM.RemovePrivilegeRole', { PrivilegeId: 'p3' }],
+      ['POST', 'roles(r)/Microsoft.Dynamics.CRM.RemovePrivilegeRole', {
+        Privilege: { '@odata.type': 'Microsoft.Dynamics.CRM.privilege', privilegeid: 'p3' },
+      }],
     ]);
   });
 

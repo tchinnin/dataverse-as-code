@@ -524,8 +524,10 @@ export class Applier {
     const relationships = targets.map(([target, cascade]) => this.relationship(table, a.name, target, cascade, targets.length > 1));
     const lookup = this.lookupPayload(a.name, spec);
     if (relationships.length > 1) {
+      // The action takes them as complex types: with the type of the entity, it refuses the request.
+      const untyped = relationships.map(({ '@odata.type': _type, ...relationship }) => relationship);
       await this.call('CreatePolymorphicLookupAttribute', {
-        OneToManyRelationships: relationships,
+        OneToManyRelationships: untyped,
         Lookup: { ...lookup, '@odata.type': `${CRM}.ComplexLookupAttributeMetadata`, AttributeType: 'Lookup', AttributeTypeName: { Value: 'LookupType' } },
         SolutionUniqueName: this.solution,
       });

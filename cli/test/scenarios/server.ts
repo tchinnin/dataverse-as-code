@@ -104,9 +104,12 @@ function tablePrivileges({ SchemaName, OwnershipType }: Row): Row[] {
 
 /** The privileges that belong to no table. */
 const OTHER_PRIVILEGES: Row[] = [
-  ...['prvExportToExcel', 'prvBulkDelete', 'prvPublishCustomization'].map((Name) => ({ Name, CanBeGlobal: true })),
+  ...['prvExportToExcel', 'prvBulkDelete', 'prvPublishCustomization', 'prvReadSharePointData'].map((Name) => ({ Name, CanBeGlobal: true })),
   { Name: 'prvActOnBehalf', CanBeBasic: true, CanBeLocal: true, CanBeDeep: true, CanBeGlobal: true },
 ].map((p) => ({ CanBeBasic: false, CanBeLocal: false, CanBeDeep: false, ...p, PrivilegeId: guidOf(p.Name) }));
+
+/** A default privilege that `ReplacePrivilegesRole` leaves on a new role. */
+const KEPT = 'prvReadSharePointData';
 
 /** The same environment with another table of Dataverse that the roles use. */
 export function withStandardTables(state: State): State {
@@ -319,9 +322,19 @@ export class FakeDataverse {
     };
     if (row.IsPrimaryImage) row.IsPrimaryImage = false; // ignored on create
     const bound = /\((.*)\)/.exec(row['GlobalOptionSet@odata.bind'] ?? '')?.[1];
-    if (bound) row.GlobalOptionSet = { Name: this.choice(bound).Name };
+    if (bound) row.GlobalOptionSet = { Name: this.choice(bound).Name, IsGlobal: true };
+    // A local Choice has a name too, and is returned the same way.
+    else if (/Picklist/.test(type)) row.GlobalOptionSet = { Name: `${table.LogicalName}_${row.LogicalName}`, IsGlobal: false };
     delete row['GlobalOptionSet@odata.bind'];
     table.Attributes.push(row);
+    const helper = { Money: ['_base', 'Money'], Image: ['id', 'Uniqueidentifier'] }[row.AttributeType as string];
+    if (helper) {
+      const [suffix = '', kind = ''] = helper;
+      table.Attributes.push({
+        LogicalName: `${row.LogicalName}${suffix}`, MetadataId: this.id(), AttributeType: kind, AttributeTypeName: { Value: `${kind}Type` },
+        IsCustomAttribute: true, AttributeOf: null, SourceType: 0, DisplayName: { LocalizedLabels: [] },
+      });
+    }
     return row;
   }
 
@@ -489,6 +502,8 @@ export class FakeDataverse {
       return row.MetadataId;
     }
     if (target === 'CreatePolymorphicLookupAttribute') {
+      const typed = body.OneToManyRelationships.find((r: Row) => /\.OneToManyRelationshipMetadata$/.test(r['@odata.type'] ?? ''));
+      if (typed) throw new Refused('0x80048d19', "The type 'Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata' was found to be of kind 'Entity' instead of the expected kind 'Complex'.");
       const [first] = body.OneToManyRelationships;
       const table = this.table(first.ReferencingEntity);
       const column = this.addColumn(table, { ...body.Lookup, Targets: body.OneToManyRelationships.map((r: Row) => this.table(r.ReferencedEntity).LogicalName) });
@@ -539,7 +554,8 @@ export class FakeDataverse {
       state.roles.push({
         description: null, isinherited: 1, ...row, roleid, _businessunitid_value: /\((.*)\)/.exec(unit)?.[1], ismanaged: false,
         iscustomizable: { Value: true, CanBeChanged: true },
-        Privileges: [this.held({ PrivilegeId: guidOf('prvPublishCustomization'), Depth: 'Global' })], // a new role is not empty
+        // A new role is not empty.
+        Privileges: ['prvPublishCustomization', KEPT].map((name) => this.held({ PrivilegeId: guidOf(name), Depth: 'Global' })),
       });
       return roleid;
     }
@@ -547,8 +563,11 @@ export class FakeDataverse {
     if (action) {
       const role = this.role(action[1] ?? '');
       const same = (a: Row, b: Row): boolean => a.PrivilegeId.toLowerCase() === b.PrivilegeId.toLowerCase();
-      const given: Row[] = action[2] === 'RemovePrivilegeRole' ? [body] : body.Privileges;
-      const kept = action[2] === 'ReplacePrivilegesRole' ? [] : role.Privileges.filter((p: Row) => !given.some((g) => same(g, p)));
+      if (action[2] === 'RemovePrivilegeRole' && !body.Privilege) {
+        throw new Refused('0x80048d19', `The parameter '${Object.keys(body)[0]}' in the request payload is not a valid parameter for the operation 'RemovePrivilegeRole'.`);
+      }
+      const given: Row[] = action[2] === 'RemovePrivilegeRole' ? [{ PrivilegeId: body.Privilege.privilegeid }] : body.Privileges;
+      const kept = role.Privileges.filter((p: Row) => !given.some((g) => same(g, p)) && (action[2] !== 'ReplacePrivilegesRole' || p.PrivilegeId === guidOf(KEPT)));
       role.Privileges = action[2] === 'RemovePrivilegeRole' ? kept : [...kept, ...given.map((g) => this.held(g))];
       return null;
     }
