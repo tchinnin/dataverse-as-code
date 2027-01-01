@@ -559,7 +559,10 @@ export class FakeDataverse {
     if (action) {
       const role = this.role(action[1] ?? '');
       const same = (a: Row, b: Row): boolean => a.PrivilegeId.toLowerCase() === b.PrivilegeId.toLowerCase();
-      const given: Row[] = action[2] === 'RemovePrivilegeRole' ? [body] : body.Privileges;
+      if (action[2] === 'RemovePrivilegeRole' && !body.Privilege) {
+        throw new Refused('0x80048d19', `The parameter '${Object.keys(body)[0]}' in the request payload is not a valid parameter for the operation 'RemovePrivilegeRole'.`);
+      }
+      const given: Row[] = action[2] === 'RemovePrivilegeRole' ? [{ PrivilegeId: body.Privilege.privilegeid }] : body.Privileges;
       const kept = action[2] === 'ReplacePrivilegesRole' ? [] : role.Privileges.filter((p: Row) => !given.some((g) => same(g, p)));
       role.Privileges = action[2] === 'RemovePrivilegeRole' ? kept : [...kept, ...given.map((g) => this.held(g))];
       return null;

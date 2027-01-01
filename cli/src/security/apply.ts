@@ -84,7 +84,9 @@ export class Applier {
         return;
       }
       case 'revoke':
-        await this.api.request('POST', `roles(${a.role_id})/${CRM}.RemovePrivilegeRole`, { PrivilegeId: a.privilege_id });
+        await this.api.request('POST', `roles(${a.role_id})/${CRM}.RemovePrivilegeRole`, {
+          Privilege: { '@odata.type': `${CRM}.privilege`, privilegeid: a.privilege_id },
+        });
         return;
       case undefined:
     }

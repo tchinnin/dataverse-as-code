@@ -60,7 +60,9 @@ describe('dvac-security TestApply', () => {
       ['POST', 'roles(r)/Microsoft.Dynamics.CRM.AddPrivilegesRole', { Privileges: [
         { PrivilegeId: 'p1', Depth: 'Basic', BusinessUnitId: 'bu' }, { PrivilegeId: 'p2', Depth: 'Global', BusinessUnitId: 'bu' },
       ] }],
-      ['POST', 'roles(r)/Microsoft.Dynamics.CRM.RemovePrivilegeRole', { PrivilegeId: 'p3' }],
+      ['POST', 'roles(r)/Microsoft.Dynamics.CRM.RemovePrivilegeRole', {
+        Privilege: { '@odata.type': 'Microsoft.Dynamics.CRM.privilege', privilegeid: 'p3' },
+      }],
     ]);
   });
 
