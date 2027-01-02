@@ -11,3 +11,11 @@ updates:
     groups:
       dev-dependencies:
         patterns: ['*']
+    ignore:
+      # typescript-eslint does not support TypeScript 7 yet: lift this when its peer range does.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # Follows the lowest Node version of `engines` in cli/package.json, so that tsc
+      # rejects an API that this version lacks: raise both together.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
