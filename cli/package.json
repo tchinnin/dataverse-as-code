@@ -49,6 +49,6 @@
     "eslint": "^10.17.0",
     "saxes": "^6.0.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.77.0"
+    "typescript-eslint": "^8.79.0"
   }
 }
